@@ -228,3 +228,20 @@ test("the account page fits every size, also with a long name", async ({ page })
     expect(small, `${width}: too small to press`).toEqual([]);
   }
 });
+
+test("a form pressed before the page is ready never puts the password in the address", async ({ browser }) => {
+  // Without scripts, the page stays as it is in its first moments.
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const [path, name] of [["/login", "เข้าสู่ระบบ"], ["/signup", "สมัคร"]]) {
+    await page.goto(path);
+    await field(page, "Username").fill("mind_01");
+    await field(page, "รหัสผ่าน").fill("a-password");
+    await field(page, "รหัสผ่าน").press("Enter");
+    await expect(button(page, name)).toBeDisabled();
+    await expect(page.locator("form")).toHaveAttribute("method", "post");
+    await expect(page).toHaveURL(path);
+    await expect(field(page, "รหัสผ่าน")).toHaveValue("a-password");
+  }
+  await context.close();
+});
