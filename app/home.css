@@ -15,7 +15,7 @@
 /* The title and the button under it must end above the panda, which starts 598 units from the bottom of the upright drawing. */
 .stage {
   --gap: 16px; --button: 52px; --top: clamp(78px, 16svh, 144px);
-  --room: calc(100svh - 598 * var(--scale) - var(--top) - var(--gap) - var(--button) - 4px);
+  --room: calc(100svh - 598 * var(--scale) - var(--top) - var(--gap) - var(--button) - 16px);
   --size: clamp(24px, min(12.4vw, 8svh, var(--room) / 2.68), 60px);
 }
 .slogan {
