@@ -49,7 +49,7 @@ test("AC-GS-002-2 and 005-2: a guest cannot create or read a group straight from
   }
 });
 
-test("the form is off until the page is ready, so nothing typed is lost or shown in the address", async ({ page }) => {
+test("the form is off until the page is ready, so nothing typed is lost or shown in the address", async ({ page, browserName }) => {
   await enter(page, await member());
   // As on a very slow connection: the page is there, its scripts are not.
   let open = () => {};
@@ -60,8 +60,14 @@ test("the form is off until the page is ready, so nothing typed is lost or shown
   });
   await page.goto("/groups/new", { waitUntil: "commit" });
   const button = page.getByRole("button", { name: "สร้างก๊วน" });
-  await expect(button).toBeDisabled();
-  await expect(page.getByLabel("ชื่อก๊วน")).toBeDisabled();
+  if (browserName === "webkit") {
+    // Safari keeps the loading page until the scripts are there, so there is no form to use too early.
+    await expect(page.getByText("กำลังโหลด")).toBeVisible();
+    await expect(button).toHaveCount(0);
+  } else {
+    await expect(button).toBeDisabled();
+    await expect(page.getByLabel("ชื่อก๊วน")).toBeDisabled();
+  }
   open();
   await expect(button).toBeEnabled();
   await fill(page);

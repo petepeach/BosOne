@@ -161,6 +161,7 @@ export function GroupForm({ courts, today, start, create }: Props) {
   return (
     <form
       ref={form}
+      method="post"
       className="wrap group-form"
       noValidate
       onSubmit={(event) => {
