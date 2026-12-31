@@ -116,7 +116,7 @@ test("log out ends this browser only, and Back does not bring the account back",
   page.on("framenavigated", (frame) => opened.push(new URL(frame.url()).pathname));
   await button(page, "ออกจากระบบ").click();
   await expect(page).toHaveURL("/");
-  await expect(heading(page, "ค้นหาสนามแบดมินตัน")).toBeVisible();
+  await expect(heading(page, "ค้นหาสนาม แบดมินตัน")).toBeVisible();
   expect(opened.filter((path) => path !== "/")).toEqual([]); // straight home, not past the login page
   await page.goBack();
   await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
