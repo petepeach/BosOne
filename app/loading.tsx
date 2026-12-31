@@ -1,0 +1,23 @@
+/** Grey boxes where the content will be. Used by every page that waits for data. */
+export default function Loading() {
+  return (
+    <>
+      <p role="status" className="sr-only">
+        กำลังโหลด
+      </p>
+      <div aria-hidden="true" data-testid="skeleton">
+        <div className="page-header">
+          <div className="wrap">
+            <div className="bone bone-title" />
+          </div>
+        </div>
+        <div className="wrap content">
+          <div className="bone bone-heading" />
+          <div className="bone bone-card" />
+          <div className="bone bone-card" />
+          <div className="bone bone-card" />
+        </div>
+      </div>
+    </>
+  );
+}

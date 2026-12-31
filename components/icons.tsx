@@ -1,0 +1,39 @@
+import type { ReactNode } from "react";
+import type { MenuIcon } from "@/lib/menu";
+
+const paths: Record<MenuIcon | "menu" | "close", ReactNode> = {
+  pin: (
+    <>
+      <path d="M12 21.5S5 15 5 9.5a7 7 0 0 1 14 0C19 15 12 21.5 12 21.5Z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </>
+  ),
+  people: (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c0-4 3-6.5 6.5-6.5s6.5 2.5 6.5 6.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14c2.2.9 3.5 3 3.5 6" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="4" y="5" width="16" height="15.5" rx="3" />
+      <path d="M8 2.5v4M16 2.5v4M8.5 13.5l2.5 2.5 4.5-5" />
+    </>
+  ),
+  person: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c.5-4.5 3.8-7 8-7s7.5 2.5 8 7" />
+    </>
+  ),
+  menu: <path d="M4 8h16M4 16h16" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+};
+
+export function Icon({ name }: { name: keyof typeof paths }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      {paths[name]}
+    </svg>
+  );
+}
