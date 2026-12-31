@@ -101,8 +101,13 @@ test("log out ends this browser only, and Back does not bring the account back",
   await button(page, "บันทึก").click();
   await expect(page.getByText(`${who.name} บันทึก: สวัสดี`)).toBeVisible();
   await menu(page, "บัญชี").click();
+  await expect(heading(page, "บัญชีของฉัน")).toBeVisible();
+  const opened: string[] = [];
+  page.on("framenavigated", (frame) => opened.push(new URL(frame.url()).pathname));
   await button(page, "ออกจากระบบ").click();
   await expect(page).toHaveURL("/");
+  await expect(heading(page, "ค้นหาสนามแบดมินตัน")).toBeVisible();
+  expect(opened.filter((path) => path !== "/")).toEqual([]); // straight home, not past the login page
   await page.goBack();
   await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
   await expect(page.getByText(who.name)).toHaveCount(0);

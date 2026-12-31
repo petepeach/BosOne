@@ -6,8 +6,9 @@ So far it has:
 
 - the shared base: menu, loading and error states, and the "page not found" page
 - sign up with a username, confirming the email, and a sample privacy policy
+- log in and out with a username, on several devices at once, and an account page
 
-The home, courts and login pages are temporary. Login only checks the password; staying logged in is not built yet.
+The home and courts pages are temporary.
 
 ## Run it
 
@@ -36,9 +37,15 @@ npx playwright install chromium webkit firefox   # first time only
 npm run test:e2e
 ```
 
-The last two need the local database and `.env.local`. `npm run test:e2e` uses its port and the next one (3177 and 3178, or set `PORT`). The second server has sign up closed and no working email, to test those cases.
+The last two need the local database and `.env.local`. `npm run test:e2e` uses its port and the next one (3177 and 3178, or set `PORT`). The second server has sign up closed, no working email and no test pages, to test those cases.
 
 `npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It prints "Demo: loading failed on purpose" many times. That is expected.
+
+## Pages and forms that need login
+
+- A page calls `await requireMember("/its-address")`. Guests go to login and come back.
+- A server action calls `getMember()` itself, because login can end while a page is open. It answers `{ next: loginPath("/its-address"), keep: true }` to guests.
+- A form gives `useAccountForm` a name as the third argument, so that what was typed is back after login. `app/demo-form` shows all three. It keeps simple text fields and lists, never passwords.
 
 ## Settings
 
@@ -51,6 +58,7 @@ The last two need the local database and `.env.local`. `npm run test:e2e` uses i
 | `SITE_URL` | Address of the site, used for the links in emails |
 | `SMTP_URL`, `MAIL_FROM` | Mail server and sender |
 | `SIGNUP_WITH_DRAFT_POLICY` | `yes` opens sign up while the privacy policy is still a sample. Leave it out on the real site |
+| `TEST_PAGES` | `yes` opens `/demo-form`, a temporary form for testing what happens when login ends. Leave it out on the real site |
 
 A hosted Supabase project must also have public sign ups switched off, as in `supabase/config.jsonc`, so that accounts are only created through our form.
 
@@ -62,6 +70,10 @@ A hosted Supabase project must also have public sign ups switched off, as in `su
 - `lib/thai-date.ts` dates with the Buddhist year and Thai time. Use it for every date and time
 - `lib/demo.ts` and `components/demo-links.tsx` temporary, for trying slow and failed loading
 - `app/signup`, `app/verify`, `app/login`, `app/privacy` the account pages, and `app/account-actions.ts` what their forms call
+- `app/account` the account page
 - `lib/signup-rules.ts` the rules for each field
+- `lib/signup-limits.ts` when an unconfirmed account is removed, and how many emails an address gets in a day
+- `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
 - `lib/server/` code that uses the secret key: accounts, links and emails
+- `lib/server/member.ts` who is logged in, and for how long
 - `supabase/migrations/` the database, and `supabase/tests/` its tests

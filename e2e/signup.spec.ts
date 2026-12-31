@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  BROKEN, accounts, db, field, fill, heading, invalid, letMinutePass, links, logIn, mails, otherBrowser, person, signUp, submit,
+  BROKEN, accounts, db, field, fill, heading, invalid, letMinutePass, links, logIn, mails, member, otherBrowser, person, signUp, submit,
 } from "./people";
 
 test("sign up, confirm the email, and go to login", async ({ page }) => {
@@ -279,4 +279,62 @@ test("visitors cannot reach accounts or create one around the form", async ({ re
   expect((await request.post(`${url}/rest/v1/rpc/claim_username`, { headers, data })).ok()).toBe(false);
   const direct = await request.post(`${url}/auth/v1/signup`, { headers, data: { email: person().email, password: "a-password" } });
   expect(direct.ok()).toBe(false);
+});
+
+test("after 24 hours without confirming, others can use the username and the email", async ({ page, browser }) => {
+  const first = person();
+  await signUp(page, first);
+  const [row] = await accounts(first);
+  const age = (hours: number) =>
+    db.from("usernames").update({ created_at: new Date(Date.now() - hours * 3_600_000).toISOString() }).eq("id", row.id).throwOnError();
+  const other = await otherBrowser(browser);
+  const second = { ...first, password: "another-password" };
+
+  await age(23.9);
+  await other.goto("/signup");
+  await fill(other, second);
+  await submit(other);
+  await invalid(other, "Username", "username นี้มีคนใช้แล้ว");
+
+  await age(24);
+  await letMinutePass(first.email);
+  await submit(other);
+  await expect(heading(other, "ไปกดลิงก์ในอีเมล")).toBeVisible();
+  const rows = await accounts(first);
+  expect(rows).toHaveLength(1);
+  expect(rows[0].id).not.toBe(row.id);
+  // The old link is dead, the new one belongs to the new account.
+  const [fresh, old] = await links(first.email);
+  await page.goto(old);
+  await expect(heading(page, "ลิงก์นี้ใช้ไม่ได้แล้ว")).toBeVisible();
+  await page.goto(fresh);
+  await expect(heading(page, "ยืนยันอีเมลแล้ว")).toBeVisible();
+  await other.context().close();
+});
+
+test("an address gets ten emails a day, and the page looks the same whether it has an account or not", async ({ page, browser }) => {
+  const FULL = "วันนี้ส่งอีเมลไปที่อยู่นี้ครบจำนวนแล้ว ขอใหม่ได้พรุ่งนี้";
+  const sendAll = (email: string) =>
+    db.from("email_sends").upsert({ email, sent_count: 10, sent_at: new Date().toISOString() }).throwOnError();
+  const known = await member();
+  const unknown = person();
+  const looks: string[] = [];
+  for (const email of [known.email, unknown.email]) {
+    await sendAll(email);
+    const visitor = await otherBrowser(browser);
+    await signUp(visitor, { ...person(), email });
+    await expect(visitor.getByText(FULL)).toBeVisible();
+    await expect(visitor.getByRole("button", { name: "ส่งอีเมลอีกครั้ง" })).toHaveCount(0);
+    looks.push(await visitor.locator("main").innerText());
+    expect(await mails(email)).toEqual([]);
+    await visitor.context().close();
+  }
+  expect(looks[0]).toBe(looks[1]);
+
+  // The next day it works again.
+  const again = { ...person(), email: unknown.email };
+  await db.from("usernames").delete().eq("email", unknown.email).throwOnError();
+  await letMinutePass(unknown.email);
+  await signUp(page, again);
+  expect(await mails(unknown.email)).toHaveLength(1);
 });

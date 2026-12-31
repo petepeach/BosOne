@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { EMAIL_WRONG, USERNAME_TAKEN, type SignupErrors, type checkSignup } from "@/lib/signup-rules";
 import { withNext } from "@/lib/return-to";
+import { MAILS_PER_DAY, UNCONFIRMED_HOURS } from "@/lib/signup-limits";
 import { alreadyMail, confirmMail, sendMail } from "./mail";
 import { hash, newSecret, startSession } from "./member";
 import { adminClient, must, publicClient, setting } from "./supabase";
@@ -38,6 +39,7 @@ export async function createAccount(
   next?: string,
 ): Promise<SignupErrors | null> {
   const db = adminClient();
+  must(await db.rpc("delete_unconfirmed", { p_hours: UNCONFIRMED_HOURS }));
   const id: string | null = must(
     await db.rpc("claim_username", { p_username: username, p_email: email, p_browser: await ensureBrowser() }),
   );
@@ -59,10 +61,10 @@ export async function createAccount(
   return null;
 }
 
-/** Sends the right email for this sign up, at most once a minute for each address. */
+/** Sends the right email for this sign up, within the limits for each address. */
 async function mailFor(id: string, email: string, next?: string) {
   const db = adminClient();
-  if (!must(await db.rpc("take_mail_slot", { p_email: email }))) return;
+  if (!must(await db.rpc("take_mail_slot", { p_email: email, p_per_day: MAILS_PER_DAY }))) return;
   let status = "sent";
   try {
     const [account] = must(await db.rpc("account_by_email", { p_email: email }));
@@ -76,7 +78,7 @@ async function mailFor(id: string, email: string, next?: string) {
   } catch (error) {
     console.error("Sending an email failed:", (error as { code?: string }).code ?? "unknown");
     status = "failed";
-    await db.from("email_sends").delete().eq("email", email);
+    must(await db.rpc("return_mail_slot", { p_email: email }));
   }
   must(await db.from("usernames").update({ mail_status: status }).eq("id", id));
 }
@@ -86,6 +88,7 @@ export type Pending = {
   email: string;
   mail_status: "sent" | "failed" | "waiting";
   wait_seconds: number;
+  sent_today: number;
   confirmed: boolean;
 };
 

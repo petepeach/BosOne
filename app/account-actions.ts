@@ -2,7 +2,6 @@
 
 import { checkSignup, type SignupErrors, type SignupField } from "@/lib/signup-rules";
 import { safePath, withNext } from "@/lib/return-to";
-import { endSession } from "@/lib/server/member";
 import * as signup from "@/lib/server/signup";
 
 const TRY_AGAIN = "ลองอีกครั้ง";
@@ -55,16 +54,6 @@ export async function logIn(form: FormData): Promise<FormResult> {
   } catch (error) {
     log("Login failed:", error);
     return { message: `เข้าสู่ระบบไม่สำเร็จ ${TRY_AGAIN}` };
-  }
-}
-
-export async function logOut(): Promise<FormResult> {
-  try {
-    await endSession();
-    return { next: "/", fresh: true };
-  } catch (error) {
-    log("Logout failed:", error);
-    return { message: `ออกจากระบบไม่สำเร็จ ${TRY_AGAIN}` };
   }
 }
 
