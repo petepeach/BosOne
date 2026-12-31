@@ -4,29 +4,29 @@ Web app in Thai for finding badminton courts and joining group sessions in Bangk
 
 So far it has:
 
-- the shared base: menu, loading and error states, and the "page not found" page
-- the home page and the court list with a choice of 50 districts
+- the home page, and the court list with a choice of 50 districts
 - sign up with a username, confirming the email, and a sample privacy policy
 - log in and out with a username, on several devices at once, and an account page
 - creating a group session with one or more time periods, at `/groups/new`. The list of groups is not built yet
+- the shared base: menu, loading and error states, and the "page not found" page
 
 ## Run it
 
-You need Node.js 22 or later, Docker, and the Supabase CLI 3 or later (`brew install supabase/tap/supabase`). The database and login system run on your computer, with made-up courts. Nothing connects to a hosted project.
+You need Node.js 22 or later, Docker, and the [Supabase CLI](https://supabase.com/docs/guides/local-development) 3 or later. The database and login system run on your computer, with made-up courts. Nothing connects to a hosted project.
 
 ```bash
 npm ci
-npm run db:start   # the first time takes a while and needs about 3 GB of disk
-npm run db:env     # writes .env.local with the local addresses and test keys. Git ignores it
+npm run db:start   # the first time downloads a few images and needs about 3 GB of disk
+npm run db:env     # writes .env.local with the local addresses and test keys
 npm run build
 npm start
 ```
 
-Open http://localhost:3000/signup. Emails never leave your computer: read them at the mailbox address that `npm run db:env` prints. While changing code, use `npm run dev` instead of the last two commands. Stop the database with `npm run db:stop`.
+Open http://localhost:3000. Emails never leave your computer: read them at the mailbox address that `npm run db:env` prints. While changing code, use `npm run dev` instead of the last two commands. Stop the database with `npm run db:stop`.
 
 To use another port, set it both times: `PORT=3180 npm run db:env`, then `PORT=3180 npm start`. The links in emails use the port from `db:env`.
 
-The database uses ports 54321 and 54322. `npm run db:reset` empties it and builds it again from `supabase/`. `npm run db:stop` stops only this project's containers.
+`npm run db:reset` empties the database and builds it again from `supabase/`.
 
 ## Test it
 
@@ -39,9 +39,9 @@ npx playwright install chromium webkit firefox   # first time only
 npm run test:e2e
 ```
 
-The last two need the local database and `.env.local`. `npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. Run `npm run db:reset` first if you changed the made-up courts.
+The last two need the local database and `.env.local`. The browser tests also need the made-up courts, so run `npm run db:reset` first if you changed them or if the database is older than the newest file in `supabase/migrations/`.
 
-It uses its port and the next one (3177 and 3178, or set `PORT`). The second server has sign up closed, no working email and no test pages, to test those cases. Tests of slow, failed and empty loading start their own copy of the app with a pretend database. The app prints "Reading courts failed" during those tests. That is expected.
+`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next one, where sign up is closed, email does not work and there are no test pages. Tests of slow, failed and empty court lists start their own copies of the app with a pretend database, from 100 ports higher. The app prints "Reading courts failed" during those tests. That is expected.
 
 ## Pages and forms that need login
 
@@ -68,14 +68,14 @@ A hosted Supabase project must also have public sign ups switched off, as in `su
 
 - `app/` the home page, plus `error.tsx` and `not-found.tsx`, which every page uses
 - `app/(pages)/` every page with the side or bottom menu. They share `loading.tsx`. The folder name is not part of the address
-- `supabase/migrations/` the database tables and who may use them. Add a new file for each change. `supabase/tests/` has the tests
+- `supabase/migrations/` the database tables and who may use them, and `supabase/tests/` their tests. Add a new file for each change
 - `supabase/seed.sql` made-up courts
 - `lib/court-data.ts` reads the courts. `lib/courts.ts` has the rules, such as which courts the home page recommends
 - `components/home/scene.ts` the drawing at the top of the home page
 - `components/site-shell.tsx` the menu around every page
 - `lib/menu.ts` the menu buttons. Set `ready: true` when a page is finished to show its button
 - `lib/thai-date.ts` dates with the Buddhist year and Thai time. Use it for every date and time
-- `app/signup`, `app/verify`, `app/login`, `app/privacy` the account pages, and `app/account-actions.ts` what their forms call
+- `signup`, `verify`, `login` and `privacy` in `app/(pages)/` the account pages, and `app/account-actions.ts` what their forms call
 - `app/account` the account page
 - `lib/signup-rules.ts` the rules for each field
 - `lib/signup-limits.ts` when an unconfirmed account is removed, and how many emails an address gets in a day

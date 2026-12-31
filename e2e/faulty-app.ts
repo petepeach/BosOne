@@ -29,8 +29,7 @@ export const test = base.extend<{ app: FaultyApp }, { faultyApp: FaultyApp }>({
       });
       await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 
-      // Follows PORT, so two people testing on one computer do not meet.
-      const port = Number(process.env.PORT ?? 3177) + 123 + worker.workerIndex;
+      const port = Number(process.env.PORT ?? 3177) + 100 + worker.workerIndex;
       const url = `http://localhost:${port}`;
       const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
         env: {

@@ -1,26 +1,9 @@
 {
-  // The temporary database on a developer's computer. Nothing here is used by a hosted project.
-  // Services that are off are not needed yet. Turn them on in the ticket that needs them.
-  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Local database for development and tests only. Nothing here is used by a hosted project.
   "project_id": "bosone",
-  "api": {
-    "enabled": true,
-    "port": 54321,
-    "schemas": ["public"],
-    "extra_search_path": ["public", "extensions"],
-    "max_rows": 1000,
-    // A new table is closed to everyone until its migration opens it.
-    "auto_expose_new_tables": false
-  },
-  "db": {
-    "port": 54322,
-    "shadow_port": 54320,
-    "major_version": 17,
-    "migrations": { "enabled": true },
-    "seed": { "enabled": true, "sql_paths": ["./seed.sql"] }
-  },
+  "api": { "port": 54321, "auto_expose_new_tables": false },
+  "db": { "port": 54322, "shadow_port": 54320, "major_version": 17 },
   "auth": {
-    "enabled": true,
     // Accounts are created by our server only, so nobody can skip the sign up rules.
     "enable_signup": false,
     "minimum_password_length": 8,
