@@ -6,7 +6,7 @@
 .court-top .wrap { min-height: 0; padding: 164px 0 24px; }
 .court-top h1 { margin: 0; font-size: 32px; overflow-wrap: anywhere; }
 .court-top .bone-title { margin: 0; }
-.court-back { position: absolute; top: 14px; left: 0; min-height: 46px; padding: 0 18px 0 10px; gap: 6px; }
+.button.court-back { position: absolute; top: 14px; left: 0; min-height: 46px; padding: 0 18px 0 10px; gap: 6px; }
 
 .court-page > div { display: grid; gap: 16px; min-width: 0; }
 .court-page .card h2 { margin-bottom: 10px; font-size: 20px; }
@@ -37,7 +37,7 @@
   .court-top .wrap > div { max-width: min(560px, 50%); }
   .court-top h1 { font-size: clamp(36px, 4vw, 50px); }
   .court-top p { margin-top: 4px; }
-  .court-back { position: static; align-self: flex-start; margin-left: -4px; }
+  .button.court-back { position: static; align-self: flex-start; margin-left: -4px; }
   .court-page { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 22px; align-items: start; }
   .court-page .card { padding: 22px 24px; }
   .court-page .card h2 { font-size: 22px; }
