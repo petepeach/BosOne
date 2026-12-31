@@ -1,0 +1,44 @@
+export type SignupField = "username" | "displayName" | "email" | "password";
+export type SignupErrors = Partial<Record<SignupField, string>>;
+
+export const USERNAME_RULE = "ใช้ได้เฉพาะ a-z, 0-9 และ _ ยาว 3-20 ตัว";
+export const USERNAME_TAKEN = "username นี้มีคนใช้แล้ว";
+export const EMAIL_WRONG = "รูปแบบอีเมลไม่ถูกต้อง";
+export const NAME_MAX = 30;
+
+// The same shape browsers accept in an email field, with a dot required in the domain.
+const EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+
+/** Checks the sign up form. Returns the values as they are saved, or a message for each wrong field. */
+export function checkSignup(input: Record<SignupField, unknown>) {
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  const username = text(input.username).trim();
+  // Characters that cannot be seen do not count as a name.
+  const displayName = text(input.displayName).replace(/\p{Cc}/gu, "").trim();
+  const email = text(input.email).trim();
+  const password = text(input.password);
+  const errors: SignupErrors = {};
+
+  if (!username) errors.username = "ใส่ username";
+  // Checked before changing to small letters: some foreign letters turn into a-z.
+  else if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) errors.username = USERNAME_RULE;
+
+  if (!displayName.replace(/[\p{C}\p{Z}]/gu, "")) errors.displayName = "ใส่ชื่อที่แสดง";
+  else if ([...displayName].length > NAME_MAX) errors.displayName = `ชื่อที่แสดงยาวได้ไม่เกิน ${NAME_MAX} ตัว`;
+
+  if (!email) errors.email = "ใส่อีเมล";
+  else if (email.length > 254 || !EMAIL.test(email)) errors.email = EMAIL_WRONG;
+
+  if (!password) errors.password = "ใส่รหัสผ่าน";
+  else if ([...password].length < 8) errors.password = "รหัสผ่านต้องมีอย่างน้อย 8 ตัว";
+  // The password store cannot hold more than 72 bytes.
+  else if (new TextEncoder().encode(password).length > 72) errors.password = "รหัสผ่านยาวเกินไป ลองใช้รหัสที่สั้นลง";
+
+  return {
+    values: { username: username.toLowerCase(), displayName, email: email.toLowerCase(), password },
+    errors,
+  };
+}
+
+/** mind@example.com becomes m•••@example.com */
+export const maskEmail = (email: string) => `${email[0] ?? ""}•••${email.slice(email.lastIndexOf("@"))}`;

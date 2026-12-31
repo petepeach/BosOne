@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 const PORT = Number(process.env.PORT ?? 3177);
 const phone = { viewport: { width: 360, height: 740 } };
@@ -18,9 +21,18 @@ export default defineConfig({
     { name: "firefox-phone", use: { ...devices["Desktop Firefox"], ...phone } },
     { name: "firefox-computer", use: { ...devices["Desktop Firefox"], ...computer } },
   ],
-  webServer: {
-    command: `npm run build && npm run start -- -p ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: `npm run build && npm run start -- -p ${PORT}`,
+      url: `http://localhost:${PORT}`,
+      timeout: 120_000,
+      env: { SITE_URL: `http://localhost:${PORT}` },
+    },
+    {
+      // The same build with sign up closed and no working email. Started after the first one is ready.
+      command: `npm run start -- -p ${PORT + 1}`,
+      url: `http://localhost:${PORT + 1}`,
+      env: { SITE_URL: `http://localhost:${PORT}`, SIGNUP_WITH_DRAFT_POLICY: "", SMTP_URL: "smtp://127.0.0.1:9" },
+    },
+  ],
 });

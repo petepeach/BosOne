@@ -1,0 +1,19 @@
+{
+  // Local database for development and tests only. Nothing here is used by a hosted project.
+  "project_id": "bosone-ter180",
+  "api": { "port": 55321, "auto_expose_new_tables": false },
+  "db": { "port": 55322, "shadow_port": 55320, "major_version": 17 },
+  "auth": {
+    // Accounts are created by our server only, so nobody can skip the sign up rules.
+    "enable_signup": false,
+    "minimum_password_length": 8,
+    "email": { "enable_confirmations": true }
+  },
+  // Test mailbox: every email the app sends on this computer ends up here.
+  "local_smtp": { "enabled": true, "port": 55324, "smtp_port": 55325 },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "storage": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false }
+}
