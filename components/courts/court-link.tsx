@@ -27,7 +27,7 @@ export function BackLink() {
   return (
     <Link
       href="/courts"
-      className="button back"
+      className="button court-back"
       onClick={(event) => {
         if (openedFromHere !== window.location.pathname || event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();

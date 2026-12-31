@@ -1,0 +1,89 @@
+/* Sign up, confirm email, login and privacy pages */
+.auth { display: grid; }
+.auth-picture {
+  position: relative; overflow: hidden; height: 148px; display: grid; place-items: end center;
+  background: linear-gradient(180deg, var(--sky), #c9dff2); border-bottom: 1px solid var(--line);
+}
+.auth-picture::before {
+  content: ""; position: absolute; left: -10%; right: -10%; bottom: -16%; height: 50%;
+  background: #cfe8df; border-top: 3px solid #fff; outline: 1px solid var(--line);
+  transform: perspective(500px) rotateX(38deg);
+}
+.auth-picture img { position: relative; width: 178px; height: auto; margin-bottom: -14px; }
+.auth-side { min-width: 0; display: grid; justify-items: center; padding: 18px 20px 30px; }
+.auth-box { width: min(440px, 100%); display: grid; gap: 14px; align-content: start; }
+.auth-box h1 { font-size: clamp(30px, 3.4vw, 42px); }
+.auth-box .button { width: 100%; }
+.auth-box .lead { margin-top: -6px; }
+.auth-box .center { text-align: center; }
+.auth-box form { display: grid; }
+.auth-box form .button { margin-top: 20px; }
+
+.back {
+  justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 46px;
+  padding: 0 18px 0 10px; margin-left: -4px; border-radius: 99px; font-weight: 600;
+  transition: transform 0.3s var(--ease);
+}
+.back:focus-visible { border-radius: 99px; }
+.back:active { transform: scale(0.96); }
+
+.text-link {
+  display: inline-block; min-height: 44px; min-width: 44px; padding: 9px 4px; margin: -9px -4px;
+  font-weight: 600; color: var(--blue); text-decoration: underline; text-underline-offset: 4px;
+}
+
+.field { min-width: 0; margin-top: 16px; }
+.field:first-of-type { margin-top: 4px; }
+.field label { display: block; font-weight: 600; margin-bottom: 5px; }
+.field input {
+  width: 100%; min-height: 54px; padding: 0 13px; border: 1.5px solid #8499b3; border-radius: 14px;
+  background: #fff; color: inherit; font: inherit; font-size: 17px;
+}
+.field input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 14px; }
+.field input[aria-invalid="true"] { border-color: #a3262f; }
+.field small { display: block; margin-top: 5px; font-size: 15px; line-height: 1.45; color: var(--soft); }
+.field .error { display: flex; gap: 8px; margin-top: 6px; font-weight: 600; color: #a3262f; }
+.password { position: relative; display: block; }
+.password input { padding-right: 56px; }
+.password button {
+  position: absolute; right: 4px; top: 4px; width: 46px; height: 46px;
+  display: grid; place-items: center; border-radius: 12px;
+}
+.password button[aria-pressed="true"] { color: var(--blue); background: var(--sky); }
+
+.note {
+  display: flex; gap: 12px; align-items: flex-start; padding: 13px 16px; font-weight: 500;
+  background: #f5e4b3; border: 1px solid var(--line); border-radius: 14px;
+}
+.note.good { background: #cfe8df; }
+.note .icon, .field .error .icon { margin-top: 2px; }
+.mailbox {
+  display: flex; gap: 12px; align-items: center; padding: 14px 18px; border-radius: 14px;
+  background: var(--sky); font-size: 20px; font-weight: 600;
+}
+.mailbox span { min-width: 0; overflow-wrap: anywhere; }
+
+.privacy-header { background: var(--sky); border-bottom: 1px solid var(--line); }
+.privacy-header .wrap { display: grid; gap: 20px; padding: 16px 0 24px; }
+.privacy-header h1 { font-size: clamp(32px, 4vw, 50px); }
+.privacy { max-width: 760px; margin-inline: auto; }
+.privacy h2 { font-size: 22px; }
+.privacy section + section { margin-top: 22px; }
+.privacy .button { justify-self: start; }
+
+@media (min-width: 1024px) {
+  .auth { grid-template-columns: 0.9fr 1.1fr; min-height: 100dvh; }
+  .auth-picture { height: auto; border-bottom: 0; border-right: 1px solid var(--line); }
+  .auth-picture::before { height: 42%; }
+  .auth-picture img { width: min(420px, 84%); margin-bottom: 9vh; }
+  .auth-side { align-items: center; padding: 38px 28px 80px; }
+  .privacy-header .wrap { min-height: 176px; padding: 26px 0 40px; align-content: space-between; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .field input:hover { border-color: var(--blue); }
+  .text-link:hover { text-decoration-thickness: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .back { transition: none; }
+  .back:active { transform: none; }
+}

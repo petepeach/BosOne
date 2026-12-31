@@ -9,3 +9,5 @@ playwright-report
 .playwright
 .vercel
 .DS_Store
+supabase/.temp
+supabase/.branches

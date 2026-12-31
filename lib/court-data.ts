@@ -1,21 +1,17 @@
-import { createClient } from "@supabase/supabase-js";
 import { sortByName, type Court, type CourtDetails } from "./courts";
+import { publicClient } from "./server/supabase";
 
 const PAGE = 1000; // the most rows the database sends at once
 const TIMEOUT_MS = 8000;
 
 const COLUMNS = "id, name, district, address, openingHours:opening_hours, price, checkedOn:checked_on";
 
-/** Runs on the server only: the settings have no NEXT_PUBLIC_ prefix, so a browser never gets them. */
-function connect() {
-  const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key } = process.env;
-  if (!url || !key) throw new Error("Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. See README.md.");
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-}
-
-/** Every court that is not hidden, sorted by name. The database leaves out hidden courts itself. */
+/**
+ * Every court that is not hidden, sorted by name. The database leaves out hidden courts itself.
+ * Runs on the server only: the settings have no NEXT_PUBLIC_ prefix, so a browser never gets them.
+ */
 export async function getCourts(): Promise<Court[]> {
-  const db = connect();
+  const db = publicClient();
   const courts: Court[] = [];
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   for (;;) {
@@ -34,7 +30,7 @@ export async function getCourts(): Promise<Court[]> {
 
 /** One court, or null when it does not exist or is hidden. The database gives the same answer for both. */
 export async function getCourt(id: number): Promise<CourtDetails | null> {
-  const { data, error } = await connect()
+  const { data, error } = await publicClient()
     .from("courts")
     .select(`${COLUMNS}, phone, latitude, longitude`)
     .eq("id", id)

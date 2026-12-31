@@ -15,7 +15,7 @@ export const row = (id: number, extra: object = {}) => ({
 /** Runs a second copy of the built app on a pretend database that can be slow, broken or empty. One for each worker. */
 export const test = base.extend<{ app: FaultyApp }, { faultyApp: FaultyApp }>({
   faultyApp: [
-    async ({}, provide) => {
+    async ({}, provide, worker) => {
       const database: Database = { rows: [], delay: 0, fails: false };
       const server = createServer((request, response) => {
         const { rows, delay, fails } = database;
@@ -31,11 +31,7 @@ export const test = base.extend<{ app: FaultyApp }, { faultyApp: FaultyApp }>({
       });
       await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 
-      // A port nobody uses, so two copies of these tests on one computer never meet.
-      const free = createServer();
-      await new Promise<void>((done) => free.listen(0, done));
-      const { port } = free.address() as AddressInfo;
-      await new Promise((done) => free.close(done));
+      const port = Number(process.env.PORT ?? 3177) + 100 + worker.workerIndex;
       const url = `http://localhost:${port}`;
       const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
         env: {
