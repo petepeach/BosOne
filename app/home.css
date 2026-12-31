@@ -11,12 +11,16 @@
 .layer.colour { background: var(--sky); clip-path: circle(var(--r) at var(--x) var(--y)); }
 .scene-box, .scene { width: 100%; height: 100%; }
 .scene { display: block; }
-.for-computer { display: none; }
+.scene-box.wide { display: none; }
 .slogan {
-  --size: clamp(40px, 12.4vw, 60px);
-  position: absolute; inset: clamp(116px, 16svh, 144px) 20px auto;
+  --size: clamp(36px, min(12.4vw, 8svh), 60px);
+  position: absolute; inset: clamp(84px, 16svh, 144px) 20px auto;
   font-size: var(--size); font-weight: 600; line-height: 1.34; text-align: center;
+  /* A glow in the background colour keeps the title clear of the lines behind it */
+  text-shadow: 0 0 4px var(--glow), 0 0 4px var(--glow), 0 0 8px var(--glow), 0 0 8px var(--glow), 0 0 14px var(--glow);
 }
+.pencil { --glow: var(--paper); }
+.colour { --glow: var(--sky); }
 .slogan span { display: block; }
 .ring {
   position: absolute; z-index: 2; left: var(--x); top: var(--y); translate: -50% -50%;
@@ -144,15 +148,28 @@
   a.service:hover i { scale: 1.12; }
 }
 
-@media (min-width: 821px) {
-  .hero { height: 300vh; }
+/* The wide drawing, for every screen that is not clearly upright. The shape decides, not the width: a phone held sideways needs it too. */
+@media (min-aspect-ratio: 4/5) {
   .stage {
     --scale: max(100vw / 1600, 100svh / 900);
-    --x: calc(50vw + 380 * var(--scale)); --y: calc(100svh - 210 * var(--scale)); --r: calc(250 * var(--scale));
+    --left: min(50vw - 800 * var(--scale), 100vw - 1440 * var(--scale));
+    --x: calc(var(--left) + 1180 * var(--scale)); --y: calc(100svh - 210 * var(--scale)); --r: calc(250 * var(--scale));
   }
-  .for-phone { display: none; }
-  .for-computer { display: block; }
-  .slogan { --size: clamp(44px, min(6.4vw, 11.5svh), 88px); top: clamp(120px, 16svh, 160px); }
+  .scene-box.tall { display: none; }
+  .scene-box.wide { display: block; position: absolute; left: var(--left); width: calc(1600 * var(--scale)); }
+  .slogan { --size: clamp(40px, min(6.4vw, 11svh), 88px); top: clamp(96px, 16svh, 160px); }
+}
+/* A low screen has no room above the panda, so the title goes beside it. */
+@media (min-aspect-ratio: 5/4) and (max-height: 620px) {
+  .slogan {
+    --size: clamp(28px, min(6.6vw, 13svh), 60px);
+    top: 88px; right: auto; left: 0; width: calc(var(--x) - 250 * var(--scale));
+  }
+  .scene-box.wide .float { display: none; } /* the falling shuttle is where the title is now */
+}
+
+@media (min-width: 1024px) {
+  .hero { height: 300vh; }
   .districts { padding: 72px 0 76px; }
   .services { padding: 40px 0 110px; }
   .service-grid { grid-template-columns: 1fr 1fr; border-radius: 20px; }
@@ -178,7 +195,7 @@
   .hero *, .belt > div { animation: none !important; }
   .layer.colour { clip-path: none; }
   .layer.colour .slogan, .layer.pencil .scene-box, .ring, .more, .pause { display: none; }
-  .layer.pencil { z-index: 1; }
+  .layer.pencil { z-index: 1; --glow: var(--sky); }
   .belt { overflow-x: auto; }
   .panel, .panel[data-open="true"] .panel-info, .service i, [data-reveal] { transition: none; }
   [data-reveal="waiting"] { opacity: 1; transform: none; }

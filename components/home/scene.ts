@@ -116,6 +116,7 @@ const pandaPal = () => {
 <g class="swing">${plainRacket(-50, -17, 0.85, -14)}${arm}</g><g class="hold">${plainShuttle(300, 132, 0.85, 12)}<g transform="translate(340 0) scale(-1 1)">${arm}</g></g>
 ${pandaFace()}</g>`);
 };
+/** The tall drawing is for a screen held upright, the wide one for every other shape. */
 export const scene = (phone: boolean) => {
   const W = phone ? 800 : 1600,
     H = phone ? 1500 : 900,

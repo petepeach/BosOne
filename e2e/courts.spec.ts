@@ -113,6 +113,21 @@ test("a chosen district is in the address: links, reload, Back and Forward work"
   await expect(names(page)).toHaveText(["คอร์ทตัวอย่างบางนา"]);
 });
 
+test("the list follows the address when Back is pressed twice quickly", async ({ page }) => {
+  // Without the fix this went wrong in about one of seven tries in Safari, so it is tried several times.
+  for (let i = 0; i < 6; i++) {
+    await choose(page, "บางนา");
+    await choose(page, "ลาดพร้าว");
+    await page.reload();
+    await expect(names(page)).toHaveText(["สนามตัวอย่างลาดพร้าว"]);
+    await page.goBack();
+    await expect(names(page)).toHaveText(["คอร์ทตัวอย่างบางนา"]);
+    await page.goBack();
+    await expect(page).toHaveURL("/courts");
+    await expect(names(page)).toHaveText(ALL);
+  }
+});
+
 test("an unknown district in the address shows every court", async ({ page }) => {
   for (const query of ["district=", "district=nowhere", "district=%00", "district=a&district=b", "district=%3Cscript%3E"]) {
     await page.goto(`/courts?${query}`);

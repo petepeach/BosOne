@@ -21,7 +21,7 @@ export function CourtPanels({ courts }: { courts: Court[] }) {
             onClick={() => setOpen(index)}
             onFocus={(event) => event.target.matches(":focus-visible") && setOpen(index)}
             onPointerEnter={(event) =>
-              event.pointerType === "mouse" && window.matchMedia("(min-width: 821px)").matches && setOpen(index)
+              event.pointerType === "mouse" && window.matchMedia("(min-width: 1024px)").matches && setOpen(index)
             }
           >
             <span>{court.name}</span>

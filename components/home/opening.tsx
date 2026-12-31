@@ -7,18 +7,21 @@ import { DISTRICTS } from "@/lib/districts";
 import { scene } from "./scene";
 
 // Where the circle starts in each drawing: its centre, the drawing's size and the radius.
-const PHONE = { x: 490, y: 1100, width: 800, height: 1500, radius: 242 };
-const COMPUTER = { x: 1180, y: 690, width: 1600, height: 900, radius: 250 };
-const PHONE_QUERY = "(max-width: 820px)";
+const TALL = { x: 490, y: 1100, width: 800, height: 1500, radius: 242 };
+const WIDE = { x: 1180, y: 690, width: 1600, height: 900, radius: 250 };
+const WIDE_QUERY = "(min-aspect-ratio: 4/5)"; // the same as in home.css
 
 /** The circle of colour grows with the scroll, until the whole pencil drawing has colour. */
 function paint(hero: HTMLElement, stage: HTMLElement) {
   const { clientWidth: width, clientHeight: height } = stage;
-  const art = window.matchMedia(PHONE_QUERY).matches ? PHONE : COMPUTER;
+  const art = window.matchMedia(WIDE_QUERY).matches ? WIDE : TALL;
   const scrolled = -hero.getBoundingClientRect().top / Math.max(1, hero.offsetHeight - height);
   const step = Math.min(1, Math.max(0, scrolled) / 0.86);
   const scale = Math.max(width / art.width, height / art.height);
-  const x = width / 2 + (art.x - art.width / 2) * scale;
+  const middle = (width - art.width * scale) / 2;
+  // The panda is on the right of the wide drawing. A narrow window shows more of that side, up to 1440.
+  const left = art === WIDE ? Math.min(middle, width - 1440 * scale) : middle;
+  const x = left + art.x * scale;
   const y = height - (art.height - art.y) * scale;
   const whole = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + 8;
   const start = art.radius * scale;
@@ -29,13 +32,13 @@ function paint(hero: HTMLElement, stage: HTMLElement) {
   stage.dataset.done = String(step > 0.97);
 }
 
-// Both drawings are in the page and CSS shows the one that fits, so nothing jumps while loading.
+// Both drawings are in the page and CSS shows the one that fits the shape of the screen, so nothing jumps while loading.
 function Scenes() {
-  return [true, false].map((phone) => (
+  return [true, false].map((tall) => (
     <div
-      key={String(phone)}
-      className={phone ? "scene-box for-phone" : "scene-box for-computer"}
-      dangerouslySetInnerHTML={{ __html: scene(phone) }}
+      key={String(tall)}
+      className={tall ? "scene-box tall" : "scene-box wide"}
+      dangerouslySetInnerHTML={{ __html: scene(tall) }}
     />
   ));
 }
