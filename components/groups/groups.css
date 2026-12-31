@@ -1,0 +1,49 @@
+/* Create a group */
+.form-header { background: var(--sky); border-bottom: 1px solid var(--line); }
+.form-header .wrap { padding: 16px 0 28px; }
+.form-header h1 { margin-top: 18px; font-size: clamp(34px, 4vw, 52px); }
+.form-header p { overflow-wrap: anywhere; }
+
+.group-form { display: grid; gap: 16px; padding: 20px 0 40px; }
+.group-form > * { min-width: 0; }
+.group-form h2 { font-size: 22px; }
+.group-form .field { margin-top: 14px; }
+.group-form .card > .field:first-of-type { margin-top: 6px; }
+.group-form .button { width: 100%; }
+.group-form .button:not(.primary) { border-color: var(--line); }
+.group-form .submit { display: grid; gap: 14px; align-content: start; }
+.group-form small { display: block; margin-top: 10px; font-size: 15px; line-height: 1.6; color: var(--soft); }
+.group-form .field small { margin-top: 5px; }
+
+.period { min-width: 0; margin: 0; padding: 0; border: 0; }
+.period-head { display: none; }
+.period-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+.periods { display: grid; gap: 14px; margin-bottom: 14px; }
+.several .period { padding: 14px 14px 16px; border: 1px solid #c9d6e4; border-radius: 16px; }
+.several .period-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.period-head h3 { font-size: 19px; font-weight: 600; }
+.period-head .button { width: auto; min-height: 44px; padding: 4px 18px; font-size: 16px; }
+.period > .error, .total .error { display: flex; gap: 8px; margin-top: 10px; font-weight: 600; color: #a3262f; }
+.period > .error .icon, .total .error .icon { margin-top: 2px; }
+.breaks { margin-top: 14px; }
+.total { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.total b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bar { height: 9px; margin-top: 6px; border-radius: 9px; background: #e3ecf5; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--blue); }
+.bar.over i { background: #a3262f; }
+
+/* The group that was just made */
+.group-made { max-width: 760px; }
+.group-made h2, .group-made li { overflow-wrap: anywhere; }
+.group-made ul { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.group-made li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+@media (min-width: 1024px) {
+  .form-header .wrap { padding: 22px 0 44px; }
+  .group-form { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px 24px; align-items: start; padding: 32px 0 80px; }
+  .group-form .main { display: grid; gap: 20px; }
+  .group-form .side { display: grid; gap: 20px; }
+}
+@media (max-width: 1023px) {
+  .group-form .main, .group-form .side { display: grid; gap: 16px; }
+}

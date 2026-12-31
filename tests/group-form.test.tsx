@@ -1,0 +1,190 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CreateResult } from "@/app/group-actions";
+import { GroupForm } from "@/components/groups/group-form";
+import { emptyGroup, type GroupInput } from "@/lib/group-rules";
+
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+
+const create = vi.fn<(id: string, input: GroupInput) => Promise<CreateResult>>();
+const courts = [{ id: 1, name: "สนามหนึ่ง", district: "บางนา" }, { id: 2, name: "สนามสอง", district: "สาทร" }];
+const open = (courtId = "1") =>
+  render(<GroupForm courts={courts} today="2027-01-05" start={emptyGroup(courtId, new Date("2027-01-05T12:00:00+07:00"))} create={create} />);
+
+// Direct lookups: searching by role is slow with hundreds of times and days to choose from.
+const box = (period: number) => document.querySelector<HTMLElement>(`[role="group"][aria-label="ช่วงที่ ${period}"]`)!;
+const field = (label: string, period?: number) =>
+  (period ? within(box(period)) : screen).getByLabelText(label) as HTMLInputElement;
+const type = (label: string, value: string, period?: number) => fireEvent.change(field(label, period), { target: { value } });
+const button = (name: string) =>
+  [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent!.trim()) === name)!;
+const press = (name: string) => act(async () => void fireEvent.click(button(name)));
+const said = (label: string, period?: number) => {
+  const ids = field(label, period).getAttribute("aria-describedby")?.split(" ") ?? [];
+  return ids.map((id) => document.getElementById(id)!.textContent).join(" ");
+};
+function fillOne() {
+  type("ชื่อก๊วน", "ก๊วนทดสอบ");
+  type("จำนวนคอร์ท", "3");
+  type("รับได้กี่คน", "20");
+}
+
+beforeEach(() => {
+  create.mockResolvedValue({ next: "/groups/x/manage?created=1" });
+});
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+  sessionStorage.clear();
+});
+
+describe("one period", () => {
+  it("AC-GS-024-2: has one set of fields and no period number, and can be created", async () => {
+    open();
+    expect(screen.queryByText(/ช่วงที่/)).toBeNull();
+    expect(screen.queryByText(/จาก 100 ที่/)).toBeNull();
+    fillOne();
+    await press("สร้างก๊วน");
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(create.mock.calls[0][1]).toEqual({
+      name: "ก๊วนทดสอบ", courtId: "1", date: "2027-01-09", skill: "", fee: "", contact: "",
+      periods: [{ start: "19:00", end: "20:00", courts: "3", capacity: "20" }],
+    });
+    expect(replace).toHaveBeenCalledWith("/groups/x/manage?created=1");
+  });
+
+  it("AC-GS-003-1 and 2: shows every problem, moves to the first and keeps the rest", async () => {
+    open("");
+    type("ช่องทางติดต่อ", "LINE: test");
+    await press("สร้างก๊วน");
+    expect(create).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field("ชื่อก๊วน"));
+    expect(said("ชื่อก๊วน")).toBe("ใส่ชื่อก๊วน");
+    expect(said("สนาม")).toContain("เลือกสนาม");
+    expect(said("จำนวนคอร์ท")).toBe("ต้องมีอย่างน้อย 1 คอร์ท");
+    expect(said("รับได้กี่คน")).toBe("ต้องรับอย่างน้อย 2 คน รวมคุณ");
+    expect(field("ช่องทางติดต่อ").value).toBe("LINE: test");
+    type("ชื่อก๊วน", "ก๊วน");
+    expect(said("ชื่อก๊วน")).toBe("");
+  });
+
+  it("AC-GS-004-4 and 005-4: the levels, and who sees the contact", () => {
+    open();
+    const levels = [...field("ระดับฝีมือ").querySelectorAll("option")].map((o) => o.textContent);
+    expect(levels).toEqual(["ไม่ระบุ", "มือใหม่", "พอเล่นได้", "กลาง", "เก่ง", "ทุกระดับ"]);
+    expect(said("ช่องทางติดต่อ")).toBe("เห็นเฉพาะคนในก๊วนและผู้ดูแลระบบ");
+  });
+});
+
+describe("more periods", () => {
+  it("AC-GS-024-1, 3 and 7: adds a period, and shows the places together", async () => {
+    open();
+    fillOne();
+    await press("เพิ่มช่วงเวลา");
+    expect(field("เวลาเริ่ม", 2).value).toBe("20:00");
+    expect(document.activeElement).toBe(field("เวลาเริ่ม", 2));
+    type("จำนวนคอร์ท", "7", 2);
+    type("รับได้กี่คน", "40", 2);
+    expect(screen.getByText("รวมทุกช่วง 60 จาก 100 ที่")).toBeTruthy();
+    type("รับได้กี่คน", "60", 2);
+    expect(screen.getByText("รวมทุกช่วง 80 จาก 100 ที่")).toBeTruthy();
+  });
+
+  it("AC-GS-024-4: shows a break and still creates", async () => {
+    open();
+    fillOne();
+    await press("เพิ่มช่วงเวลา");
+    type("เวลาเริ่ม", "20:30", 2);
+    type("เวลาจบ", "22:00", 2);
+    type("จำนวนคอร์ท", "1", 2);
+    type("รับได้กี่คน", "2", 2);
+    expect(screen.getByText("มีช่วงพัก 20:00–20:30 น.")).toBeTruthy();
+    await press("สร้างก๊วน");
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("AC-GS-025-1 and 3: shows an overlap in its period, and too many places under the total", async () => {
+    open();
+    fillOne();
+    type("รับได้กี่คน", "60");
+    await press("เพิ่มช่วงเวลา");
+    type("เวลาเริ่ม", "19:30", 2);
+    type("จำนวนคอร์ท", "1", 2);
+    type("รับได้กี่คน", "60", 2);
+    await press("สร้างก๊วน");
+    expect(create).not.toHaveBeenCalled();
+    expect(within(box(2)).getByText("เวลาซ้อนกับช่วง 19:00–20:00 น.")).toBeTruthy();
+    expect(screen.getByText("รวมทุกช่วงได้ไม่เกิน 100 ที่ ตอนนี้ 120 ที่")).toBeTruthy();
+    expect((document.activeElement as HTMLElement).textContent).toContain("19:30");
+  });
+
+  it("AC-GS-024-6: removing one goes back to a single set and keeps the other's values", async () => {
+    open();
+    fillOne();
+    await press("เพิ่มช่วงเวลา");
+    type("จำนวนคอร์ท", "7", 2);
+    type("รับได้กี่คน", "40", 2);
+    await press("ลบช่วงนี้ ช่วงที่ 1");
+    expect(screen.queryByText(/ช่วงที่/)).toBeNull();
+    expect([field("เวลาเริ่ม").value, field("จำนวนคอร์ท").value, field("รับได้กี่คน").value]).toEqual(["20:00", "7", "40"]);
+    expect(field("ชื่อก๊วน").value).toBe("ก๊วนทดสอบ");
+  });
+});
+
+describe("sending", () => {
+  it("AC-GS-001-5: a lost connection keeps the form, and trying again sends the same request", async () => {
+    create.mockRejectedValueOnce(new Error("offline"));
+    open();
+    fillOne();
+    await press("สร้างก๊วน");
+    expect(document.querySelector("[role=alert]")!.textContent).toBe("สร้างก๊วนไม่สำเร็จ ลองอีกครั้ง");
+    expect(field("ชื่อก๊วน").value).toBe("ก๊วนทดสอบ");
+    await press("สร้างก๊วน");
+    expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("AC-CS-016-3: cannot be pressed twice while saving", async () => {
+    let answer!: (result: CreateResult) => void;
+    create.mockReturnValue(new Promise((done) => (answer = done)));
+    open();
+    fillOne();
+    await press("สร้างก๊วน");
+    await press("กำลังบันทึก");
+    expect(create).toHaveBeenCalledTimes(1);
+    await act(async () => answer({ message: "x" }));
+    expect(button("สร้างก๊วน").getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("AC-GS-003-3: shows what only the server knows, until something changes", async () => {
+    create.mockResolvedValue({ errors: { periods: [{ start: "เวลาเริ่มต้องยังไม่ผ่านไป" }] } });
+    open();
+    fillOne();
+    await press("สร้างก๊วน");
+    expect(said("เวลาเริ่ม")).toBe("เวลาเริ่มต้องยังไม่ผ่านไป");
+    expect(document.activeElement).toBe(field("เวลาเริ่ม"));
+    type("เวลาเริ่ม", "19:30");
+    expect(said("เวลาเริ่ม")).toBe("");
+  });
+
+  it("keeps the form when the person must log in again, once", async () => {
+    create.mockResolvedValueOnce({ next: "/login", keep: true });
+    const first = open();
+    fillOne();
+    await press("เพิ่มช่วงเวลา");
+    type("จำนวนคอร์ท", "7", 2);
+    type("รับได้กี่คน", "40", 2);
+    await press("สร้างก๊วน");
+    expect(replace).toHaveBeenCalledWith("/login");
+    first.unmount();
+    const second = open("2");
+    expect([field("ชื่อก๊วน").value, field("สนาม").value, field("รับได้กี่คน", 2).value]).toEqual(["ก๊วนทดสอบ", "1", "40"]);
+    await press("สร้างก๊วน");
+    expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
+    second.unmount();
+    open("2");
+    expect(field("ชื่อก๊วน").value).toBe("");
+  });
+});

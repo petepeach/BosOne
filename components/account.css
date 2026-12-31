@@ -35,14 +35,18 @@
 .field { min-width: 0; margin-top: 16px; }
 .field:first-of-type { margin-top: 4px; }
 .field label { display: block; font-weight: 600; margin-bottom: 5px; }
-.field input {
+.field :is(input, select) {
   width: 100%; min-height: 54px; padding: 0 13px; border: 1.5px solid #8499b3; border-radius: 14px;
   background: #fff; color: inherit; font: inherit; font-size: 17px;
 }
-.field input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 14px; }
-.field input[aria-invalid="true"] { border-color: #a3262f; }
+.field :is(input, select):focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 14px; }
+.field :is(input, select)[aria-invalid="true"] { border-color: #a3262f; }
 .field small { display: block; margin-top: 5px; font-size: 15px; line-height: 1.45; color: var(--soft); }
 .field .error { display: flex; gap: 8px; margin-top: 6px; font-weight: 600; color: #a3262f; }
+.field input::placeholder { color: #64768e; opacity: 1; }
+.select { position: relative; display: block; }
+.select select { appearance: none; padding-right: 44px; text-overflow: ellipsis; }
+.select .icon { position: absolute; right: 13px; top: 16px; pointer-events: none; }
 .password { position: relative; display: block; }
 .password input { padding-right: 56px; }
 .password button {
@@ -80,7 +84,7 @@
   .privacy-header .wrap { min-height: 176px; padding: 26px 0 40px; align-content: space-between; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .field input:hover { border-color: var(--blue); }
+  .field :is(input, select):hover { border-color: var(--blue); }
   .text-link:hover { text-decoration-thickness: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
