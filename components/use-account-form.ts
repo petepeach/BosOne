@@ -32,6 +32,12 @@ export function useAccountForm<Field extends string>(
     if (news) news.scrollIntoView({ block: "nearest" });
   }, [result]);
 
+  // Leaves the page only when React has finished everything it was still doing. While it is busy it shows the
+  // browser's loading sign with a small navigation of its own, and that can cancel ours: the person would be stuck.
+  useEffect(() => {
+    if (result.fresh && result.next) window.location.replace(result.next);
+  }, [result]);
+
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending || result.fresh) return;
@@ -47,9 +53,7 @@ export function useAccountForm<Field extends string>(
       if (next.keep && keptAs) keepForm(keptAs, sent);
       startTransition(() => {
         setResult(next);
-        if (!next.next) return;
-        if (next.fresh) window.location.replace(next.next);
-        else router.push(next.next);
+        if (next.next && !next.fresh) router.push(next.next);
       });
     });
   };

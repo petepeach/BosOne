@@ -43,7 +43,7 @@ The last two need the local database and `.env.local`. `npm run test:e2e` uses i
 
 ## Pages and forms that need login
 
-- A page calls `await requireMember("/its-address")`. Guests go to login and come back.
+- A page calls `await requireMember("/its-address")`. Guests go to login and come back. Add the page to `proxy.ts` as well, so that guests are sent on before the page starts loading.
 - A server action calls `getMember()` itself, because login can end while a page is open. It answers `{ next: loginPath("/its-address"), keep: true }` to guests.
 - A form gives `useAccountForm` a name as the third argument, so that what was typed is back after login. `app/demo-form` shows all three. It keeps simple text fields and lists, never passwords.
 
