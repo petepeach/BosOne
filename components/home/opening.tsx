@@ -1,0 +1,150 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/icons";
+import { DISTRICTS } from "@/lib/districts";
+import { scene } from "./scene";
+
+// Where the circle starts in each drawing: its centre, the drawing's size and the radius.
+const TALL = { x: 490, y: 1100, width: 800, height: 1500, radius: 242 };
+const WIDE = { x: 1180, y: 690, width: 1600, height: 900, radius: 250 };
+const WIDE_QUERY = "(min-aspect-ratio: 4/5)"; // the same as in home.css
+
+/** The circle of colour grows with the scroll, until the whole pencil drawing has colour. */
+function paint(hero: HTMLElement, stage: HTMLElement) {
+  const { clientWidth: width, clientHeight: height } = stage;
+  const art = window.matchMedia(WIDE_QUERY).matches ? WIDE : TALL;
+  const scrolled = -hero.getBoundingClientRect().top / Math.max(1, hero.offsetHeight - height);
+  const step = Math.min(1, Math.max(0, scrolled) / 0.86);
+  const scale = Math.max(width / art.width, height / art.height);
+  const middle = (width - art.width * scale) / 2;
+  // The panda is on the right of the wide drawing. A narrow window shows more of that side, up to 1440.
+  const left = art === WIDE ? Math.min(middle, width - 1440 * scale) : middle;
+  const x = left + art.x * scale;
+  const y = height - (art.height - art.y) * scale;
+  const whole = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + 8;
+  const start = art.radius * scale;
+  stage.style.setProperty("--x", `${x}px`);
+  stage.style.setProperty("--y", `${y}px`);
+  stage.style.setProperty("--r", `${start + (whole - start) * step * step * (3 - 2 * step)}px`);
+  stage.dataset.moved = String(scrolled > 0.04);
+  stage.dataset.done = String(step > 0.97);
+}
+
+// Both drawings are in the page and CSS shows the one that fits the shape of the screen, so nothing jumps while loading.
+function Scenes() {
+  return [true, false].map((tall) => (
+    <div
+      key={String(tall)}
+      className={tall ? "scene-box tall" : "scene-box wide"}
+      dangerouslySetInnerHTML={{ __html: scene(tall) }}
+    />
+  ));
+}
+
+function PauseButton({ still, onPress }: { still: boolean; onPress: () => void }) {
+  return (
+    <button
+      type="button"
+      className="pause glass"
+      aria-label={still ? "เล่นภาพเคลื่อนไหว" : "หยุดภาพเคลื่อนไหว"}
+      onClick={onPress}
+    >
+      <Icon name={still ? "play" : "pause"} />
+    </button>
+  );
+}
+
+/** Top of the home page: the panda drawing and the moving row of districts. One button stops both. */
+export function Opening() {
+  const hero = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [still, setStill] = useState(false);
+  const toggle = () => setStill(!still);
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        if (hero.current && stage.current) paint(hero.current, stage.current);
+      });
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
+  const goDown = () => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("districts")?.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+  };
+
+  return (
+    <div className={still ? "still" : undefined}>
+      <svg width="0" height="0" className="rough-filter" aria-hidden="true">
+        <filter id="rough" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="4" />
+          <feDisplacementMap in="SourceGraphic" scale="3" />
+        </filter>
+      </svg>
+      <section ref={hero} className="hero">
+        <div ref={stage} className="stage">
+          <div className="layer pencil">
+            <Scenes />
+            <h1 className="slogan">
+              <span>ค้นหาสนาม</span>
+              <span>แบดมินตัน</span>
+            </h1>
+          </div>
+          <div className="layer colour" aria-hidden="true">
+            <Scenes />
+            <p className="slogan">
+              <span>นัดเวลา</span>
+              <span>แล้วลงสนาม</span>
+            </p>
+          </div>
+          <div className="ring" />
+          <button type="button" className="more button" onClick={goDown}>
+            เลื่อนลง
+            <Icon name="down" />
+          </button>
+          <PauseButton still={still} onPress={toggle} />
+        </div>
+      </section>
+
+      <section id="districts" className="districts">
+        <div className="wrap">
+          <h2>
+            ค้นหาได้ครบ <span className="keep">50 เขต</span>ในกรุงเทพฯ
+          </h2>
+          <PauseButton still={still} onPress={toggle} />
+        </div>
+        <div className="belt">
+          {/* The second copy only makes the loop seamless. Keyboards and screen readers skip it. */}
+          <div>
+            {[false, true].map((copy) =>
+              DISTRICTS.map((name) => (
+                <Link
+                  key={name + copy}
+                  href={`/courts?district=${encodeURIComponent(name)}`}
+                  prefetch={false}
+                  aria-hidden={copy || undefined}
+                  tabIndex={copy ? -1 : undefined}
+                >
+                  {name}
+                </Link>
+              )),
+            )}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
