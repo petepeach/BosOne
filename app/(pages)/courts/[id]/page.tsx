@@ -10,8 +10,8 @@ import { callLink, courtId, fullAddress, mapLink, pictureOf } from "@/lib/courts
 import { formatThaiDate, NO_DATA } from "@/lib/thai-date";
 import "./court.css";
 
-// The same for every court on purpose. With the name in it, a link to a court would read the database as soon as it is
-// on the screen, and a quick press on it would wait without showing the grey boxes.
+// The same for every court on purpose. With the name in it, a press on a court would wait for the database before
+// anything changes on the screen, instead of showing the grey boxes.
 export const metadata: Metadata = {
   title: "รายละเอียดสนาม",
   // Stops iPhones from turning the number into their own link, which changes the page behind React's back.
