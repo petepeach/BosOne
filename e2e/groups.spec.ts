@@ -218,6 +218,7 @@ test("AC-CS-018-5: every field and button is reached with the keyboard", async (
   const me = await member();
   await enter(page, me);
   await page.goto("/groups/new");
+  await expect(page.getByLabel("ชื่อก๊วน")).toBeEnabled();
   await page.getByLabel("ชื่อก๊วน").focus();
   const seen: string[] = [];
   for (let i = 0; i < 13; i++) { seen.push(await page.evaluate(() => (document.activeElement as HTMLElement).id || document.activeElement!.textContent!.trim())); await page.keyboard.press("Tab"); }
