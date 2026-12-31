@@ -1,11 +1,17 @@
-import { DemoLinks } from "@/components/demo-links";
-import { MessagePage } from "@/components/message-page";
+import { Suspense } from "react";
+import { Opening } from "@/components/home/opening";
+import { Recommended, RecommendedLoading } from "@/components/home/recommended";
+import { Services } from "@/components/home/services";
+import "./home.css";
 
-// Temporary: the real home page comes in its own ticket.
 export default function HomePage() {
   return (
-    <MessagePage title="ค้นหาสนามแบดมินตัน" detail="หน้าชั่วคราว ใช้ลองเมนูและสถานะของหน้า">
-      <DemoLinks />
-    </MessagePage>
+    <>
+      <Opening />
+      <Services />
+      <Suspense fallback={<RecommendedLoading />}>
+        <Recommended />
+      </Suspense>
+    </>
   );
 }

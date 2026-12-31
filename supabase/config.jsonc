@@ -1,0 +1,29 @@
+{
+  // The temporary database on a developer's computer. Production settings do not live here.
+  // Services that are off are not needed yet. Turn them on in the ticket that needs them.
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "bosone",
+  "api": {
+    "enabled": true,
+    "port": 54321,
+    "schemas": ["public"],
+    "extra_search_path": ["public", "extensions"],
+    "max_rows": 1000,
+    // A new table is closed to everyone until its migration opens it.
+    "auto_expose_new_tables": false
+  },
+  "db": {
+    "port": 54322,
+    "shadow_port": 54320,
+    "major_version": 17,
+    "migrations": { "enabled": true },
+    "seed": { "enabled": true, "sql_paths": ["./seed.sql"] }
+  },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "storage": { "enabled": false },
+  "auth": { "enabled": true },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false }
+}
