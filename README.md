@@ -2,19 +2,28 @@
 
 Web app in Thai for finding badminton courts and joining group sessions in Bangkok, on phone and computer. Built with Next.js and TypeScript.
 
-So far it has the shared base: menu, loading and error states, and the "page not found" page. The home and courts pages are temporary.
+So far it has:
+
+- the shared base: menu, loading and error states, and the "page not found" page
+- sign up with a username, confirming the email, and a sample privacy policy
+
+The home, courts and login pages are temporary. Login only checks the password; staying logged in is not built yet.
 
 ## Run it
 
-You need Node.js 22 or later.
+You need Node.js 22 or later, Docker, and the [Supabase CLI](https://supabase.com/docs/guides/local-development) 3 or later. The database and login system run on your computer. Nothing connects to a hosted project.
 
 ```bash
-npm install
+npm ci
+npm run db:start   # the first time downloads a few images
+npm run db:env     # writes .env.local with the local addresses and test keys
 npm run build
 npm start
 ```
 
-Open http://localhost:3000. While changing code, use `npm run dev` instead of the last two commands.
+Open http://localhost:3000/signup. Emails never leave your computer: read them at the mailbox address that `npm run db:env` prints. While changing code, use `npm run dev` instead of the last two commands. Stop the database with `npm run db:stop`.
+
+To use another port, set it both times: `PORT=3180 npm run db:env`, then `PORT=3180 npm start`. The links in emails use the port from `db:env`.
 
 ## Test it
 
@@ -22,11 +31,28 @@ Open http://localhost:3000. While changing code, use `npm run dev` instead of th
 npm run lint
 npm run typecheck
 npm test
+npm run test:db                                  # rules and permissions inside the database
 npx playwright install chromium webkit firefox   # first time only
 npm run test:e2e
 ```
 
+The last two need the local database and `.env.local`. `npm run test:e2e` uses its port and the next one (3177 and 3178, or set `PORT`). The second server has sign up closed and no working email, to test those cases.
+
 `npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It prints "Demo: loading failed on purpose" many times. That is expected.
+
+## Settings
+
+`npm run db:env` writes all of these for your computer. A hosted site needs its own.
+
+| Name | What it is |
+| --- | --- |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Address and public key of the database |
+| `SUPABASE_SECRET_KEY` | Full access to the database. Server only, never in a browser or in this repository |
+| `SITE_URL` | Address of the site, used for the links in emails |
+| `SMTP_URL`, `MAIL_FROM` | Mail server and sender |
+| `SIGNUP_WITH_DRAFT_POLICY` | `yes` opens sign up while the privacy policy is still a sample. Leave it out on the real site |
+
+A hosted Supabase project must also have public sign ups switched off, as in `supabase/config.jsonc`, so that accounts are only created through our form.
 
 ## Where things are
 
@@ -35,3 +61,7 @@ npm run test:e2e
 - `lib/menu.ts` the menu buttons. Set `ready: true` when a page is finished to show its button
 - `lib/thai-date.ts` dates with the Buddhist year and Thai time. Use it for every date and time
 - `lib/demo.ts` and `components/demo-links.tsx` temporary, for trying slow and failed loading
+- `app/signup`, `app/verify`, `app/login`, `app/privacy` the account pages, and `app/account-actions.ts` what their forms call
+- `lib/signup-rules.ts` the rules for each field
+- `lib/server/` code that uses the secret key: accounts, links and emails
+- `supabase/migrations/` the database, and `supabase/tests/` its tests
