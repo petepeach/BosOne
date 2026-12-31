@@ -1,0 +1,202 @@
+/* Opening: a pencil drawing that turns into colour while scrolling */
+.rough-filter { position: absolute; }
+.hero { position: relative; height: 260vh; }
+/* The circle starts on the panda. These sums match paint() in opening.tsx, so nothing jumps when the script starts. */
+.stage {
+  --scale: max(100vw / 800, 100svh / 1500);
+  --x: calc(50vw + 90 * var(--scale)); --y: calc(100svh - 400 * var(--scale)); --r: calc(242 * var(--scale));
+  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
+}
+.layer { position: absolute; inset: 0; overflow: hidden; }
+.layer.colour { background: var(--sky); clip-path: circle(var(--r) at var(--x) var(--y)); }
+.scene-box, .scene { width: 100%; height: 100%; }
+.scene { display: block; }
+.scene-box.wide { display: none; }
+.slogan {
+  --size: clamp(36px, min(12.4vw, 8svh), 60px);
+  position: absolute; inset: clamp(84px, 16svh, 144px) 20px auto;
+  font-size: var(--size); font-weight: 600; line-height: 1.34; text-align: center;
+  /* A glow in the background colour keeps the title clear of the lines behind it */
+  text-shadow: 0 0 4px var(--glow), 0 0 4px var(--glow), 0 0 8px var(--glow), 0 0 8px var(--glow), 0 0 14px var(--glow);
+}
+.pencil { --glow: var(--paper); }
+.colour { --glow: var(--sky); }
+.slogan span { display: block; }
+.ring {
+  position: absolute; z-index: 2; left: var(--x); top: var(--y); translate: -50% -50%;
+  width: calc(var(--r) * 2); height: calc(var(--r) * 2);
+  border: 2px solid var(--blue); border-radius: 50%; pointer-events: none;
+}
+.stage[data-done="true"] .ring { opacity: 0; }
+.more { position: absolute; z-index: 3; bottom: 20px; left: 50%; translate: -50% 0; min-height: 48px; gap: 8px; }
+.stage[data-moved="true"] .more { visibility: hidden; }
+.pause { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; }
+.pause:focus-visible { border-radius: 50%; }
+.stage .pause { position: absolute; z-index: 3; right: 20px; bottom: 20px; }
+
+/* The same drawing as pencil lines. They stay still: redrawing the wobbly lines makes phones stutter (7 frames a second, not 60). */
+.pencil .scene { filter: url(#rough); }
+.pencil .scene * { fill: var(--paper); stroke: #93aac5; stroke-width: 1.7; }
+.pencil .scene .bg { stroke: none; }
+.pencil .scene [fill="none"] { fill: none; }
+.pencil .scene :is(.str, .wl) { stroke-width: 1; opacity: 0.7; }
+.pencil .scene ellipse[opacity] { stroke: none; fill: #dce8f3; }
+
+/* Movement inside the drawing */
+.scene :is(.float, .blink, .train, .cloud, .swing, .hold) { transform-box: fill-box; }
+.float { transform-origin: 50% 40%; animation: float 4.4s ease-in-out infinite; }
+.train { animation: ride 17s linear infinite; }
+.cloud { animation: drift 9s ease-in-out infinite alternate; }
+.cloud.c2 { animation-duration: 13s; }
+.blink { transform-origin: 50% 50%; animation: blink 4.7s infinite; }
+.swing { transform-origin: 100% 90%; animation: swing 4.4s ease-in-out infinite; }
+.hold { transform-origin: 0 100%; animation: hold 4.4s ease-in-out infinite; }
+.pencil .scene * { animation: none; }
+@keyframes float { 0%, 100% { transform: translateY(-6px); } 50% { transform: translateY(10px) rotate(2deg); } }
+@keyframes ride { from { transform: translateX(-560px); } to { transform: translateX(1700px); } }
+@keyframes drift { to { transform: translateX(46px); } }
+@keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.1); } }
+@keyframes swing { 0%, 55%, 100% { transform: none; } 68% { transform: rotate(-7deg); } 80% { transform: rotate(5deg); } }
+@keyframes hold { 50% { transform: translateY(-4px); } }
+
+/* Moving row of districts */
+.districts { padding: 54px 0; }
+.districts .wrap { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 26px; }
+.districts h2 { font-size: clamp(24px, 3vw, 34px); }
+.belt {
+  overflow: hidden; scrollbar-width: none;
+  -webkit-mask: linear-gradient(90deg, #0000, #000 9%, #000 91%, #0000); mask: linear-gradient(90deg, #0000, #000 9%, #000 91%, #0000);
+}
+.belt > div { display: flex; width: max-content; animation: roll 90s linear infinite; }
+@keyframes roll { to { transform: translateX(-50%); } }
+.belt a {
+  display: flex; align-items: center; min-height: 56px; margin: 6px 12px 6px 0; padding: 8px 22px; border-radius: 99px;
+  background: linear-gradient(180deg, #fff, #e6f0f9); box-shadow: var(--rim), 0 1px 3px #12264a2e;
+  font-size: clamp(18px, 1.7vw, 22px); font-weight: 500; line-height: 1.4; text-decoration: none; white-space: nowrap;
+}
+.belt a:focus-visible { border-radius: 99px; outline-offset: 0; }
+.belt:focus-within > div { animation-play-state: paused; }
+.still .belt { overflow-x: auto; }
+.still * { animation-play-state: paused !important; }
+
+/* What BOS does: four boxes with a quarter circle */
+.services { padding: 16px 0 80px; }
+.services h2 { margin-bottom: 38px; font-size: clamp(32px, 5vw, 60px); }
+.service-grid { display: grid; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.service {
+  position: relative; isolation: isolate; overflow: hidden; min-height: 236px; padding: 24px 22px;
+  background: #fff; text-decoration: none;
+}
+.service + .service { border-top: 1px solid var(--line); }
+.service h3 { font-size: clamp(23px, 2.5vw, 31px); font-weight: 600; line-height: 1.28; }
+.service p { max-width: 19em; margin-top: 8px; text-wrap: balance; }
+.service i {
+  position: absolute; z-index: -1; right: -70px; bottom: -70px; width: 210px; height: 210px;
+  border: 1px solid var(--line); border-radius: 50%; background: #cfe8df; transition: scale 0.6s var(--ease);
+}
+.service img { position: absolute; z-index: -1; right: 14px; bottom: 10px; width: 118px; height: auto; }
+.service:nth-child(1), .service:nth-child(4) { background: var(--sky); }
+.service:nth-child(1) i, .service:nth-child(4) i { background: #fff; }
+.service:nth-child(2) i { background: var(--sky); }
+.service:nth-child(even) { padding-left: 45%; }
+.service:nth-child(even) i { right: auto; left: -70px; }
+.service:nth-child(even) img { right: auto; left: 14px; }
+.service:focus-visible { outline-offset: -7px; border-radius: 18px; }
+
+/* Recommended courts: panels that open */
+.recommended { padding: 64px 0 72px; background: var(--sky); border-top: 1px solid var(--line); }
+.recommended h2 { font-size: clamp(32px, 4.6vw, 54px); }
+.recommended-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 20px 30px; margin-bottom: 28px; }
+.recommended .picture-note { margin-top: 18px; font-size: 15px; }
+.recommended-failed { display: grid; justify-items: center; gap: 20px; text-align: center; }
+.bone-panels { height: 440px; margin-top: 28px; border-radius: 18px; }
+.recommended .bone { background: #c3d3e3; }
+.panels { display: flex; flex-direction: column; gap: 10px; height: 740px; width: min(1400px, 100% - 40px); margin-inline: auto; }
+.panel {
+  position: relative; flex: 0.62 1 0; min-width: 0; min-height: 0; overflow: hidden; background: #fff;
+  border: 1px solid var(--line); border-radius: 16px; transition: flex-grow 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+}
+.panel[data-open="true"] { flex-grow: 4; }
+.panel img { object-fit: cover; }
+.panel button { position: absolute; z-index: 1; inset: 0; width: 100%; }
+.panel button:focus-visible { outline-offset: -8px; border-radius: 16px; }
+.panel button span {
+  position: absolute; left: 14px; top: 50%; translate: 0 -50%; max-width: calc(100% - 28px); padding: 5px 16px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: #fff; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; font-size: 17px; line-height: 1.3;
+}
+.panel[data-open="true"] button span { opacity: 0; }
+.panel-info {
+  position: absolute; z-index: 2; left: 10px; right: 10px; bottom: 10px; max-width: 520px; padding: 14px 16px;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere;
+  visibility: hidden; opacity: 0; transform: translateY(20px);
+}
+.panel[data-open="true"] .panel-info {
+  visibility: visible; opacity: 1; transform: none;
+  transition: opacity 0.4s 0.28s, transform 0.6s 0.28s var(--ease), visibility 0s 0.28s;
+}
+.panel-info h3 { font-size: 20px; font-weight: 600; line-height: 1.28; }
+.panel-info p + p { display: flex; flex-wrap: wrap; gap: 0 18px; font-variant-numeric: tabular-nums; }
+
+/* Parts that appear when they come into view */
+[data-reveal="waiting"] { opacity: 0; transform: translateY(26px); }
+[data-reveal="shown"] { transition: opacity 0.7s var(--ease), transform 0.8s var(--ease); }
+
+@media (hover: hover) and (pointer: fine) {
+  .belt:hover > div { animation-play-state: paused; }
+  .belt a:hover { background: var(--sky); }
+  a.service:hover i { scale: 1.12; }
+}
+
+/* The wide drawing, for every screen that is not clearly upright. The shape decides, not the width: a phone held sideways needs it too. */
+@media (min-aspect-ratio: 4/5) {
+  .stage {
+    --scale: max(100vw / 1600, 100svh / 900);
+    --left: min(50vw - 800 * var(--scale), 100vw - 1440 * var(--scale));
+    --x: calc(var(--left) + 1180 * var(--scale)); --y: calc(100svh - 210 * var(--scale)); --r: calc(250 * var(--scale));
+  }
+  .scene-box.tall { display: none; }
+  .scene-box.wide { display: block; position: absolute; left: var(--left); width: calc(1600 * var(--scale)); }
+  .slogan { --size: clamp(40px, min(6.4vw, 11svh), 88px); top: clamp(96px, 16svh, 160px); }
+}
+/* A low screen has no room above the panda, so the title goes beside it. */
+@media (min-aspect-ratio: 5/4) and (max-height: 620px) {
+  .slogan {
+    --size: clamp(28px, min(6.6vw, 13svh), 60px);
+    top: 88px; right: auto; left: 0; width: calc(var(--x) - 250 * var(--scale));
+  }
+  .scene-box.wide .float { display: none; } /* the falling shuttle is where the title is now */
+}
+
+@media (min-width: 1024px) {
+  .hero { height: 300vh; }
+  .districts { padding: 72px 0 76px; }
+  .services { padding: 40px 0 110px; }
+  .service-grid { grid-template-columns: 1fr 1fr; border-radius: 20px; }
+  .service { min-height: 270px; padding: 34px 36px; }
+  .service:nth-child(2) { border-top: 0; }
+  .service:nth-child(odd) { border-right: 1px solid var(--line); }
+  .service i { width: 270px; height: 270px; }
+  .service img { width: 150px; bottom: 12px; }
+  .recommended { padding: 92px 0 100px; }
+  .panels { flex-direction: row; gap: 12px; height: 460px; }
+  .panel { flex-grow: 0.8; border-radius: 18px; }
+  .panel button span {
+    left: 50%; top: auto; bottom: 22px; translate: -50% 0; writing-mode: vertical-rl;
+    max-width: none; max-height: calc(100% - 44px); padding: 14px 6px;
+  }
+  .panel-info { left: 16px; right: 16px; bottom: 16px; padding: 18px 20px; border-radius: 14px; }
+  .panel-info h3 { font-size: 23px; }
+}
+
+/* A still picture, in full colour, with the page's own title on it */
+@media (prefers-reduced-motion: reduce) {
+  .hero { height: 100svh; }
+  .hero *, .belt > div { animation: none !important; }
+  .layer.colour { clip-path: none; }
+  .layer.colour .slogan, .layer.pencil .scene-box, .ring, .more, .pause { display: none; }
+  .layer.pencil { z-index: 1; --glow: var(--sky); }
+  .belt { overflow-x: auto; }
+  .panel, .panel[data-open="true"] .panel-info, .service i, [data-reveal] { transition: none; }
+  [data-reveal="waiting"] { opacity: 1; transform: none; }
+}

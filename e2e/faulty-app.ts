@@ -1,0 +1,58 @@
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { test as base } from "@playwright/test";
+
+/** What the pretend database does with the next questions. */
+type Database = { rows: object[]; delay: number; fails: boolean };
+type FaultyApp = { url: string; database: Database };
+
+export const row = (id: number, extra: object = {}) => ({
+  id, name: `สนามทดสอบ ${id}`, district: "บางนา", address: "1 ถ.ทดสอบ", openingHours: "09:00–21:00", price: "150",
+  checkedOn: "2026-12-03", ...extra,
+});
+
+/** Runs a second copy of the built app on a pretend database that can be slow, broken or empty. One for each worker. */
+export const test = base.extend<{ app: FaultyApp }, { faultyApp: FaultyApp }>({
+  faultyApp: [
+    async ({}, provide, worker) => {
+      const database: Database = { rows: [], delay: 0, fails: false };
+      const server = createServer((request, response) => {
+        const { rows, delay, fails } = database;
+        const query = new URL(request.url!, "http://localhost").searchParams;
+        const from = Number(query.get("offset") ?? 0);
+        const page = rows.slice(from, from + Number(query.get("limit") ?? 1000));
+        setTimeout(() => {
+          response.writeHead(fails ? 500 : 200, { "content-type": "application/json" });
+          response.end(JSON.stringify(fails ? { message: "secret detail" } : page));
+        }, delay);
+      });
+      await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+
+      const port = Number(process.env.PORT ?? 3177) + 100 + worker.workerIndex;
+      const url = `http://localhost:${port}`;
+      const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
+        env: {
+          ...process.env,
+          SUPABASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+          SUPABASE_PUBLISHABLE_KEY: "test",
+        },
+        stdio: "ignore",
+      });
+      const deadline = Date.now() + 20_000;
+      while (!(await fetch(`${url}/panda.svg`).then((r) => r.ok, () => false))) {
+        if (Date.now() > deadline || app.exitCode !== null) throw new Error(`The app did not start on port ${port}`);
+        await new Promise((done) => setTimeout(done, 100));
+      }
+      await provide({ url, database });
+      app.kill();
+      server.close();
+    },
+    { scope: "worker" },
+  ],
+  app: async ({ faultyApp }, provide) => {
+    Object.assign(faultyApp.database, { rows: [row(1), row(2, { district: "สาทร" })], delay: 0, fails: false });
+    await provide(faultyApp);
+  },
+  baseURL: async ({ app }, provide) => provide(app.url),
+});
