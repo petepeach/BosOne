@@ -49,6 +49,39 @@ test("failed loading can be tried again until it works", async ({ page }) => {
   await expect(heading(page, "ค้นหาสนาม")).toBeVisible();
 });
 
+const FAILED = "โหลดข้อมูลไม่สำเร็จ";
+const FAIL_FOREVER = "/courts?failUntil=9999999999999";
+
+test("the menu leads out of failed loading", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "ลองโหลดไม่สำเร็จ" }).click();
+  await expect(heading(page, FAILED)).toBeVisible();
+  await menu(page).getByRole("link", { name: "สนาม" }).click();
+  await expect(page).toHaveURL("/courts");
+  await expect(heading(page, "ค้นหาสนาม")).toBeVisible();
+  await expect(heading(page, FAILED)).toHaveCount(0);
+});
+
+test("a new address on the same page replaces the error, even when it fails too", async ({ page }) => {
+  await page.goto(FAIL_FOREVER);
+  await expect(heading(page, FAILED)).toBeVisible();
+  const go = (href: string) =>
+    page.evaluate((to) => (window as unknown as { next: { router: { push(h: string): void } } }).next.router.push(to), href);
+  await go(FAIL_FOREVER + "0");
+  await expect(page).toHaveURL(FAIL_FOREVER + "0");
+  await expect(heading(page, FAILED)).toBeVisible();
+  await go("/courts?other=1");
+  await expect(heading(page, "ค้นหาสนาม")).toBeVisible();
+});
+
+test("Back leaves failed loading", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "ลองโหลดไม่สำเร็จ" }).click();
+  await expect(heading(page, FAILED)).toBeVisible();
+  await page.goBack();
+  await expect(heading(page, "ค้นหาสนามแบดมินตัน")).toBeVisible();
+});
+
 test("strange values in the address do not break the page", async ({ page }) => {
   await page.goto("/courts?failUntil=abc&failUntil=1&demo=%00");
   await expect(heading(page, "ค้นหาสนาม")).toBeVisible();

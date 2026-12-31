@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import ErrorPage from "@/app/error";
 import { CannotOpen } from "@/components/cannot-open";
 
-afterEach(cleanup);
+let query = "";
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(query) }));
+afterEach(() => {
+  cleanup();
+  query = "";
+});
 const links = () => screen.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
 
 describe("page that cannot be opened", () => {
@@ -29,10 +34,38 @@ describe("page that cannot be opened", () => {
 describe("loading failed", () => {
   it("offers to try again and never shows the technical message", () => {
     const retry = vi.fn();
-    const { container } = render(<ErrorPage error={new Error("secret detail")} retry={retry} />);
+    const { container } = render(<ErrorPage error={new Error("secret detail")} retry={retry} reset={vi.fn()} />);
     expect(screen.getByRole("heading").textContent).toBe("โหลดข้อมูลไม่สำเร็จ");
     expect(container.textContent).not.toContain("secret detail");
     fireEvent.click(screen.getByRole("button", { name: "ลองอีกครั้ง" }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("clears the error only when the part after ? changes", () => {
+    const reset = vi.fn();
+    const page = () => <ErrorPage error={null} retry={vi.fn()} reset={reset} />;
+    const { rerender } = render(page());
+    rerender(page());
+    expect(reset).not.toHaveBeenCalled();
+    query = "district=1";
+    rerender(page());
+    expect(reset).toHaveBeenCalledOnce();
+  });
+
+  it("loads again when a link to the same address is pressed, but not for other links", () => {
+    const retry = vi.fn();
+    render(
+      <>
+        <a href={window.location.href}><span>same</span></a>
+        <a href="#other">other</a>
+        <ErrorPage error={null} retry={retry} reset={vi.fn()} />
+      </>,
+    );
+    fireEvent.click(screen.getByText("other"));
+    expect(retry).not.toHaveBeenCalled();
+    window.location.hash = "";
+    screen.getByText("same").closest("a")!.setAttribute("href", window.location.href);
+    fireEvent.click(screen.getByText("same"));
     expect(retry).toHaveBeenCalledOnce();
   });
 });
