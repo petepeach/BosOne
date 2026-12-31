@@ -47,7 +47,7 @@ The last two need the local database and `.env.local`. The browser tests also ne
 
 - A page calls `await requireMember("/its-address")`. Guests go to login and come back. Add the page to `proxy.ts` as well, so that guests are sent on before the page starts loading.
 - A server action calls `getMember()` itself, because login can end while a page is open. It answers `{ next: loginPath("/its-address"), keep: true }` to guests.
-- A form gives `useAccountForm` a name as the third argument, so that what was typed is back after login. `app/demo-form` shows all three. It keeps simple text fields and lists, never passwords.
+- A form gives `useAccountForm` a name as the third argument, so that what was typed is back after login. `app/(pages)/demo-form` shows all three. It keeps simple text fields and lists, never passwords.
 
 ## Settings
 
@@ -75,8 +75,7 @@ A hosted Supabase project must also have public sign ups switched off, as in `su
 - `components/site-shell.tsx` the menu around every page
 - `lib/menu.ts` the menu buttons. Set `ready: true` when a page is finished to show its button
 - `lib/thai-date.ts` dates with the Buddhist year and Thai time. Use it for every date and time
-- `signup`, `verify`, `login` and `privacy` in `app/(pages)/` the account pages, and `app/account-actions.ts` what their forms call
-- `app/account` the account page
+- `signup`, `verify`, `login`, `account` and `privacy` in `app/(pages)/` the account pages, and `app/account-actions.ts` what their forms call
 - `lib/signup-rules.ts` the rules for each field
 - `lib/signup-limits.ts` when an unconfirmed account is removed, and how many emails an address gets in a day
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed

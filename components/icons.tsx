@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import type { MenuIcon } from "@/lib/menu";
 
-const paths: Record<
+type IconName =
   | MenuIcon
-  | "menu" | "close" | "back" | "mail" | "eye" | "warn"
-  | "down" | "search" | "clock" | "pause" | "play" | "plus" | "next",
-  ReactNode
-> = {
+  | "menu" | "close" | "back" | "down" | "search" | "clock" | "pause" | "play" | "mail" | "eye" | "warn" | "next" | "plus";
+
+const paths: Record<IconName, ReactNode> = {
   pin: (
     <>
       <path d="M12 21.5S5 15 5 9.5a7 7 0 0 1 14 0C19 15 12 21.5 12 21.5Z" />
@@ -33,8 +32,24 @@ const paths: Record<
   ),
   menu: <path d="M4 8h16M4 16h16" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  down: <path d="M6 9.5l6 6 6-6" />,
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L21 21" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  pause: <path d="M9 6v12M15 6v12" />,
+  play: <path d="M8 5.5v13l10.5-6.5z" />,
   back: <path d="M14.5 5.5L8 12l6.5 6.5" />,
   next: <path d="M9.5 5.5L16 12l-6.5 6.5" />,
+  plus: <path d="M12 5v14M5 12h14" />,
   mail: (
     <>
       <rect x="3" y="5.5" width="18" height="13.5" rx="3" />
@@ -53,22 +68,6 @@ const paths: Record<
       <path d="M12 7.5v5.5M12 16.3v.2" />
     </>
   ),
-  down: <path d="M6 9.5l6 6 6-6" />,
-  search: (
-    <>
-      <circle cx="10.5" cy="10.5" r="6.5" />
-      <path d="M15.5 15.5L21 21" />
-    </>
-  ),
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7.5V12l3 2" />
-    </>
-  ),
-  pause: <path d="M9 6v12M15 6v12" />,
-  play: <path d="M8 5.5v13l10.5-6.5z" />,
-  plus: <path d="M12 5v14M5 12h14" />,
 };
 
 export function Icon({ name }: { name: keyof typeof paths }) {

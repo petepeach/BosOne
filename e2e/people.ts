@@ -2,12 +2,14 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Browser, type Page } from "@playwright/test";
+import { heading } from "./helpers";
+
+export { heading };
 
 const PORT = Number(process.env.PORT ?? 3177);
 export const BROKEN = `http://localhost:${PORT + 1}`; // sign up closed, email not working
 export const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
 
-export const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 export const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 export const invalid = (page: Page, label: string, message: string) =>
   expect(field(page, label)).toHaveAccessibleDescription(new RegExp(message.replace(/[()]/g, "\\$&")));
