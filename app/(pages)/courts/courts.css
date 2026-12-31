@@ -1,0 +1,96 @@
+/* Search row and district field */
+.search-row { position: relative; z-index: 1; display: flex; gap: 9px; margin-top: 24px; max-width: 600px; }
+.district-field {
+  flex: 1; min-width: 0; min-height: 56px; padding: 8px 16px; border-radius: 99px;
+  display: flex; align-items: center; gap: 12px; text-align: left; font-weight: 600; font-size: 17px; user-select: none;
+}
+.district-field:focus-visible { border-radius: 99px; }
+.district-field .icon:last-child { margin-left: auto; }
+
+/* Court cards */
+.result-title:focus { outline: none; }
+.courts { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.court { display: grid; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.court-picture { position: relative; min-height: 128px; border-bottom: 1px solid var(--line); }
+.court-picture img { object-fit: cover; }
+.court-text { min-width: 0; padding: 15px 18px 12px; }
+.court h3 { font-size: 21px; font-weight: 600; line-height: 1.28; }
+.court p, .court h3 { overflow-wrap: anywhere; }
+.court-hours { display: flex; gap: 8px; margin-top: 8px; }
+.court-hours .icon { margin-top: 3px; }
+.court-checked, .picture-note { font-size: 15px; }
+.court-checked { margin-top: 8px; color: var(--soft); }
+.court-price {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 9px 18px;
+  background: var(--paper); border-top: 1px solid var(--line);
+}
+.court-price b { font-size: 28px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.court-price b.long { font-size: 18px; line-height: 1.5; }
+
+/* Nothing found, with the panda */
+.nothing { justify-items: center; text-align: center; }
+.picker .nothing { display: grid; gap: 16px; padding: 26px 0 40px; }
+.nothing h3 { font-size: 24px; font-weight: 600; }
+
+/* The list of districts: a sheet on a phone, a window on a computer */
+.picker {
+  width: 100%; max-width: none; height: calc(100dvh - 40px); max-height: none; margin: auto 0 0; padding: 0;
+  color: inherit; background: var(--paper); border: 0; border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; overflow: hidden;
+}
+.picker[open] { display: flex; flex-direction: column; animation: sheet 0.32s var(--ease); }
+.picker::backdrop { background: #16294f8c; }
+@keyframes sheet { from { opacity: 0; transform: translateY(40px); } }
+.picker-head { padding: 18px 20px 14px; background: var(--sky); border-bottom: 1px solid var(--line); }
+.picker-head > div { display: flex; justify-content: space-between; align-items: center; }
+.picker-head h2 { font-size: 25px; }
+.round {
+  width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%;
+  background: rgb(255 255 255 / 0.6); box-shadow: var(--rim), 0 1px 3px #12264a2e;
+}
+.round:focus-visible { border-radius: 50%; }
+.picker label {
+  display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 0 18px;
+  background: #fff; border: 1px solid #8499b3; border-radius: 99px;
+}
+.picker label:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
+.picker input {
+  flex: 1; min-width: 0; height: 50px; padding: 0; border: 0; outline: none; background: none;
+  font: inherit; font-size: 17px; color: inherit;
+}
+.picker input::placeholder { color: #64768e; opacity: 1; }
+.picker-list { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 8px 12px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.picker-list > button {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  width: 100%; min-height: 52px; padding: 0 14px; border-radius: 16px; text-align: left;
+}
+.picker-list > button:focus-visible { outline-offset: -3px; border-radius: 16px; }
+.picker-list > button[aria-current] { background: var(--sky); }
+.picker-list b { font-weight: 600; }
+.picker-list > button span { color: var(--soft); font-size: 16px; white-space: nowrap; }
+.picker-list > button .has { padding: 2px 10px; border-radius: 8px; background: #cfe8df; color: var(--ink); font-weight: 600; }
+
+@media (hover: hover) and (pointer: fine) {
+  .picker-list > button:hover { background: var(--sky); }
+}
+@media (max-width: 1023px) {
+  html:has(.picker[open]) { overflow: hidden; }
+}
+@media (min-width: 821px) {
+  .district-field { min-height: 60px; padding-inline: 22px; font-size: 18px; }
+  .court { grid-template-columns: 300px minmax(0, 1fr) minmax(180px, auto); border-radius: 18px; }
+  .court-picture { min-height: 190px; border-bottom: 0; border-right: 1px solid var(--line); }
+  .court-text { padding: 20px 24px; }
+  .court h3 { font-size: 24px; }
+  .court-price {
+    flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: flex-end; max-width: 240px; padding: 22px 26px;
+    border-top: 0; border-left: 1px solid var(--line); text-align: right;
+  }
+  .court-price b { font-size: 34px; }
+  .picker {
+    width: min(620px, 100% - 32px); height: min(720px, 100dvh - 60px); margin: auto;
+    border: 1px solid var(--line); border-radius: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .picker[open] { animation: none; }
+}

@@ -27,7 +27,8 @@ Web app in Thai for finding badminton courts and joining group sessions, on phon
 
 - Install: `npm install`
 - Run: `npm run dev`
-- Check: `npm run lint && npm run typecheck && npm test`
+- Database for development (Docker): `npm run db:start && npm run db:env`
+- Check: `npm run lint && npm run typecheck && npm test && npm run test:db`
 - Browser tests: `npm run test:e2e` (first time: `npx playwright install chromium webkit firefox`)
 
 ## Keep this file short

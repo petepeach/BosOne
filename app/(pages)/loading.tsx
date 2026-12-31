@@ -1,4 +1,4 @@
-/** Grey boxes where the content will be. Used by every page that waits for data. */
+/** Grey boxes where the content will be. Used by every page in this folder. The home page is outside it, so its top shows at once. */
 export default function Loading() {
   return (
     <>

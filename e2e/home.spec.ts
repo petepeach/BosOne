@@ -1,0 +1,183 @@
+import { expect, test, type Page } from "@playwright/test";
+import { DISTRICTS } from "../lib/districts";
+import { HOME_TITLE, heading } from "./helpers";
+
+const running = (page: Page) =>
+  page.evaluate(() =>
+    document.getAnimations().filter((a) => {
+      const target = (a.effect as KeyframeEffect).target as Element;
+      return a.playState === "running" && target.closest(".hero, .belt");
+    }).length,
+  );
+
+test("AC-CS-019-1: a guest sees the districts, the four services and at most five courts", async ({ page }) => {
+  await page.goto("/");
+  await expect(heading(page, HOME_TITLE)).toBeVisible();
+  await expect(page.locator(".belt a:not([aria-hidden])")).toHaveText([...DISTRICTS]);
+  await expect(page.locator(".service h3")).toHaveText(["หาสนาม", "เข้าก๊วน", "จัดก๊วน", "ก๊วนของฉัน"]);
+  await expect(page.locator("a.service")).toHaveCount(1);
+  await expect(page.locator(".panel")).toHaveCount(5);
+  await expect(page.getByText("สนามเก่าสมมติ")).toHaveCount(0);
+});
+
+test("AC-CS-019-2: recommended courts follow the rule and show no distance", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "สนามแนะนำในกรุงเทพฯ" })).toBeVisible();
+  await expect(page.locator(".panel-info h3")).toHaveText([
+    "สนามแบดลูกขนไก่ทอง",
+    "สนามตัวอย่างลาดพร้าว",
+    "คอร์ทตัวอย่างบางนา",
+    /^ศูนย์ฝึกแบดมินตัน/,
+    "บ้านแบดริมคลอง", // fills the fifth place: no price, but checked last of the rest
+  ]);
+  await expect(page.locator(".recommended")).not.toContainText("กม.");
+});
+
+test("a district name opens its courts", async ({ page }) => {
+  await page.goto("/");
+  const link = page.locator(".belt").getByRole("link", { name: "บางกะปิ", exact: true });
+  await link.focus(); // stops the row, like a keyboard would
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "พบ 3 สนามในเขตบางกะปิ" })).toBeVisible();
+});
+
+test("the service box and the button open the court list", async ({ page }) => {
+  for (const name of [/หาสนาม/, /ดูสนามทั้งหมด/]) {
+    await page.goto("/");
+    await page.getByRole("main").getByRole("link", { name }).click();
+    await expect(heading(page, /^ค้นหาสนาม$/)).toBeVisible();
+    await expect(page).toHaveURL("/courts");
+  }
+});
+
+test("pressing a court opens it and closes the others", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "คอร์ทตัวอย่างบางนา เขตบางนา" }).click();
+  await expect(page.getByRole("heading", { name: "คอร์ทตัวอย่างบางนา" })).toBeVisible();
+  await expect(page.locator('.panel [aria-expanded="true"]')).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "สนามแบดลูกขนไก่ทอง" })).toBeHidden();
+});
+
+test("AC-CS-019-5: the pause button stops every moving picture, and starts it again", async ({ page }) => {
+  await page.goto("/");
+  await expect.poll(() => running(page)).toBeGreaterThan(5);
+  await page.getByRole("button", { name: "หยุดภาพเคลื่อนไหว" }).first().click();
+  await expect.poll(() => running(page)).toBe(0);
+  const place = () => page.locator(".belt > div").evaluate((e) => e.getBoundingClientRect().x);
+  // A busy computer may draw one more step after the press, so wait until the row stands still, then check it stays there.
+  let before = await place();
+  await expect.poll(async () => {
+    const last = before;
+    before = await place();
+    return before === last;
+  }, { intervals: [200] }).toBe(true);
+  await page.waitForTimeout(500);
+  expect(await place()).toBe(before);
+  await expect(page.getByRole("button", { name: "เล่นภาพเคลื่อนไหว" })).toHaveCount(2);
+  await page.getByRole("button", { name: "เล่นภาพเคลื่อนไหว" }).first().click();
+  await expect.poll(() => running(page)).toBeGreaterThan(5);
+});
+
+test("AC-CS-019-5: nothing moves when the device asks for less motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(heading(page, HOME_TITLE)).toBeVisible();
+  await expect.poll(() => running(page)).toBe(0);
+  await expect(page.getByRole("button", { name: "หยุดภาพเคลื่อนไหว" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "บริการของ BOS" })).toBeVisible();
+});
+
+test("the drawing gets its colour while scrolling, and starts in the right place without the script", async ({ page, browser }) => {
+  await page.goto("/");
+  const circle = (p: Page) => p.locator(".ring").evaluate((e) => {
+    const { x, y, width } = e.getBoundingClientRect();
+    return { x, y, width };
+  });
+  await expect(page.locator(".stage")).toHaveAttribute("data-moved", "false");
+  const first = await circle(page);
+
+  const plain = await browser.newContext({ javaScriptEnabled: false, viewport: page.viewportSize()! });
+  const other = await plain.newPage();
+  await other.goto(page.url());
+  const unscripted = await circle(other);
+  expect(Math.abs(unscripted.x - first.x)).toBeLessThan(12);
+  expect(Math.abs(unscripted.width - first.width)).toBeLessThan(12);
+  await plain.close();
+
+  await page.evaluate(() => window.scrollTo(0, window.innerHeight * 1.5));
+  await expect.poll(async () => (await circle(page)).width).toBeGreaterThan(first.width * 2);
+  await expect(page.getByRole("button", { name: "เลื่อนลง" })).toBeHidden();
+});
+
+test("the button in the opening goes to the districts", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "เลื่อนลง" }).click();
+  await expect(page.getByRole("heading", { name: /ค้นหาได้ครบ/ })).toBeInViewport();
+});
+
+test("AC-CS-018-3: tablets get the phone layout, and computers start at 1024 px", async ({ page }) => {
+  for (const [width, height] of [[768, 1024], [821, 740], [1023, 740], [1024, 740]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.locator(".panel").nth(1)).toBeVisible();
+    const computer = width >= 1024;
+    const at = `${width} px`;
+    await expect(page.getByRole("button", { name: "เปิดเมนู" }), at).toBeVisible({ visible: !computer });
+    await expect(page.getByRole("navigation", { name: "เมนูหลัก" }), at).toBeVisible({ visible: computer });
+    // Side by side means the same top edge.
+    const sideBySide = (selector: string) =>
+      page.locator(selector).evaluateAll(([a, b]) => Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 2);
+    expect(await sideBySide(".service"), `services at ${at}`).toBe(computer);
+    expect(await sideBySide(".panel"), `courts at ${at}`).toBe(computer);
+  }
+});
+
+// Upright and sideways phones, tablets, and low or narrow computer windows.
+const SHAPES = [
+  [320, 568], [360, 640], [390, 664], [360, 480], [568, 320], [640, 360], [667, 375], [800, 360], [844, 340], [932, 430],
+  [600, 600], [500, 500], [768, 954], [768, 1024], [820, 800], [1023, 740], [1023, 1366], [1024, 768], [1024, 1366],
+  [1280, 560], [1280, 621], [1366, 650], [1536, 730], [1920, 950],
+];
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`the title is clear of the panda and the menu on every screen shape, motion: ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/");
+    for (const [width, height] of SHAPES) {
+      await page.setViewportSize({ width, height });
+      const problems = () =>
+        page.evaluate(() => {
+          const visible = (selector: string) =>
+            [...document.querySelectorAll(selector)].map((e) => e.getBoundingClientRect()).find((r) => r.width > 0)!;
+          const panda = visible(".colour .panda-pal");
+          // Each drawn part on its own: the box around the whole panda has empty corners.
+          const parts = [...document.querySelectorAll(".colour .panda-pal :is(path, ellipse, circle, rect)")]
+            .map((e) => e.getBoundingClientRect())
+            .filter((r) => r.width > 0);
+          const bar = visible(".topbar");
+          const stage = visible(".stage");
+          const ring = visible(".ring") as DOMRect | undefined; // not there with less motion
+          const found: string[] = [];
+          if (parts.length < 10) found.push("no panda");
+          for (const line of document.querySelectorAll("h1 span")) {
+            const range = document.createRange();
+            range.selectNodeContents(line);
+            const text = range.getBoundingClientRect();
+            if (text.left < 0 || text.right > stage.right) found.push("title leaves the screen");
+            if (text.top < bar.bottom) found.push("title is under the menu");
+            const touches = (r: DOMRect) => text.right > r.left && text.left < r.right && text.bottom > r.top && text.top < r.bottom;
+            if (parts.some(touches)) found.push("title is on the panda");
+            if (ring) {
+              // The other title shows inside the circle, so the circle may not reach the letters.
+              const x = ring.left + ring.width / 2, y = ring.top + ring.height / 2;
+              const dx = Math.max(text.left - x, 0, x - text.right), dy = Math.max(text.top - y, 0, y - text.bottom);
+              if (Math.hypot(dx, dy) < ring.width / 2 - 4) found.push("circle is on the title");
+            }
+          }
+          if (panda.top < bar.bottom || panda.left < -4 || panda.right > stage.right + 4) found.push("panda is cut off");
+          return found;
+        });
+      await expect.poll(problems, { message: `${width}x${height}` }).toEqual([]);
+    }
+  });
+}
