@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CreateResult } from "@/app/group-actions";
 import { GroupForm } from "@/components/groups/group-form";
@@ -38,6 +39,15 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   sessionStorage.clear();
+});
+
+it("is off until the page is ready, so an early press cannot lose or show what was typed", () => {
+  const html = renderToString(
+    <GroupForm courts={courts} today="2027-01-05" start={emptyGroup("1", new Date("2027-01-05T12:00:00+07:00"))} create={create} />,
+  );
+  expect(html).toMatch(/<fieldset[^>]* disabled=""/);
+  open();
+  expect(document.querySelector("fieldset")!.disabled).toBe(false);
 });
 
 describe("one period", () => {

@@ -49,6 +49,26 @@ test("AC-GS-002-2 and 005-2: a guest cannot create or read a group straight from
   }
 });
 
+test("the form is off until the page is ready, so nothing typed is lost or shown in the address", async ({ page }) => {
+  await enter(page, await member());
+  // As on a very slow connection: the page is there, its scripts are not.
+  let open = () => {};
+  const wait = new Promise<void>((done) => (open = done));
+  await page.route(/\.js(\?|$)/, async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await page.goto("/groups/new", { waitUntil: "commit" });
+  const button = page.getByRole("button", { name: "สร้างก๊วน" });
+  await expect(button).toBeDisabled();
+  await expect(page.getByLabel("ชื่อก๊วน")).toBeDisabled();
+  open();
+  await expect(button).toBeEnabled();
+  await fill(page);
+  await send(page);
+  await made(page);
+});
+
 test("AC-GS-001-1, 024-1 and 005-2: two periods, and nobody else sees the page", async ({ page }) => {
   const me = await member();
   await enter(page, me);

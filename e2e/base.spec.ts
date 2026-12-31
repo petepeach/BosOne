@@ -33,7 +33,8 @@ test("the menu is at the bottom on a phone and on the left on a computer", async
     expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
   }
   await expect(menu(page).getByRole("link", { name: "สนาม", exact: true })).toHaveAttribute("aria-current", "page");
-  for (const hidden of ["ก๊วน", "ก๊วนของฉัน", "บัญชี"]) {
+  await expect(menu(page).getByRole("link", { name: "บัญชี", exact: true })).toBeVisible();
+  for (const hidden of ["ก๊วน", "ก๊วนของฉัน"]) {
     await expect(menu(page).getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
   }
 });

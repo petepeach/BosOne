@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CreateResult } from "@/app/group-actions";
 import { Note } from "@/components/account-page";
 import { Field, FieldError, SelectField } from "@/components/field";
@@ -17,6 +17,8 @@ const DRAFT = "bos-new-group";
 const DAYS = 60;
 // Made once, so typing does not build these long lists again
 const timeOptions = TIMES.map((time) => <option key={time}>{time}</option>);
+
+const never = () => () => {};
 
 type Period = PeriodInput & { key: number };
 type Values = Omit<GroupInput, "periods"> & { periods: Period[] };
@@ -45,6 +47,9 @@ const withoutKeys = ({ periods, ...rest }: Values): GroupInput => ({
 export function GroupForm({ courts, today, start, create }: Props) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
+  // Off until the page's script runs. Before that, typing would be lost and the browser itself would send the form,
+  // with the contact in the address.
+  const ready = useSyncExternalStore(never, () => true, () => false);
   const addButton = useRef<HTMLButtonElement>(null);
   const [values, setValues] = useState(() => withKeys(start));
   const [tried, setTried] = useState(0);
@@ -163,99 +168,101 @@ export function GroupForm({ courts, today, start, create }: Props) {
         void submit();
       }}
     >
-      <div className="main">
-        <section className="card">
-          <h2>ข้อมูลหลัก</h2>
-          <Field {...set("name")} label="ชื่อก๊วน" placeholder="เช่น ก๊วนเย็นวันเสาร์" autoComplete="off" />
-          <SelectField {...set("courtId")} label="สนาม" hint="คุณต้องจองสนามกับทางสนามเอง">
-            <option value="">เลือกสนาม</option>
-            {courts.map((court) => (
-              <option key={court.id} value={court.id}>
-                {court.name} เขต{court.district}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField {...set("date")} label="วันที่">
-            {/* A day from before login can be gone from the list by now */}
-            {values.date < today && <option value={values.date}>{formatThaiDay(values.date)}</option>}
-            {dayOptions}
-          </SelectField>
-        </section>
-
-        <section className={several ? "card several" : "card"}>
-          <h2>เวลาและจำนวนคน</h2>
-          <div className="periods">
-            {values.periods.map((period, i) => (
-              <PeriodFields
-                key={period.key}
-                period={period}
-                number={several ? i + 1 : undefined}
-                errors={errors.periods?.[i] ?? {}}
-                onChange={(part) => changePeriod(period.key, part)}
-                onRemove={() => remove(period.key)}
-              />
-            ))}
-          </div>
-          <button ref={addButton} type="button" className="button" onClick={add}>
-            <Icon name="plus" />
-            &nbsp;เพิ่มช่วงเวลา
-          </button>
-          {several ? (
-            <>
-              {breaks.map((time) => (
-                <p key={time} className="breaks" role="status">
-                  มีช่วงพัก {time} น.
-                </p>
+      <fieldset className="ready" disabled={!ready}>
+        <div className="main">
+          <section className="card">
+            <h2>ข้อมูลหลัก</h2>
+            <Field {...set("name")} label="ชื่อก๊วน" placeholder="เช่น ก๊วนเย็นวันเสาร์" autoComplete="off" />
+            <SelectField {...set("courtId")} label="สนาม" hint="คุณต้องจองสนามกับทางสนามเอง">
+              <option value="">เลือกสนาม</option>
+              {courts.map((court) => (
+                <option key={court.id} value={court.id}>
+                  {court.name} เขต{court.district}
+                </option>
               ))}
-              <div className="total">
-                <p role="status">
-                  <b>
-                    รวมทุกช่วง {total} จาก {PLACES_MAX} ที่
-                  </b>
-                </p>
-                <div className={total > PLACES_MAX ? "bar over" : "bar"} aria-hidden="true">
-                  <i style={{ width: `${Math.min(100, (total * 100) / PLACES_MAX)}%` }} />
-                </div>
-                {errors.total && <FieldError focusable>{errors.total}</FieldError>}
-                <small>นับรวมคุณเป็น 1 คนในทุกช่วง</small>
-              </div>
-            </>
-          ) : (
-            <small>
-              ใช้เมื่อจำนวนคอร์ทหรือคนไม่เท่ากันตลอด
-              <br />
-              นับรวมคุณเป็น 1 คน
-            </small>
-          )}
-        </section>
-      </div>
+            </SelectField>
+            <SelectField {...set("date")} label="วันที่">
+              {/* A day from before login can be gone from the list by now */}
+              {values.date < today && <option value={values.date}>{formatThaiDay(values.date)}</option>}
+              {dayOptions}
+            </SelectField>
+          </section>
 
-      <div className="side">
-        <section className="card">
-          <h2>ไม่บังคับ</h2>
-          <SelectField {...set("skill")} label="ระดับฝีมือ">
-            <option value="">ไม่ระบุ</option>
-            {SKILLS.map((skill) => (
-              <option key={skill}>{skill}</option>
-            ))}
-          </SelectField>
-          <Field {...set("fee")} label="ค่าใช้จ่ายต่อคน (บาท)" inputMode="decimal" autoComplete="off" />
-          <Field
-            {...set("contact")}
-            label="ช่องทางติดต่อ"
-            placeholder="เช่น LINE ID"
-            hint="เห็นเฉพาะคนในก๊วนและผู้ดูแลระบบ"
-            maxLength={CONTACT_MAX}
-            autoComplete="off"
-          />
-        </section>
-        <div className="submit">
-          {message && <Note>{message}</Note>}
-          <button className="button primary" aria-disabled={saving}>
-            {saving ? "กำลังบันทึก" : "สร้างก๊วน"}
-          </button>
+          <section className={several ? "card several" : "card"}>
+            <h2>เวลาและจำนวนคน</h2>
+            <div className="periods">
+              {values.periods.map((period, i) => (
+                <PeriodFields
+                  key={period.key}
+                  period={period}
+                  number={several ? i + 1 : undefined}
+                  errors={errors.periods?.[i] ?? {}}
+                  onChange={(part) => changePeriod(period.key, part)}
+                  onRemove={() => remove(period.key)}
+                />
+              ))}
+            </div>
+            <button ref={addButton} type="button" className="button" onClick={add}>
+              <Icon name="plus" />
+              &nbsp;เพิ่มช่วงเวลา
+            </button>
+            {several ? (
+              <>
+                {breaks.map((time) => (
+                  <p key={time} className="breaks" role="status">
+                    มีช่วงพัก {time} น.
+                  </p>
+                ))}
+                <div className="total">
+                  <p role="status">
+                    <b>
+                      รวมทุกช่วง {total} จาก {PLACES_MAX} ที่
+                    </b>
+                  </p>
+                  <div className={total > PLACES_MAX ? "bar over" : "bar"} aria-hidden="true">
+                    <i style={{ width: `${Math.min(100, (total * 100) / PLACES_MAX)}%` }} />
+                  </div>
+                  {errors.total && <FieldError focusable>{errors.total}</FieldError>}
+                  <small>นับรวมคุณเป็น 1 คนในทุกช่วง</small>
+                </div>
+              </>
+            ) : (
+              <small>
+                ใช้เมื่อจำนวนคอร์ทหรือคนไม่เท่ากันตลอด
+                <br />
+                นับรวมคุณเป็น 1 คน
+              </small>
+            )}
+          </section>
         </div>
-      </div>
+
+        <div className="side">
+          <section className="card">
+            <h2>ไม่บังคับ</h2>
+            <SelectField {...set("skill")} label="ระดับฝีมือ">
+              <option value="">ไม่ระบุ</option>
+              {SKILLS.map((skill) => (
+                <option key={skill}>{skill}</option>
+              ))}
+            </SelectField>
+            <Field {...set("fee")} label="ค่าใช้จ่ายต่อคน (บาท)" inputMode="decimal" autoComplete="off" />
+            <Field
+              {...set("contact")}
+              label="ช่องทางติดต่อ"
+              placeholder="เช่น LINE ID"
+              hint="เห็นเฉพาะคนในก๊วนและผู้ดูแลระบบ"
+              maxLength={CONTACT_MAX}
+              autoComplete="off"
+            />
+          </section>
+          <div className="submit">
+            {message && <Note>{message}</Note>}
+            <button className="button primary" aria-disabled={saving}>
+              {saving ? "กำลังบันทึก" : "สร้างก๊วน"}
+            </button>
+          </div>
+        </div>
+      </fieldset>
     </form>
   );
 }

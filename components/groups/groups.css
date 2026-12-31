@@ -5,7 +5,10 @@
 .form-header p { overflow-wrap: anywhere; }
 
 .group-form { display: grid; gap: 16px; padding: 20px 0 40px; }
-.group-form > * { min-width: 0; }
+/* Only there to switch the form off until it is ready, without a change in how it looks */
+.group-form .ready { display: contents; }
+.group-form .ready > * { min-width: 0; }
+.group-form .ready:disabled :is(input, select) { opacity: 1; color: var(--ink); }
 .group-form h2 { font-size: 22px; }
 .group-form .field { margin-top: 14px; }
 .group-form .card > .field:first-of-type { margin-top: 6px; }
