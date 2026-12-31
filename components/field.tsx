@@ -17,9 +17,10 @@ const controlProps = (frame: FrameProps) => ({
     [hintOf(frame) && `${frame.name}-hint`, frame.error && `${frame.name}-error`].filter(Boolean).join(" ") || undefined,
 });
 
-export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
+/** With `focusable`, a form can move here: for an error that belongs to several fields together. */
+export function FieldError({ id, focusable, children }: { id?: string; focusable?: boolean; children: ReactNode }) {
   return (
-    <p className="error" id={id}>
+    <p className="error" id={id} tabIndex={focusable ? -1 : undefined}>
       <Icon name="warn" />
       <span>{children}</span>
     </p>

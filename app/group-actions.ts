@@ -1,8 +1,9 @@
 "use server";
 
 import type { GroupErrors, GroupInput } from "@/lib/group-rules";
+import { loginPath } from "@/lib/return-to";
 import { createGroup } from "@/lib/server/groups";
-import { currentMember, loginPath } from "@/lib/server/member";
+import { getMember } from "@/lib/server/member";
 
 export type CreateResult = {
   errors?: GroupErrors;
@@ -15,8 +16,8 @@ export type CreateResult = {
 
 export async function createGroupAction(requestId: string, input: GroupInput): Promise<CreateResult> {
   try {
-    const member = await currentMember();
-    if (!member) return { next: loginPath("/groups/new"), keep: true };
+    const member = await getMember();
+    if (!member) return { next: loginPath("/groups/new", "create"), keep: true };
     const made = await createGroup(member.id, requestId, input);
     return "id" in made ? { next: `/groups/${made.id}/manage?created=1` } : { errors: made.errors };
   } catch (error) {

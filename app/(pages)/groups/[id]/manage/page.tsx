@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { Note } from "@/components/account-page";
 import { CannotOpen } from "@/components/cannot-open";
 import { FormHeader } from "@/components/groups/form-header";
+import { ReloadOnReturn } from "@/components/reload-on-return";
 import { getGroup, isId } from "@/lib/server/groups";
-import { currentMember, loginPath } from "@/lib/server/member";
+import { requireMember } from "@/lib/server/member";
 import { formatThaiDay } from "@/lib/thai-date";
 
 export const metadata: Metadata = { title: "จัดการก๊วน" };
@@ -12,13 +12,13 @@ export const metadata: Metadata = { title: "จัดการก๊วน" };
 /** Shows the new group to its organizer. The list of people and the buttons come in their own tickets. */
 export default async function ManageGroupPage({ params, searchParams }: PageProps<"/groups/[id]/manage">) {
   const { id } = await params;
-  const member = await currentMember();
-  if (!member) redirect(loginPath(`/groups/${encodeURIComponent(id)}/manage`));
+  const member = await requireMember(`/groups/${encodeURIComponent(id)}/manage`);
   const group = isId(id) ? await getGroup(id) : null;
   if (!group) return <CannotOpen reason="not-found" />;
   if (group.organizerId !== member.id) return <CannotOpen reason="organizer-only" groupHref={`/groups/${id}`} />;
   return (
     <>
+      <ReloadOnReturn />
       <FormHeader title="จัดการก๊วน" back="/courts">
         {group.name}
       </FormHeader>

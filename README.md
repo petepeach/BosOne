@@ -7,8 +7,8 @@ So far it has:
 - the shared base: menu, loading and error states, and the "page not found" page
 - the home page and the court list with a choice of 50 districts
 - sign up with a username, confirming the email, and a sample privacy policy
-
-Login only checks the password; staying logged in is not built yet.
+- log in and stay logged in for 30 days
+- creating a group session with one or more time periods, at `/groups/new`. The list of groups is not built yet
 
 ## Run it
 
@@ -70,4 +70,5 @@ A hosted Supabase project must also have public sign ups switched off, as in `su
 - `lib/thai-date.ts` dates with the Buddhist year and Thai time. Use it for every date and time
 - `app/signup`, `app/verify`, `app/login`, `app/privacy` the account pages, and `app/account-actions.ts` what their forms call
 - `lib/signup-rules.ts` the rules for each field
-- `lib/server/` code that uses the secret key: accounts, links and emails
+- `lib/group-rules.ts` the rules for a group and its periods. The database checks them again
+- `lib/server/` code that uses the secret key: accounts, login, groups, links and emails

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CreateResult } from "@/app/group-actions";
 import { Note } from "@/components/account-page";
 import { Field, FieldError, SelectField } from "@/components/field";
@@ -15,6 +15,8 @@ import { addDays, formatThaiDay } from "@/lib/thai-date";
 const FAILED = "สร้างก๊วนไม่สำเร็จ ลองอีกครั้ง";
 const DRAFT = "bos-new-group";
 const DAYS = 60;
+// Made once, so typing does not build these long lists again
+const timeOptions = TIMES.map((time) => <option key={time}>{time}</option>);
 
 type Period = PeriodInput & { key: number };
 type Values = Omit<GroupInput, "periods"> & { periods: Period[] };
@@ -73,13 +75,25 @@ export function GroupForm({ courts, today, start, create }: Props) {
   }, []);
 
   useEffect(() => {
-    if (tried) form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
+    const wrong = tried ? form.current?.querySelector<HTMLElement>('[aria-invalid], .error[tabindex="-1"]') : null;
+    wrong?.focus({ preventScroll: true });
+    // The whole field with its message, clear of the menu at the bottom
+    (wrong?.closest(".field") ?? wrong)?.scrollIntoView({ block: "nearest" });
   }, [tried]);
   useEffect(() => {
     if (focusNext.current) document.getElementById(focusNext.current)?.focus();
     focusNext.current = "";
   }, [values.periods.length]);
 
+  const dayOptions = useMemo(
+    () =>
+      Array.from({ length: DAYS }, (_, i) => addDays(today, i)).map((day) => (
+        <option key={day} value={day}>
+          {formatThaiDay(day)}
+        </option>
+      )),
+    [today],
+  );
   const errors: GroupErrors = tried ? { ...refused, ...checkGroup(withoutKeys(values)).errors } : {};
   const change = (part: Partial<Values>) => {
     setValues((old) => ({ ...old, ...part }));
@@ -164,11 +178,7 @@ export function GroupForm({ courts, today, start, create }: Props) {
           <SelectField {...set("date")} label="วันที่">
             {/* A day from before login can be gone from the list by now */}
             {values.date < today && <option value={values.date}>{formatThaiDay(values.date)}</option>}
-            {Array.from({ length: DAYS }, (_, i) => addDays(today, i)).map((day) => (
-              <option key={day} value={day}>
-                {formatThaiDay(day)}
-              </option>
-            ))}
+            {dayOptions}
           </SelectField>
         </section>
 
@@ -206,7 +216,7 @@ export function GroupForm({ courts, today, start, create }: Props) {
                 <div className={total > PLACES_MAX ? "bar over" : "bar"} aria-hidden="true">
                   <i style={{ width: `${Math.min(100, (total * 100) / PLACES_MAX)}%` }} />
                 </div>
-                {errors.total && <FieldError id="total-error">{errors.total}</FieldError>}
+                {errors.total && <FieldError focusable>{errors.total}</FieldError>}
                 <small>นับรวมคุณเป็น 1 คนในทุกช่วง</small>
               </div>
             </>
@@ -270,9 +280,7 @@ function PeriodFields({ period, number, errors, onChange, onRemove }: PeriodProp
   const times = (
     <>
       <option value="">เลือกเวลา</option>
-      {TIMES.map((time) => (
-        <option key={time}>{time}</option>
-      ))}
+      {timeOptions}
     </>
   );
   return (
@@ -295,7 +303,7 @@ function PeriodFields({ period, number, errors, onChange, onRemove }: PeriodProp
         <Field {...set("courts")} label="จำนวนคอร์ท" inputMode="numeric" autoComplete="off" />
         <Field {...set("capacity")} label="รับได้กี่คน" inputMode="numeric" autoComplete="off" />
       </div>
-      {errors.overlap && <FieldError>{errors.overlap}</FieldError>}
+      {errors.overlap && <FieldError focusable>{errors.overlap}</FieldError>}
     </div>
   );
 }

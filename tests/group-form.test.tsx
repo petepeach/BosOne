@@ -7,6 +7,7 @@ import { emptyGroup, type GroupInput } from "@/lib/group-rules";
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
+Element.prototype.scrollIntoView = vi.fn(); // jsdom has none
 const create = vi.fn<(id: string, input: GroupInput) => Promise<CreateResult>>();
 const courts = [{ id: 1, name: "สนามหนึ่ง", district: "บางนา" }, { id: 2, name: "สนามสอง", district: "สาทร" }];
 const open = (courtId = "1") =>
@@ -117,7 +118,7 @@ describe("more periods", () => {
     expect(create).not.toHaveBeenCalled();
     expect(within(box(2)).getByText("เวลาซ้อนกับช่วง 19:00–20:00 น.")).toBeTruthy();
     expect(screen.getByText("รวมทุกช่วงได้ไม่เกิน 100 ที่ ตอนนี้ 120 ที่")).toBeTruthy();
-    expect((document.activeElement as HTMLElement).textContent).toContain("19:30");
+    expect(document.activeElement!.textContent).toBe("เวลาซ้อนกับช่วง 19:00–20:00 น.");
   });
 
   it("AC-GS-024-6: removing one goes back to a single set and keeps the other's values", async () => {
