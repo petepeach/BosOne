@@ -5,11 +5,12 @@ import { Note } from "@/components/account-page";
 import { Field } from "@/components/field";
 import { useAccountForm } from "@/components/use-account-form";
 
-export function LoginForm() {
+export function LoginForm({ next }: { next?: string }) {
   const { form, result, pending, onSubmit } = useAccountForm(logIn, "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง");
   const errors = result.errors ?? {};
   return (
     <form ref={form} onSubmit={onSubmit} noValidate>
+      {next && <input type="hidden" name="next" value={next} />}
       {result.message && <Note>{result.message}</Note>}
       <Field name="username" label="Username" error={errors.username} autoComplete="username" />
       <Field

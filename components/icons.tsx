@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { MenuIcon } from "@/lib/menu";
 
-const paths: Record<MenuIcon | "menu" | "close" | "back" | "mail" | "eye" | "warn", ReactNode> = {
+const paths: Record<MenuIcon | "menu" | "close" | "back" | "mail" | "eye" | "warn" | "next", ReactNode> = {
   pin: (
     <>
       <path d="M12 21.5S5 15 5 9.5a7 7 0 0 1 14 0C19 15 12 21.5 12 21.5Z" />
@@ -29,6 +29,7 @@ const paths: Record<MenuIcon | "menu" | "close" | "back" | "mail" | "eye" | "war
   menu: <path d="M4 8h16M4 16h16" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   back: <path d="M14.5 5.5L8 12l6.5 6.5" />,
+  next: <path d="M9.5 5.5L16 12l-6.5 6.5" />,
   mail: (
     <>
       <rect x="3" y="5.5" width="18" height="13.5" rx="3" />

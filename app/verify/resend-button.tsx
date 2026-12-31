@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { resend } from "@/app/account-actions";
 import { Note } from "@/components/account-page";
+import { withNext } from "@/lib/return-to";
 
 /**
  * Counts down, then shows the button. The server also refuses to send too early.
  * `timer` is an object so that every answer from the server restarts the countdown, even with the same number.
  */
-export function ResendButton({ timer }: { timer: { seconds: number } }) {
+export function ResendButton({ timer, next }: { timer: { seconds: number }; next?: string }) {
   const router = useRouter();
   const [until, setUntil] = useState<number | null>(null);
   const [left, setLeft] = useState(timer.seconds);
@@ -38,11 +39,11 @@ export function ResendButton({ timer }: { timer: { seconds: number } }) {
     if (pending) return;
     startTransition(async () => {
       try {
-        const known = await resend();
+        const known = await resend(next);
         startTransition(() => {
           setFailed(false);
           if (known) router.refresh();
-          else router.push("/login");
+          else router.push(withNext("/login", next));
         });
       } catch {
         startTransition(() => setFailed(true));

@@ -1,59 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-
-const PORT = Number(process.env.PORT ?? 3177);
-const BROKEN = `http://localhost:${PORT + 1}`; // sign up closed, email not working
-const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
-
-const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
-const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
-const invalid = (page: Page, label: string, message: string) =>
-  expect(field(page, label)).toHaveAccessibleDescription(new RegExp(message.replace(/[()]/g, "\\$&")));
-
-function person() {
-  const id = randomUUID().replaceAll("-", "").slice(0, 14);
-  return { username: `t_${id}`, name: "มายด์ ทดสอบ", email: `t${id}@example.com`, password: "a-password" };
-}
-type Person = ReturnType<typeof person>;
-
-async function fill(page: Page, who: Person) {
-  await field(page, "Username").fill(who.username);
-  await field(page, "ชื่อที่แสดง").fill(who.name);
-  await field(page, "อีเมล").fill(who.email);
-  await field(page, "รหัสผ่าน").fill(who.password);
-}
-const submit = (page: Page) => page.getByRole("button", { name: "สมัคร", exact: true }).click();
-
-async function signUp(page: Page, who: Person) {
-  await page.goto("/signup");
-  await fill(page, who);
-  await submit(page);
-  await expect(heading(page, "ไปกดลิงก์ในอีเมล")).toBeVisible();
-}
-async function logIn(page: Page, username: string, password: string) {
-  await page.goto("/login");
-  await field(page, "Username").fill(username);
-  await field(page, "รหัสผ่าน").fill(password);
-  await page.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
-}
-
-type Mail = { Subject: string; Text: string };
-/** All emails sent to an address, newest first. */
-async function mails(address: string): Promise<Mail[]> {
-  const box = process.env.MAILBOX_URL!;
-  const found = await (await fetch(`${box}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}`)).json();
-  return Promise.all(found.messages.map(async (m: { ID: string }) => (await fetch(`${box}/api/v1/message/${m.ID}`)).json()));
-}
-async function links(address: string) {
-  return (await mails(address)).flatMap((m) => m.Text.match(/http\S+\/verify\/link\?token=\S+/g) ?? []);
-}
-const accounts = async (who: { username: string }) =>
-  (await db.from("usernames").select("id, user_id, email").eq("username", who.username)).data!;
-/** Pretends the last email to this address was sent long ago. */
-const letMinutePass = (email: string) =>
-  db.from("email_sends").update({ sent_at: "2020-01-01T00:00:00Z" }).eq("email", email).throwOnError();
-const otherBrowser = async (browser: Browser) => (await browser.newContext()).newPage();
+import { expect, test } from "@playwright/test";
+import {
+  BROKEN, accounts, db, field, fill, heading, invalid, letMinutePass, links, logIn, mails, otherBrowser, person, signUp, submit,
+} from "./people";
 
 test("sign up, confirm the email, and go to login", async ({ page }) => {
   const who = person();
