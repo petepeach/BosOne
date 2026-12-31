@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccountPage, Note } from "@/components/account-page";
 import { reasonText, safePath, withNext } from "@/lib/return-to";
@@ -14,7 +15,9 @@ type Params = Partial<Record<"confirmed" | "next" | "for", string | string[]>>;
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
   const next = safePath(params.next);
-  if (await getMember()) redirect(next ?? "/");
+  // Right after a login this page is drawn once more, while the form already opens the next page. Leave that to the form.
+  const justLoggedIn = (await headers()).has("next-action");
+  if (!justLoggedIn && (await getMember())) redirect(next ?? "/");
   return (
     <AccountPage title="เข้าสู่ระบบ" lead={reasonText(params.for)} back="/">
       {params.confirmed === "1" && <Note good>อีเมลนี้ยืนยันแล้ว เข้าสู่ระบบได้เลย</Note>}

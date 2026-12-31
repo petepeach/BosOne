@@ -101,8 +101,13 @@ test("log out ends this browser only, and Back does not bring the account back",
   await button(page, "บันทึก").click();
   await expect(page.getByText(`${who.name} บันทึก: สวัสดี`)).toBeVisible();
   await menu(page, "บัญชี").click();
+  await expect(heading(page, "บัญชีของฉัน")).toBeVisible();
+  const opened: string[] = [];
+  page.on("framenavigated", (frame) => opened.push(new URL(frame.url()).pathname));
   await button(page, "ออกจากระบบ").click();
   await expect(page).toHaveURL("/");
+  await expect(heading(page, "ค้นหาสนามแบดมินตัน")).toBeVisible();
+  expect(opened.filter((path) => path !== "/")).toEqual([]); // straight home, not past the login page
   await page.goBack();
   await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
   await expect(page.getByText(who.name)).toHaveCount(0);
@@ -222,4 +227,21 @@ test("the account page fits every size, also with a long name", async ({ page })
       all.filter((e) => e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().width < 44).map((e) => e.textContent));
     expect(small, `${width}: too small to press`).toEqual([]);
   }
+});
+
+test("a form pressed before the page is ready never puts the password in the address", async ({ browser }) => {
+  // Without scripts, the page stays as it is in its first moments.
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const [path, name] of [["/login", "เข้าสู่ระบบ"], ["/signup", "สมัคร"]]) {
+    await page.goto(path);
+    await field(page, "Username").fill("mind_01");
+    await field(page, "รหัสผ่าน").fill("a-password");
+    await field(page, "รหัสผ่าน").press("Enter");
+    await expect(button(page, name)).toBeDisabled();
+    await expect(page.locator("form")).toHaveAttribute("method", "post");
+    await expect(page).toHaveURL(path);
+    await expect(field(page, "รหัสผ่าน")).toHaveValue("a-password");
+  }
+  await context.close();
 });
