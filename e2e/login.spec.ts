@@ -37,6 +37,16 @@ test("the account page asks to log in, returns there, and shows who it is", asyn
   await expect(page).toHaveURL("/account");
 });
 
+test("a guest is sent to login at once, without a second reload", async ({ page, request }) => {
+  const answer = await request.get("/account?x=1", { maxRedirects: 0 });
+  expect(answer.status()).toBe(307);
+  expect(answer.headers().location).toContain("/login?for=account&next=%2Faccount%3Fx%3D1");
+  await page.goto("/account");
+  await field(page, "Username").fill("typing");
+  await page.waitForTimeout(2500); // the delayed reload came after one second
+  await expect(field(page, "Username")).toHaveValue("typing");
+});
+
 test("login without a page to return to opens the home page and lasts 30 days", async ({ page, context }) => {
   const who = await member();
   await logIn(page, who.username, who.password);
@@ -120,7 +130,7 @@ test("log out ends this browser only, and Back does not bring the account back",
 
 test("a form that was open when login ended is refused, then comes back filled in", async ({ page, context }) => {
   const who = await member();
-  await page.goto("/demo-form?");
+  await page.goto("/login?next=/demo-form");
   await logInHere(page, who);
   await expect(heading(page, "ฟอร์มทดสอบ")).toBeVisible();
 
