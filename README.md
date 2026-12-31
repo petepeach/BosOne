@@ -2,7 +2,7 @@
 
 Web app in Thai for finding badminton courts and joining group sessions in Bangkok, on phone and computer. Built with Next.js, TypeScript and Supabase (the database).
 
-So far it has the home page, the court list with a choice of 50 districts, and the shared base: menu, loading and error states, and the "page not found" page.
+So far it has the home page, the court list with a choice of 50 districts, the page of each court with call and map buttons, and the shared base: menu, loading and error states, and the "page not found" page.
 
 ## Run it
 
@@ -42,5 +42,6 @@ npm run test:e2e
 - `lib/court-data.ts` reads the courts. `lib/courts.ts` has the rules, such as which courts the home page recommends
 - `components/home/scene.ts` the drawing at the top of the home page
 - `components/site-shell.tsx` the menu around every page
+- `app/(pages)/courts/[id]/` the page of one court. Its map button is a plain Google Maps link: no key, no cost
 - `lib/menu.ts` the menu buttons. Set `ready: true` when a page is finished to show its button
 - `lib/thai-date.ts` dates with the Buddhist year and Thai time. Use it for every date and time

@@ -9,19 +9,21 @@ type FaultyApp = { url: string; database: Database };
 
 export const row = (id: number, extra: object = {}) => ({
   id, name: `สนามทดสอบ ${id}`, district: "บางนา", address: "1 ถ.ทดสอบ", openingHours: "09:00–21:00", price: "150",
-  checkedOn: "2026-12-03", ...extra,
+  checkedOn: "2026-12-03", phone: "02-000-0001", latitude: null, longitude: null, ...extra,
 });
 
 /** Runs a second copy of the built app on a pretend database that can be slow, broken or empty. One for each worker. */
 export const test = base.extend<{ app: FaultyApp }, { faultyApp: FaultyApp }>({
   faultyApp: [
-    async ({}, provide, worker) => {
+    async ({}, provide) => {
       const database: Database = { rows: [], delay: 0, fails: false };
       const server = createServer((request, response) => {
         const { rows, delay, fails } = database;
         const query = new URL(request.url!, "http://localhost").searchParams;
         const from = Number(query.get("offset") ?? 0);
-        const page = rows.slice(from, from + Number(query.get("limit") ?? 1000));
+        const id = query.get("id")?.replace("eq.", "");
+        const found = id ? rows.filter((one) => String((one as { id: number }).id) === id) : rows;
+        const page = found.slice(from, from + Number(query.get("limit") ?? 1000));
         setTimeout(() => {
           response.writeHead(fails ? 500 : 200, { "content-type": "application/json" });
           response.end(JSON.stringify(fails ? { message: "secret detail" } : page));
@@ -29,7 +31,11 @@ export const test = base.extend<{ app: FaultyApp }, { faultyApp: FaultyApp }>({
       });
       await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 
-      const port = 3300 + worker.workerIndex;
+      // A port nobody uses, so two copies of these tests on one computer never meet.
+      const free = createServer();
+      await new Promise<void>((done) => free.listen(0, done));
+      const { port } = free.address() as AddressInfo;
+      await new Promise((done) => free.close(done));
       const url = `http://localhost:${port}`;
       const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
         env: {

@@ -15,7 +15,7 @@ function MenuLinks({ items, pathname }: MenuProps) {
       key={item.href}
       href={item.href}
       className="tab"
-      aria-current={pathname === item.href ? "page" : undefined}
+      aria-current={pathname === item.href || pathname.startsWith(`${item.href}/`) ? "page" : undefined}
     >
       <Icon name={item.icon} />
       <span>{item.label}</span>

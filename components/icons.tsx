@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { MenuIcon } from "@/lib/menu";
 
-const paths: Record<MenuIcon | "menu" | "close" | "down" | "search" | "clock" | "pause" | "play", ReactNode> = {
+const paths: Record<MenuIcon | "menu" | "close" | "down" | "search" | "clock" | "pause" | "play" | "back" | "phone" | "map", ReactNode> = {
   pin: (
     <>
       <path d="M12 21.5S5 15 5 9.5a7 7 0 0 1 14 0C19 15 12 21.5 12 21.5Z" />
@@ -42,6 +42,11 @@ const paths: Record<MenuIcon | "menu" | "close" | "down" | "search" | "clock" | 
     </>
   ),
   pause: <path d="M9 6v12M15 6v12" />,
+  back: <path d="M14.5 5.5L8 12l6.5 6.5" />,
+  phone: (
+    <path d="M6 3.5h3.5l1.5 4.5-2.3 1.6a12 12 0 0 0 5.7 5.7L16 13l4.5 1.5V18c0 1.5-1 2.5-2.5 2.5C10.5 20 4 13.5 3.5 6c0-1.5 1-2.5 2.5-2.5Z" />
+  ),
+  map: <path d="M9 4.5L3.5 7v12.5L9 17l6 2.5 5.5-2.5V4.5L15 7 9 4.5ZM9 4.5V17M15 7v12.5" />,
   play: <path d="M8 5.5v13l10.5-6.5z" />,
 };
 

@@ -2,6 +2,7 @@ import Image from "next/image";
 import { Icon } from "@/components/icons";
 import { isShortPrice, pictureOf, type Court } from "@/lib/courts";
 import { formatThaiDate, NO_DATA } from "@/lib/thai-date";
+import { CourtLink } from "./court-link";
 
 export const hoursText = ({ openingHours }: Court) =>
   openingHours ? `เปิด ${openingHours} น.` : `เวลาเปิด: ${NO_DATA}`;
@@ -13,7 +14,9 @@ export function CourtCard({ court }: { court: Court }) {
         <Image src={pictureOf(court)} alt="" fill unoptimized />
       </div>
       <div className="court-text">
-        <h3>{court.name}</h3>
+        <h3>
+          <CourtLink id={court.id}>{court.name}</CourtLink>
+        </h3>
         <p>
           {court.address} <span className="keep">เขต{court.district}</span>
         </p>

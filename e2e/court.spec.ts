@@ -1,0 +1,154 @@
+import { expect, test, type Page } from "@playwright/test";
+import { heading, isComputer, menu } from "./helpers";
+
+// These tests use the made-up courts in supabase/seed.sql. Their numbers follow the order in that file.
+const GOLD = "สนามแบดลูกขนไก่ทอง"; // 1: has every detail
+const LONG = /^ศูนย์ฝึกแบดมินตันตัวอย่าง/; // 6: no phone, no position
+const BARE = "แบดฮอลล์สมมติ"; // 7: no hours, price or position
+const HIDDEN = "สนามเก่าสมมติ"; // 8
+const value = (page: Page, label: string) =>
+  page.locator("dl > div").filter({ has: page.locator("dt", { hasText: label }) }).locator("dd");
+const call = (page: Page) => page.getByRole("link", { name: "โทร", exact: true });
+const copy = (page: Page) => page.getByRole("button", { name: "คัดลอกเบอร์" });
+const map = (page: Page) => page.getByRole("link", { name: /^เปิดแผนที่/ });
+const mapQuery = async (page: Page) => new URL((await map(page).getAttribute("href"))!).searchParams.get("query");
+
+test("AC-CS-005-1: a guest presses a card and sees every detail of that court", async ({ page }) => {
+  await page.goto("/courts");
+  // In a corner, not on the name: the whole card opens the court.
+  await page.locator(".court").filter({ hasText: GOLD }).click({ position: { x: 12, y: 12 } });
+  await expect(heading(page, GOLD)).toBeVisible();
+  await expect(page).toHaveURL("/courts/1");
+  await expect(page).toHaveTitle("BOS: รายละเอียดสนาม");
+  await expect(page.locator(".court-top p")).toHaveText("เขตบางกะปิ");
+  await expect(value(page, "ราคา")).toHaveText("180 บาทต่อชั่วโมง");
+  await expect(value(page, "เวลาเปิด")).toHaveText("09:00–23:00 น.");
+  await expect(value(page, "ที่อยู่")).toHaveText("99/9 ถ.ตัวอย่าง แขวงคลองจั่น เขตบางกะปิ กรุงเทพฯ");
+  await expect(value(page, "เบอร์โทร")).toHaveText("02-000-0001");
+  await expect(value(page, "ตรวจล่าสุด")).toHaveText("20 ธ.ค. 2569");
+  const picture = page.locator(".court-top-picture img");
+  await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(menu(page).getByRole("link", { name: "สนาม", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
+test("AC-CS-005-2: the call button holds the number of this court", async ({ page }) => {
+  await page.goto("/courts/1");
+  await expect(call(page)).toHaveAttribute("href", "tel:020000001");
+});
+
+test("AC-CS-005-3: the page says there is no booking, and has no button for it", async ({ page }) => {
+  await page.goto("/courts/1");
+  await expect(page.getByText("BOS ยังไม่มีการจองสนาม กรุณาโทรจองกับสนามโดยตรง")).toBeVisible();
+  await expect(page.getByRole("main").locator("a, button").filter({ hasText: /จอง|จ่าย|ชำระ|สร้างก๊วน/ })).toHaveCount(0);
+});
+
+test("AC-CS-005-4: a hidden court, a missing court and a wrong number all show the missing page", async ({ page }) => {
+  for (const id of ["8", "999999", "0", "-1", "1.5", "1e0", "abc", "9".repeat(30), "1%20or%201=1"]) {
+    const response = await page.goto(`/courts/${id}`);
+    // A well-formed number answers before the database does, so search engines are told not to list it instead.
+    if (["8", "999999"].includes(id)) await expect(page.locator('meta[name="robots"][content*="noindex"]').first(), id).toBeAttached();
+    else expect(response!.status(), id).toBe(404);
+    await expect(heading(page, "ไม่พบหน้านี้"), id).toBeVisible();
+    expect(await response!.text(), id).not.toContain(HIDDEN);
+    expect(await page.content(), id).not.toContain(HIDDEN);
+  }
+  await page.getByRole("link", { name: "กลับหน้าแรก" }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("AC-CS-005-5: on a computer the number can be copied, and calling stays on the page", async ({ page }) => {
+  await page.addInitScript(() => {
+    const clipboard = { writeText: async (text: string) => void ((window as unknown as { copied: string }).copied = text) };
+    Object.defineProperty(navigator, "clipboard", { value: clipboard });
+  });
+  await page.goto("/courts/1");
+  await expect(heading(page, GOLD)).toBeVisible();
+  if (!isComputer(page)) return expect(copy(page)).toBeHidden();
+  await copy(page).click();
+  const message = page.getByRole("status").getByText("คัดลอกเบอร์แล้ว");
+  await expect(message).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe("02-000-0001");
+  await expect(message).toHaveCount(0); // leaves by itself
+  await call(page).click();
+  await expect(page).toHaveURL("/courts/1");
+  await expect(value(page, "เบอร์โทร")).toHaveText("02-000-0001");
+});
+
+test("AC-CS-005-6: when the browser refuses to copy, the number stays and is selected", async ({ page }) => {
+  test.skip(!isComputer(page), "the copy button is for computers");
+  for (const refuse of [
+    () => Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("no")) } }),
+    () => Object.defineProperty(navigator, "clipboard", { value: undefined }),
+  ]) {
+    await page.addInitScript(refuse);
+    await page.goto("/courts/1");
+    await copy(page).click();
+    await expect.poll(() => page.evaluate(() => String(window.getSelection()))).toBe("02-000-0001");
+    await expect(value(page, "เบอร์โทร")).toHaveText("02-000-0001");
+    await expect(page.getByText("คัดลอกเบอร์แล้ว")).toHaveCount(0);
+  }
+});
+
+test("AC-CS-004-2 and 3: missing details say so, and there is nothing to call or copy", async ({ page }) => {
+  await page.goto("/courts/7");
+  await expect(heading(page, BARE)).toBeVisible();
+  await expect(value(page, "ราคา")).toHaveText("ไม่มีข้อมูล");
+  await expect(value(page, "เวลาเปิด")).toHaveText("ไม่มีข้อมูล");
+  await page.goto("/courts/6");
+  await expect(heading(page, LONG)).toBeVisible();
+  await expect(value(page, "เบอร์โทร")).toHaveText("ไม่มีข้อมูล");
+  await expect(call(page)).toHaveCount(0);
+  await expect(copy(page)).toHaveCount(0);
+  await expect(map(page)).toBeVisible();
+});
+
+test("AC-CS-006: the map opens at the position or the address, in a new tab", async ({ page, context }) => {
+  // The real map is not opened: tests must not depend on another website.
+  await context.route("https://www.google.com/**", (route) => route.fulfill({ body: "map" }));
+  await page.goto("/courts/6");
+  expect(await mapQuery(page)).toBe("123/45 อาคารสมมติ ชั้น 6 ซ.ตัวอย่าง 7 แยก 8 ถ.สมมติ แขวงจอมพล เขตจตุจักร กรุงเทพฯ");
+  await page.goto("/courts/1");
+  expect(await mapQuery(page)).toBe("13.77,100.64");
+  const opened = context.waitForEvent("page");
+  await map(page).click();
+  expect((await opened).url()).toContain("query=13.77%2C100.64");
+  await expect(heading(page, GOLD)).toBeVisible();
+  await expect(page).toHaveURL("/courts/1");
+});
+
+test("the back button returns to the chosen district, or to the list after a direct link", async ({ page }) => {
+  const back = page.getByRole("link", { name: "กลับ", exact: true });
+  await page.goto("/courts?district=" + encodeURIComponent("บางกะปิ"));
+  await page.getByRole("link", { name: GOLD }).click();
+  await expect(heading(page, GOLD)).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL("/courts?district=" + encodeURIComponent("บางกะปิ"));
+  await expect(page.getByRole("heading", { name: "พบ 3 สนามในเขตบางกะปิ" })).toBeVisible();
+
+  await page.goto("/courts/1");
+  await back.click();
+  await expect(page).toHaveURL("/courts");
+  await expect(heading(page, "ค้นหาสนาม")).toBeVisible();
+});
+
+test("the open court on the home page leads to its details and back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "คอร์ทตัวอย่างบางนา เขตบางนา" }).click();
+  await page.getByRole("link", { name: "ดูสนาม คอร์ทตัวอย่างบางนา" }).click();
+  await expect(heading(page, "คอร์ทตัวอย่างบางนา")).toBeVisible();
+  await expect(page).toHaveURL("/courts/5");
+  await page.getByRole("link", { name: "กลับ", exact: true }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("details are beside the contact box on a computer and above it on a phone", async ({ page }) => {
+  for (const width of [360, 768, 1023, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/courts/1");
+    await expect(heading(page, GOLD)).toBeVisible();
+    const [details, contact] = await Promise.all([0, 1].map(async (i) => (await page.locator(".court-page .card").nth(i).boundingBox())!));
+    if (width >= 1024) expect(contact.x, `${width}`).toBeGreaterThan(details.x + details.width);
+    else expect(contact.y, `${width}`).toBeGreaterThan(details.y + details.height);
+    await expect(copy(page)).toBeVisible({ visible: width >= 1024 });
+  }
+});
