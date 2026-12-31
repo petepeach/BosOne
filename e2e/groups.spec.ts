@@ -26,7 +26,11 @@ async function fill(page: Page) {
   await page.getByLabel("รับได้กี่คน").fill("20");
 }
 
-test("AC-GS-002-1: a guest who opens the form goes to login, which knows where to go back", async ({ page }) => {
+test("AC-GS-002-1: a guest who opens the form goes to login, which knows where to go back", async ({ page, request }) => {
+  // Before the page starts, so no second reload empties the login form.
+  for (const path of ["/groups/new", `/groups/${randomUUID()}/manage`]) {
+    expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(307);
+  }
   await page.goto("/groups/new?court=3");
   await expect(page).toHaveURL(`/login?for=create&next=${encodeURIComponent("/groups/new?court=3")}`);
   await expect(page.getByLabel("ชื่อก๊วน")).toHaveCount(0);

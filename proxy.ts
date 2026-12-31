@@ -7,7 +7,11 @@ import { SESSION_COOKIE } from "@/lib/session-cookie";
  * guests on with a delayed reload, which wipes the login form a second later. This answers before the page starts.
  * It is not the lock. A cookie proves nothing, so the page still calls `requireMember()`.
  */
-const reasons: [path: RegExp, reason: LoginReason][] = [[/^\/account$/, "account"]];
+const reasons: [path: RegExp, reason?: LoginReason][] = [
+  [/^\/account$/, "account"],
+  [/^\/groups\/new$/, "create"],
+  [/^\/groups\/[^/]+\/manage$/],
+];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -16,4 +20,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.redirect(new URL(loginPath(pathname + search, page[1]), request.url));
 }
 
-export const config = { matcher: ["/account"] };
+export const config = { matcher: ["/account", "/groups/new", "/groups/:id/manage"] };
