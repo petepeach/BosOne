@@ -8,6 +8,9 @@ export type Court = {
   price: string | null;
   /** Day the details were last checked, such as 2026-12-03 */
   checkedOn: string;
+  /** The position on the map. Both numbers are there, or neither. */
+  latitude: number | null;
+  longitude: number | null;
 };
 
 const thai = new Intl.Collator("th");

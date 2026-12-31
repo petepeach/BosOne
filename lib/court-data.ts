@@ -18,7 +18,7 @@ export async function getCourts(): Promise<Court[]> {
   for (;;) {
     const { data, error } = await db
       .from("courts")
-      .select("id, name, district, address, openingHours:opening_hours, price, checkedOn:checked_on")
+      .select("id, name, district, address, openingHours:opening_hours, price, checkedOn:checked_on, latitude, longitude")
       .order("id")
       .range(courts.length, courts.length + PAGE - 1)
       .retry(false) // the person has a button to try again

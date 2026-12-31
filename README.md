@@ -2,7 +2,7 @@
 
 Web app in Thai for finding badminton courts and joining group sessions in Bangkok, on phone and computer. Built with Next.js, TypeScript and Supabase (the database).
 
-So far it has the home page, the court list with a choice of 50 districts, and the shared base: menu, loading and error states, and the "page not found" page.
+So far it has the home page, the court list with a choice of 50 districts, the courts nearest to you, and the shared base: menu, loading and error states, and the "page not found" page.
 
 ## Run it
 
@@ -19,6 +19,8 @@ npm start
 Open http://localhost:3000. While changing code, use `npm run dev` instead of the last two commands.
 
 The database uses ports 54321 and 54322. `npm run db:reset` empties it and builds it again from `supabase/`. `npm run db:stop` stops only this project's containers.
+
+Browsers give a position only on `localhost` or an `https` address. To try "near me" on a phone, use a preview with `https`.
 
 ## Test it
 
@@ -40,6 +42,7 @@ npm run test:e2e
 - `supabase/migrations/` the database tables and who may use them. Add a new file for each change
 - `supabase/seed.sql` made-up courts
 - `lib/court-data.ts` reads the courts. `lib/courts.ts` has the rules, such as which courts the home page recommends
+- `lib/near.ts` distances and asking the browser for the position. The position stays in the browser: never send it to the server or save it
 - `components/home/scene.ts` the drawing at the top of the home page
 - `components/site-shell.tsx` the menu around every page
 - `lib/menu.ts` the menu buttons. Set `ready: true` when a page is finished to show its button

@@ -3,7 +3,8 @@ import { countByDistrict, isShortPrice, pictureOf, recommend, sortByName, type C
 
 let id = 0;
 const court = (name: string, extra: Partial<Court> = {}): Court => ({
-  id: ++id, name, district: "บางนา", address: "test", openingHours: "09:00–21:00", price: "150", checkedOn: "2026-12-01", ...extra,
+  id: ++id, name, district: "บางนา", address: "test", openingHours: "09:00–21:00", price: "150", checkedOn: "2026-12-01",
+  latitude: null, longitude: null, ...extra,
 });
 const names = (courts: Court[]) => courts.map((c) => c.name);
 

@@ -4,10 +4,11 @@ import Image from "next/image";
 import { useState } from "react";
 import { hoursText } from "@/components/courts/court-card";
 import { pictureOf, type Court } from "@/lib/courts";
+import { distanceText } from "@/lib/near";
 import { NO_DATA } from "@/lib/thai-date";
 
 /** Up to five courts side by side (stacked on a phone). One is open at a time. */
-export function CourtPanels({ courts }: { courts: Court[] }) {
+export function CourtPanels({ courts }: { courts: (Court & { km?: number })[] }) {
   const [open, setOpen] = useState(0);
   return (
     <div className="panels">
@@ -28,7 +29,10 @@ export function CourtPanels({ courts }: { courts: Court[] }) {
           </button>
           <div className="panel-info">
             <h3>{court.name}</h3>
-            <p>เขต{court.district}</p>
+            <p>
+              เขต{court.district}
+              {court.km !== undefined && <span className="km keep">{distanceText(court.km)}</span>}
+            </p>
             <p>
               <span>{hoursText(court)}</span>{" "}
               <span>{court.price ? `${court.price} บาทต่อชั่วโมง` : `ราคา: ${NO_DATA}`}</span>

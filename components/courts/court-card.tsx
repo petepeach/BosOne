@@ -1,12 +1,13 @@
 import Image from "next/image";
 import { Icon } from "@/components/icons";
 import { isShortPrice, pictureOf, type Court } from "@/lib/courts";
+import { distanceText } from "@/lib/near";
 import { formatThaiDate, NO_DATA } from "@/lib/thai-date";
 
 export const hoursText = ({ openingHours }: Court) =>
   openingHours ? `เปิด ${openingHours} น.` : `เวลาเปิด: ${NO_DATA}`;
 
-export function CourtCard({ court }: { court: Court }) {
+export function CourtCard({ court }: { court: Court & { km?: number } }) {
   return (
     <li className="court">
       <div className="court-picture">
@@ -17,6 +18,12 @@ export function CourtCard({ court }: { court: Court }) {
         <p>
           {court.address} <span className="keep">เขต{court.district}</span>
         </p>
+        {court.km !== undefined && (
+          <p className="court-hours km">
+            <Icon name="near" />
+            <span>{distanceText(court.km)}</span>
+          </p>
+        )}
         <p className="court-hours">
           <Icon name="clock" />
           <span>{hoursText(court)}</span>

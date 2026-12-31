@@ -20,6 +20,8 @@ export function DistrictPicker({ district, counts, total, onChoose }: Props) {
   const list = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const found = searchDistricts(text);
+  // The longest name does not fit on one line of a small phone, and browsers do not know where it may break.
+  const [start, end] = district === "ป้อมปราบศัตรูพ่าย" ? ["ป้อมปราบ", "ศัตรูพ่าย"] : [district, ""];
 
   const open = (button: HTMLButtonElement) => {
     setText("");
@@ -44,7 +46,9 @@ export function DistrictPicker({ district, counts, total, onChoose }: Props) {
         <Icon name="pin" />
         <span>
           <span className="sr-only">เลือกเขต </span>
-          {district ? `เขต${district}` : "ทุกเขต"}
+          {district ? `เขต${start}` : "ทุกเขต"}
+          {end && <wbr />}
+          {end}
         </span>
         <Icon name="down" />
       </button>
