@@ -25,7 +25,10 @@ Web app in Thai for finding badminton courts and joining group sessions, on phon
 
 ## Commands
 
-None yet. When the web app is added, list how to install, run and test it here, in one line each.
+- Install: `npm install`
+- Run: `npm run dev`
+- Check: `npm run lint && npm run typecheck && npm test`
+- Browser tests: `npm run test:e2e` (first time: `npx playwright install chromium webkit firefox`)
 
 ## Keep this file short
 

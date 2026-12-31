@@ -1,0 +1,58 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SiteShell } from "@/components/site-shell";
+import { MENU } from "@/lib/menu";
+
+let pathname = "/courts";
+vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
+afterEach(cleanup);
+
+const allReady = MENU.map((item) => ({ ...item, ready: true }));
+const linksOf = (nav: HTMLElement) =>
+  within(nav).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
+const FOUR = [["สนาม", "/courts"], ["ก๊วน", "/groups"], ["ก๊วนของฉัน", "/my-groups"], ["บัญชี", "/account"]];
+
+describe("menu", () => {
+  it("hides buttons of pages that are not finished", () => {
+    pathname = "/courts";
+    render(<SiteShell>page</SiteShell>);
+    const [side, bottom] = screen.getAllByRole("navigation");
+    expect(linksOf(side)).toEqual([["BOS", "/"], FOUR[0]]);
+    expect(linksOf(bottom)).toEqual([FOUR[0]]);
+  });
+
+  it("has the same four buttons on phone and computer once every page is finished", () => {
+    pathname = "/courts";
+    render(<SiteShell items={allReady}>page</SiteShell>);
+    const [side, bottom] = screen.getAllByRole("navigation");
+    expect(linksOf(side)).toEqual([["BOS", "/"], ...FOUR]);
+    expect(linksOf(bottom)).toEqual(FOUR);
+  });
+
+  it("marks only the open page", () => {
+    pathname = "/my-groups";
+    render(<SiteShell items={allReady}>page</SiteShell>);
+    for (const nav of screen.getAllByRole("navigation")) {
+      const current = within(nav).getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
+      expect(current.map((a) => a.textContent)).toEqual(["ก๊วนของฉัน"]);
+    }
+  });
+
+  it("marks nothing on a page that is not in the menu", () => {
+    pathname = "/courts/wrong";
+    const { container } = render(<SiteShell>page</SiteShell>);
+    expect(container.querySelector("[aria-current]")).toBeNull();
+  });
+
+  it("uses only the top bar on the home page, and Escape closes it", () => {
+    pathname = "/";
+    render(<SiteShell items={allReady}>page</SiteShell>);
+    expect(screen.getAllByRole("navigation")).toHaveLength(1);
+    expect(linksOf(screen.getByRole("navigation"))).toEqual(FOUR);
+    fireEvent.click(screen.getByRole("button", { name: "เปิดเมนู" }));
+    const close = screen.getByRole("button", { name: "ปิดเมนู" });
+    expect(close.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(close, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "เปิดเมนู" }).getAttribute("aria-expanded")).toBe("false");
+  });
+});
