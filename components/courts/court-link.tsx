@@ -8,10 +8,14 @@ import { Icon } from "@/components/icons";
 /** The court page last opened from a link in this app. Empty again when the browser loads a page anew. */
 let openedFromHere = "";
 
+/**
+ * A link to one court. Not fetched ahead: a list can hold hundreds of links, and that many requests got in the way of
+ * the Back button. The grey boxes still show as soon as the server answers.
+ */
 export function CourtLink({ id, className, children }: { id: number; className?: string; children: ReactNode }) {
   const href = `/courts/${id}`;
   return (
-    <Link href={href} className={className} onClick={() => (openedFromHere = href)}>
+    <Link href={href} prefetch={false} className={className} onClick={() => (openedFromHere = href)}>
       {children}
     </Link>
   );
