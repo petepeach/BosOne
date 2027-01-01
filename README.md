@@ -75,7 +75,7 @@ npm run cf:preview
 
 Open http://localhost:3000 and stop it with Ctrl+C. It reads `.env.local`. For another port, set it as in "Run it": `PORT=3180 npm run db:env`, then `PORT=3180 npm run cf:preview`. Settings typed in front of the command do not reach the simulator, only those in `.env.local` do.
 
-`npm run test:e2e:cf` runs most browser tests in the simulator, in Chromium and WebKit at phone size. Run `npm run cf:build` first. The tests with a slow or broken database, and the Admin pages, only run on the normal build.
+`npm run test:e2e:cf` runs most browser tests in the simulator, in Chromium and WebKit at phone size, with a pretend Resend. Run `npm run cf:build` first. The tests with a slow or broken database, and the Admin pages, only run on the normal build.
 
 ### Put it online
 
@@ -94,9 +94,11 @@ Type the settings into the Worker itself ("Variables and Secrets"), not into the
 | Secret | `SUPABASE_SECRET_KEY`, `SMTP_URL`, `FACEBOOK_APP_SECRET` |
 | Not secret | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SITE_URL`, `MAIL_FROM`, `LOGIN_WITH`, `FACEBOOK_APP_ID`, `GOOGLE_MAPS_EMBED_KEY` |
 | Not secret, only while the privacy policy is a sample | `SIGNUP_WITH_DRAFT_POLICY` |
-| **Never set** | `TEST_PAGES`, `FACEBOOK_GRAPH_URL`, `MAILBOX_URL`, `NEXTJS_ENV` |
+| **Never set** | `TEST_PAGES`, `FACEBOOK_GRAPH_URL`, `RESEND_API_URL`, `MAILBOX_URL`, `NEXTJS_ENV` |
 
-- `SMTP_URL` must use port 587 and end with `?requireTLS=true`, like `smtp://<user>:<password>@<server>:587?requireTLS=true`. In the simulator port 465 does not connect, and Cloudflare blocks port 25.
+- Emails go through [Resend](https://resend.com). `SMTP_URL` is `smtp://resend:<API key>@smtp.resend.com:587?requireTLS=true`. The site takes the key out of it and sends over https, because sending to a mail server failed on Cloudflare. Another mail server than `smtp.resend.com` is used directly, and may not work there.
+- `MAIL_FROM` looks like `BOS <no-reply@your-domain>`, without quotation marks around it.
+- When an email cannot be sent, the log of the Worker says why, after "Sending an email failed", "Sending a reset link failed" or "Asking for a new password failed". `wrangler.jsonc` keeps the log on for errors, and off for page visits.
 - `npm run cf:build` leaves the settings of `.env.local` out of the Worker. `opennextjs-cloudflare build` alone would put them in, with the secret key. Always use the npm command.
 - OpenNext calls its support for `proxy.ts` experimental. After an update of Next.js or OpenNext, run `npm run test:e2e:cf` before merging.
 - The free plan allows 10 ms of computing for each page. Cloudflare shows the real numbers under the Worker's metrics.
@@ -127,7 +129,8 @@ On your computer: `docker exec -it supabase_db_bosone psql -U postgres`. Use `fa
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Address and public key of the database |
 | `SUPABASE_SECRET_KEY` | Full access to the database. Server only, never in a browser or in this repository |
 | `SITE_URL` | Address of the site, used for the links in emails |
-| `SMTP_URL`, `MAIL_FROM` | Mail server and sender |
+| `SMTP_URL`, `MAIL_FROM` | Mail server and sender. With the server `smtp.resend.com` emails go through the https address of Resend instead |
+| `RESEND_API_URL` | Only for tests: where the pretend Resend answers. Leave it out on a hosted site |
 | `SIGNUP_WITH_DRAFT_POLICY` | `yes` opens sign up while the privacy policy is still a sample. Leave it out on the real site |
 | `LOGIN_WITH` | The other ways to log in that are ready: `line`, `google` and `facebook`, with commas between them. Only these get a button. Their buttons also wait until sign up is open |
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | The app at Meta, needed when `LOGIN_WITH` names `facebook`. With these our server refuses a key that Facebook gave to another app. Server only, never in a browser or in this repository |
@@ -181,7 +184,7 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `lib/join-rules.ts` what a person can do with the periods of a group, and the words for it. The database function `join_group` decides who gets the last place. Anything that changes the people, places or times of a group must lock its row in `groups` first, like `join_group` does
 - `lib/manage-rules.ts` what the organizer can do with the people of a group, and the words for it. Ask `mayManage` before any change. People who were taken out are in the table `group_removed`, not in `group_people`
 - `lib/edit-rules.ts` what the organizer can still change of a group, and the words for it. The database functions `edit_group` and `cancel_group` decide. A period that others joined is never deleted: it gets `cancelled_at`, so they can see what happened. `edited_at` is when the group last changed, and a form that saw an older one is refused
-- `lib/server/group-views.ts` reads groups for a page. `accessTo` is the one place that decides who sees a group, its names and its contact, and who may change it. The database checks a change again: every function that changes a group takes the person who asks and starts with `lock_managed_group`, which locks the group and refuses everyone but the organizer and Admin. Functions without that person cannot be called by the server
+- `lib/server/group-views.ts` reads groups for a page. `accessTo` is the one place that decides who sees a group, its names and its contact, and who may change it. The database checks a change again: every function that changes a group takes the person who asks and starts with `lock_managed_group`, which locks the group and refuses everyone but the organizer and Admin. Never call the functions without that person: they check nothing, and are only there for the website from before this change
 - `lib/outside-login.ts` and `lib/server/outside.ts` log in with LINE, Google and Facebook. `scripts/pretend-login.mjs` plays them on your computer
 - `lib/server/reset.ts` the links for a new password. It answers the same for every email address
 - `lib/server/` code that uses the secret key: accounts, login, groups, links and emails
