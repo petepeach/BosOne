@@ -9,7 +9,7 @@ type FaultyApp = { url: string; database: Database };
 
 export const row = (id: number, extra: object = {}) => ({
   id, name: `สนามทดสอบ ${id}`, district: "บางนา", address: "1 ถ.ทดสอบ", openingHours: "09:00–21:00", price: "150",
-  checkedOn: "2026-12-03", latitude: null, longitude: null, ...extra,
+  checkedOn: "2026-12-03", phone: "02-000-0001", latitude: null, longitude: null, ...extra,
 });
 
 const listen = (server: Server) => new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -32,7 +32,9 @@ export const test = base.extend<{ app: FaultyApp }, { faultyApp: FaultyApp }>({
         const { rows, delay, fails } = database;
         const query = new URL(request.url!, "http://localhost").searchParams;
         const from = Number(query.get("offset") ?? 0);
-        const page = rows.slice(from, from + Number(query.get("limit") ?? 1000));
+        const id = query.get("id")?.replace("eq.", "");
+        const found = id ? rows.filter((one) => String((one as { id: number }).id) === id) : rows;
+        const page = found.slice(from, from + Number(query.get("limit") ?? 1000));
         setTimeout(() => {
           response.writeHead(fails ? 500 : 200, { "content-type": "application/json" });
           response.end(JSON.stringify(fails ? { message: "secret detail" } : page));

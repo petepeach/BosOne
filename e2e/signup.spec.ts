@@ -1,59 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-
-const PORT = Number(process.env.PORT ?? 3177);
-const BROKEN = `http://localhost:${PORT + 1}`; // sign up closed, email not working
-const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
-
-const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
-const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
-const invalid = (page: Page, label: string, message: string) =>
-  expect(field(page, label)).toHaveAccessibleDescription(new RegExp(message.replace(/[()]/g, "\\$&")));
-
-function person() {
-  const id = randomUUID().replaceAll("-", "").slice(0, 14);
-  return { username: `t_${id}`, name: "มายด์ ทดสอบ", email: `t${id}@example.com`, password: "a-password" };
-}
-type Person = ReturnType<typeof person>;
-
-async function fill(page: Page, who: Person) {
-  await field(page, "Username").fill(who.username);
-  await field(page, "ชื่อที่แสดง").fill(who.name);
-  await field(page, "อีเมล").fill(who.email);
-  await field(page, "รหัสผ่าน").fill(who.password);
-}
-const submit = (page: Page) => page.getByRole("button", { name: "สมัคร", exact: true }).click();
-
-async function signUp(page: Page, who: Person) {
-  await page.goto("/signup");
-  await fill(page, who);
-  await submit(page);
-  await expect(heading(page, "ไปกดลิงก์ในอีเมล")).toBeVisible();
-}
-async function logIn(page: Page, username: string, password: string) {
-  await page.goto("/login");
-  await field(page, "Username").fill(username);
-  await field(page, "รหัสผ่าน").fill(password);
-  await page.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
-}
-
-type Mail = { Subject: string; Text: string };
-/** All emails sent to an address, newest first. */
-async function mails(address: string): Promise<Mail[]> {
-  const box = process.env.MAILBOX_URL!;
-  const found = await (await fetch(`${box}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}`)).json();
-  return Promise.all(found.messages.map(async (m: { ID: string }) => (await fetch(`${box}/api/v1/message/${m.ID}`)).json()));
-}
-async function links(address: string) {
-  return (await mails(address)).flatMap((m) => m.Text.match(/http\S+\/verify\/link\?token=\S+/g) ?? []);
-}
-const accounts = async (who: { username: string }) =>
-  (await db.from("usernames").select("id, user_id, email").eq("username", who.username)).data!;
-/** Pretends the last email to this address was sent long ago. */
-const letMinutePass = (email: string) =>
-  db.from("email_sends").update({ sent_at: "2020-01-01T00:00:00Z" }).eq("email", email).throwOnError();
-const otherBrowser = async (browser: Browser) => (await browser.newContext()).newPage();
+import { expect, test } from "@playwright/test";
+import {
+  BROKEN, accounts, db, field, fill, heading, invalid, letMinutePass, links, logIn, mails, member, otherBrowser, person, signUp, submit,
+} from "./people";
 
 test("sign up, confirm the email, and go to login", async ({ page }) => {
   const who = person();
@@ -331,4 +279,62 @@ test("visitors cannot reach accounts or create one around the form", async ({ re
   expect((await request.post(`${url}/rest/v1/rpc/claim_username`, { headers, data })).ok()).toBe(false);
   const direct = await request.post(`${url}/auth/v1/signup`, { headers, data: { email: person().email, password: "a-password" } });
   expect(direct.ok()).toBe(false);
+});
+
+test("after 24 hours without confirming, others can use the username and the email", async ({ page, browser }) => {
+  const first = person();
+  await signUp(page, first);
+  const [row] = await accounts(first);
+  const age = (hours: number) =>
+    db.from("usernames").update({ created_at: new Date(Date.now() - hours * 3_600_000).toISOString() }).eq("id", row.id).throwOnError();
+  const other = await otherBrowser(browser);
+  const second = { ...first, password: "another-password" };
+
+  await age(23.9);
+  await other.goto("/signup");
+  await fill(other, second);
+  await submit(other);
+  await invalid(other, "Username", "username นี้มีคนใช้แล้ว");
+
+  await age(24);
+  await letMinutePass(first.email);
+  await submit(other);
+  await expect(heading(other, "ไปกดลิงก์ในอีเมล")).toBeVisible();
+  const rows = await accounts(first);
+  expect(rows).toHaveLength(1);
+  expect(rows[0].id).not.toBe(row.id);
+  // The old link is dead, the new one belongs to the new account.
+  const [fresh, old] = await links(first.email);
+  await page.goto(old);
+  await expect(heading(page, "ลิงก์นี้ใช้ไม่ได้แล้ว")).toBeVisible();
+  await page.goto(fresh);
+  await expect(heading(page, "ยืนยันอีเมลแล้ว")).toBeVisible();
+  await other.context().close();
+});
+
+test("an address gets ten emails a day, and the page looks the same whether it has an account or not", async ({ page, browser }) => {
+  const FULL = "วันนี้ส่งอีเมลไปที่อยู่นี้ครบจำนวนแล้ว ขอใหม่ได้พรุ่งนี้";
+  const sendAll = (email: string) =>
+    db.from("email_sends").upsert({ email, sent_count: 10, sent_at: new Date().toISOString() }).throwOnError();
+  const known = await member();
+  const unknown = person();
+  const looks: string[] = [];
+  for (const email of [known.email, unknown.email]) {
+    await sendAll(email);
+    const visitor = await otherBrowser(browser);
+    await signUp(visitor, { ...person(), email });
+    await expect(visitor.getByText(FULL)).toBeVisible();
+    await expect(visitor.getByRole("button", { name: "ส่งอีเมลอีกครั้ง" })).toHaveCount(0);
+    looks.push(await visitor.locator("main").innerText());
+    expect(await mails(email)).toEqual([]);
+    await visitor.context().close();
+  }
+  expect(looks[0]).toBe(looks[1]);
+
+  // The next day it works again.
+  const again = { ...person(), email: unknown.email };
+  await db.from("usernames").delete().eq("email", unknown.email).throwOnError();
+  await letMinutePass(unknown.email);
+  await signUp(page, again);
+  expect(await mails(unknown.email)).toHaveLength(1);
 });

@@ -1,15 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { logIn } from "@/app/account-actions";
 import { Note } from "@/components/account-page";
 import { Field } from "@/components/field";
+import { SubmitButton } from "@/components/submit-button";
 import { useAccountForm } from "@/components/use-account-form";
+import { withNext } from "@/lib/return-to";
 
-export function LoginForm() {
+export function LoginForm({ next }: { next?: string }) {
   const { form, result, pending, onSubmit } = useAccountForm(logIn, "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง");
   const errors = result.errors ?? {};
   return (
-    <form ref={form} onSubmit={onSubmit} noValidate>
+    <form ref={form} method="post" onSubmit={onSubmit} noValidate>
+      {next && <input type="hidden" name="next" value={next} />}
       {result.message && <Note>{result.message}</Note>}
       <Field name="username" label="Username" error={errors.username} autoComplete="username" />
       <Field
@@ -19,9 +23,12 @@ export function LoginForm() {
         error={errors.password}
         autoComplete="current-password"
       />
-      <button className="button primary" aria-disabled={pending}>
-        {pending ? "กำลังตรวจ" : "เข้าสู่ระบบ"}
-      </button>
+      <Link href={withNext("/forgot", next)} className="text-link forgot">
+        ลืมรหัสผ่าน
+      </Link>
+      <SubmitButton busy="กำลังตรวจ" pending={pending}>
+        เข้าสู่ระบบ
+      </SubmitButton>
     </form>
   );
 }

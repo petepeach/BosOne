@@ -26,13 +26,14 @@ export default defineConfig({
       command: `npm run build && npm run start -- -p ${PORT}`,
       url: `http://localhost:${PORT}`,
       timeout: 120_000,
-      env: { SITE_URL: `http://localhost:${PORT}` },
+      // A made-up key. The tests answer for Google themselves.
+      env: { SITE_URL: `http://localhost:${PORT}`, GOOGLE_MAPS_EMBED_KEY: "test-key" },
     },
     {
-      // The same build with sign up closed and no working email. Started after the first one is ready.
+      // The same build with sign up closed, no working email and no key for the map. Started after the first one is ready.
       command: `npm run start -- -p ${PORT + 1}`,
       url: `http://localhost:${PORT + 1}`,
-      env: { SITE_URL: `http://localhost:${PORT}`, SIGNUP_WITH_DRAFT_POLICY: "", SMTP_URL: "smtp://127.0.0.1:9" },
+      env: { SITE_URL: `http://localhost:${PORT}`, SIGNUP_WITH_DRAFT_POLICY: "", TEST_PAGES: "", GOOGLE_MAPS_EMBED_KEY: "", SMTP_URL: "smtp://127.0.0.1:9" },
     },
   ],
 });

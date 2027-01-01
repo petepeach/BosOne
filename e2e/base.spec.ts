@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { HOME_TITLE, controls, heading, isComputer, menu, pageWidth, tooSmall } from "./helpers";
 
-const PAGES = ["/", "/courts", "/no-such-page"];
+const PAGES = ["/", "/courts", "/courts/1", "/courts/6", "/no-such-page"];
 
 test("a wrong link shows the missing page and leads back home", async ({ page }) => {
   const response = await page.goto("/no-such-page");
@@ -33,7 +33,8 @@ test("the menu is at the bottom on a phone and on the left on a computer", async
     expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
   }
   await expect(menu(page).getByRole("link", { name: "สนาม", exact: true })).toHaveAttribute("aria-current", "page");
-  for (const hidden of ["ก๊วน", "ก๊วนของฉัน", "บัญชี"]) {
+  await expect(menu(page).getByRole("link", { name: "บัญชี", exact: true })).toBeVisible();
+  for (const hidden of ["ก๊วน", "ก๊วนของฉัน"]) {
     await expect(menu(page).getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
   }
 });
@@ -94,7 +95,7 @@ test("pages load without browser errors", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
-  for (const path of ["/", "/courts"]) {
+  for (const path of ["/", "/courts", "/courts/1"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }

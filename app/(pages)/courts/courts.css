@@ -16,11 +16,16 @@
 /* Court cards */
 .result-title:focus { outline: none; }
 .courts { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.court { display: grid; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.court { position: relative; display: grid; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
 .court-picture { position: relative; min-height: 128px; border-bottom: 1px solid var(--line); }
 .court-picture img { object-fit: cover; }
 .court-text { min-width: 0; padding: 15px 18px 12px; }
 .court h3 { font-size: 21px; font-weight: 600; line-height: 1.28; }
+/* The whole card is the link. The padding makes the name itself tall enough to press without moving anything. */
+.court h3 a { display: inline-block; max-width: 100%; margin: -9px 0; padding: 9px 0; text-decoration: none; }
+.court h3 a::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; }
+.court h3 a:focus-visible { outline-offset: -3px; }
+.court:has(a:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; }
 .court p, .court h3 { overflow-wrap: anywhere; }
 .court-hours { display: flex; gap: 8px; margin-top: 8px; }
 .court-hours .icon { margin-top: 3px; }
@@ -77,6 +82,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .picker-list > button:hover { background: var(--sky); }
+  .court:hover { border-color: var(--blue); }
 }
 @media (max-width: 1023px) {
   html:has(.picker[open]) { overflow: hidden; }

@@ -167,6 +167,39 @@ test("a late position changes nothing after a district is chosen or the page is 
   await expect(page).toHaveURL(/district=/);
 });
 
+test("AC-CS-008-3 and 009-1: after a court's page the list is by name again, and near me works again", async ({ page }) => {
+  await browserSays(page, HERE);
+  await page.goto("/courts");
+  const ways = [
+    () => page.getByRole("link", { name: "กลับ", exact: true }).click(),
+    () => page.goBack(),
+  ];
+  for (const [index, goBack] of ways.entries()) {
+    await nearMe(page).click();
+    await expect(names(page)).toHaveText(NAMES);
+    await page.getByRole("link", { name: NAMES[1] }).click();
+    await expect(page.getByRole("heading", { level: 1, name: NAMES[1] })).toBeVisible();
+    await goBack();
+    await expect(page).toHaveURL("/courts");
+    await expect(title(page, "พบ 7 สนามในกรุงเทพฯ")).toBeVisible();
+    await expect(page.locator(".court .km")).toHaveCount(0);
+    expect(await asked(page), "only a press asks for the position").toBe(index + 1);
+  }
+  await nearMe(page).click();
+  await expect(page.locator(".court .km")).toHaveText(KM);
+});
+
+test("AC-CS-009-4: the home page shows the nearest courts again after a court's page", async ({ page }) => {
+  await browserSays(page, HERE, "granted");
+  await page.goto("/");
+  await expect(panels(page)).toHaveText(NAMES);
+  await page.getByRole("link", { name: `ดูสนาม ${NAMES[0]}` }).click();
+  await expect(page.getByRole("heading", { level: 1, name: NAMES[0] })).toBeVisible();
+  await page.getByRole("link", { name: "กลับ", exact: true }).click();
+  await expect(title(page, "สนามใกล้คุณ")).toBeVisible();
+  await expect(page.locator(".panel .km")).toHaveText(KM);
+});
+
 test("Back from the nearest courts returns to the district, without distances", async ({ page }) => {
   await browserSays(page, HERE);
   await page.goto("/courts");

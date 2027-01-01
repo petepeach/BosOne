@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { hoursText } from "@/components/courts/court-card";
+import { CourtLink } from "@/components/courts/court-link";
 import { pictureOf, type Court } from "@/lib/courts";
 import { distanceText } from "@/lib/near";
 import { NO_DATA } from "@/lib/thai-date";
@@ -37,6 +38,9 @@ export function CourtPanels({ courts }: { courts: (Court & { km?: number })[] })
               <span>{hoursText(court)}</span>{" "}
               <span>{court.price ? `${court.price} บาทต่อชั่วโมง` : `ราคา: ${NO_DATA}`}</span>
             </p>
+            <CourtLink id={court.id} className="button">
+              ดูสนาม<span className="sr-only"> {court.name}</span>
+            </CourtLink>
           </div>
         </article>
       ))}

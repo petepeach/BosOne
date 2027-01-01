@@ -13,6 +13,9 @@ export type Court = {
   longitude: number | null;
 };
 
+/** What the page of one court shows as well. */
+export type CourtDetails = Court & { phone: string | null };
+
 const thai = new Intl.Collator("th");
 
 export const sortByName = (courts: Court[]) => [...courts].sort((a, b) => thai.compare(a.name, b.name) || a.id - b.id);
@@ -42,3 +45,37 @@ export const pictureOf = (court: Court) => `/courts/${court.id % 5}.svg`;
 
 /** True for "190" or "150-200". False for prices that need words, such as "180 (ก่อน 17:00)". */
 export const isShortPrice = (price: string) => /^[\d.,]+(\s*[-–]\s*[\d.,]+)?$/.test(price.trim());
+
+/** The number in the address of a court's page, or null when it cannot be one. */
+export const courtId = (text: string) => (/^[1-9]\d{0,14}$/.test(text) ? Number(text) : null);
+
+/**
+ * The link that calls a court, or null when the text holds no number. The text may hold more than one number,
+ * an extension or a range such as "02-000-0001-2", so this takes the first number and cuts it at its full length:
+ * 9 digits for a Thai landline and 10 for a mobile phone.
+ */
+export function callLink(phone: string | null) {
+  for (const [part] of (phone ?? "").matchAll(/\+?\d[\d\s().-]*/g)) {
+    const digits = part.replace(/\D/g, "");
+    if (digits.length < 4) continue;
+    if (part.startsWith("+")) return `tel:+${digits}`;
+    return `tel:${digits.startsWith("0") ? digits.slice(0, /^0[2-57]/.test(digits) ? 9 : 10) : digits}`;
+  }
+  return null;
+}
+
+export const fullAddress = ({ address, district }: Court) => `${address} เขต${district} กรุงเทพฯ`;
+
+const position = ({ latitude, longitude }: Court) =>
+  latitude === null || longitude === null ? null : `${latitude},${longitude}`;
+
+/** Google Maps at the court's position, or a search for its address. A phone opens this in the map app. */
+export const mapLink = (court: CourtDetails) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(position(court) ?? fullAddress(court))}`;
+
+/** The same place as a map inside our own page. The browser sees the key, so Google must accept it from our site only. */
+export function mapEmbed(court: CourtDetails, key: string) {
+  const place = position(court);
+  const query = new URLSearchParams({ key, q: place ?? fullAddress(court), language: "th", region: "TH" });
+  return `https://www.google.com/maps/embed/v1/${place ? "place" : "search"}?${query}`;
+}

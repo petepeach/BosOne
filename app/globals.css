@@ -15,6 +15,8 @@
 
 * { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--paper); color-scheme: light; }
+/* Keeps the field in use above the menu at the bottom */
+html:has(.with-menu) { scroll-padding: 16px 0 calc(96px + env(safe-area-inset-bottom, 0px)); }
 body {
   font: 400 16px/1.65 var(--font-anuphan), system-ui, sans-serif;
   color: var(--ink);
@@ -141,6 +143,7 @@ img { display: block; max-width: 100%; }
 
 @media (min-width: 1024px) {
   .phone-only, .bottom-menu { display: none; }
+  html:has(.with-menu) { scroll-padding-bottom: 16px; }
   .topbar nav, .topbar[data-open="true"] nav { display: flex; width: auto; }
   .topbar nav a { min-height: 48px; padding: 0 18px; font-size: 17px; }
   .burger { display: none; }

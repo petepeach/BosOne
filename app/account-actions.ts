@@ -1,10 +1,23 @@
 "use server";
 
-import { checkSignup, type SignupErrors } from "@/lib/signup-rules";
+import { checkEmail, checkSignup, passwordError, type SignupErrors, type SignupField } from "@/lib/signup-rules";
+import { safePath, withNext } from "@/lib/return-to";
+import * as reset from "@/lib/server/reset";
 import * as signup from "@/lib/server/signup";
 
 const TRY_AGAIN = "ลองอีกครั้ง";
-export type FormResult = { errors?: SignupErrors; message?: string; next?: string };
+export type FormResult<Field extends string = SignupField> = {
+  errors?: Partial<Record<Field, string>>;
+  message?: string;
+  /** The form did its work and the page stays open. */
+  done?: boolean;
+  /** The page to open next. */
+  next?: string;
+  /** Load `next` as a new page in place of this one: who is logged in has changed. */
+  fresh?: boolean;
+  /** Login ended while filling in the form: keep what was typed until the person is back. */
+  keep?: boolean;
+};
 
 const log = (what: string, error: unknown) =>
   console.error(what, (error as { code?: string; message?: string }).code ?? (error as Error).message);
@@ -19,8 +32,9 @@ export async function signUp(form: FormData): Promise<FormResult> {
   });
   if (Object.keys(errors).length) return { errors };
   try {
-    const refused = await signup.createAccount(values);
-    return refused ? { errors: refused } : { next: "/verify" };
+    const next = safePath(form.get("next"));
+    const refused = await signup.createAccount(values, next);
+    return refused ? { errors: refused } : { next: withNext("/verify", next) };
   } catch (error) {
     log("Sign up failed:", error);
     return { message: `สมัครไม่สำเร็จ ${TRY_AGAIN}` };
@@ -35,24 +49,57 @@ export async function logIn(form: FormData): Promise<FormResult> {
   if (!password) errors.password = "ใส่รหัสผ่าน";
   if (Object.keys(errors).length) return { errors };
   try {
-    const result = await signup.checkLogin(username, password);
-    if (result === "unconfirmed") return { next: "/verify" };
+    const next = safePath(form.get("next"));
+    const result = await signup.logInWithPassword(username, password);
+    if (result === "unconfirmed") return { next: withNext("/verify", next) };
     if (result === "wrong") return { message: `username หรือรหัสผ่านไม่ถูกต้อง ${TRY_AGAIN}` };
-    return { message: "บัญชีนี้พร้อมใช้แล้ว การเข้าสู่ระบบกำลังจะเปิดให้ใช้" };
+    return { next: next ?? "/", fresh: true };
   } catch (error) {
     log("Login failed:", error);
     return { message: `เข้าสู่ระบบไม่สำเร็จ ${TRY_AGAIN}` };
   }
 }
 
-export async function resend() {
-  return signup.resendMail();
+export async function resend(next?: string) {
+  return signup.resendMail(safePath(next));
 }
 
 export async function confirmLink(token: string) {
   return signup.confirmLink(String(token));
 }
 
-export async function resendFromLink(token: string) {
-  return signup.resendFromLink(String(token));
+export async function resendFromLink(token: string, next?: string) {
+  return signup.resendFromLink(String(token), safePath(next));
+}
+
+/** Answers the same for every address, so it tells nothing about who has an account. */
+export async function askReset(form: FormData): Promise<FormResult<"email">> {
+  const { email, error } = checkEmail(form.get("email"));
+  if (error) return { errors: { email: error } };
+  try {
+    await reset.sendResetLink(email, safePath(form.get("next")));
+    return { done: true };
+  } catch (error) {
+    log("Asking for a new password failed:", error);
+    return { message: `ส่งลิงก์ไม่สำเร็จ ${TRY_AGAIN}` };
+  }
+}
+
+/** From a link that no longer works. False when we do not know whose link it was. */
+export async function askResetAgain(token: string, next?: string) {
+  return reset.sendResetLinkAgain(String(token), safePath(next));
+}
+
+/** `old` means the link stopped working while the page was open. */
+export async function resetPassword(form: FormData): Promise<FormResult<"password"> & { old?: boolean }> {
+  const password = String(form.get("password") ?? "");
+  const wrong = passwordError(password);
+  if (wrong) return { errors: { password: wrong } };
+  try {
+    if (!(await reset.setNewPassword(String(form.get("token") ?? ""), password))) return { old: true };
+    return { next: withNext("/login?reset=1", safePath(form.get("next"))) };
+  } catch (error) {
+    log("Saving a new password failed:", error);
+    return { message: `บันทึกรหัสผ่านไม่สำเร็จ ${TRY_AGAIN}` };
+  }
 }
