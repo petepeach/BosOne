@@ -63,6 +63,25 @@
 }
 .mailbox span { min-width: 0; overflow-wrap: anywhere; }
 
+/* My account */
+.account { width: min(570px, 100%); margin-inline: auto; }
+.who { display: flex; align-items: center; gap: 16px; }
+.who p { min-width: 0; display: grid; }
+.who strong { font-size: 22px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.avatar {
+  flex: none; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%;
+  background: var(--sky); font-size: 24px; font-weight: 600;
+}
+.method { display: flex; flex-wrap: wrap; gap: 2px 24px; margin-top: 18px; }
+.method .soft { min-width: 96px; }
+.method span:last-child { font-weight: 500; }
+.row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px;
+  font-weight: 600; text-decoration: none;
+}
+.row:focus-visible { border-radius: 18px; }
+.logout { display: grid; gap: 14px; justify-items: start; }
+
 .privacy-header { background: var(--sky); border-bottom: 1px solid var(--line); }
 .privacy-header .wrap { display: grid; gap: 20px; padding: 16px 0 24px; }
 .privacy-header h1 { font-size: clamp(32px, 4vw, 50px); }
@@ -81,6 +100,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .field input:hover { border-color: var(--blue); }
+  .row:hover { border-color: var(--blue); }
   .text-link:hover { text-decoration-thickness: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,12 +1,12 @@
-import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { EMAIL_WRONG, USERNAME_TAKEN, type SignupErrors, type checkSignup } from "@/lib/signup-rules";
+import { withNext } from "@/lib/return-to";
+import { MAILS_PER_DAY, UNCONFIRMED_HOURS } from "@/lib/signup-limits";
 import { alreadyMail, confirmMail, sendMail } from "./mail";
-import { adminClient, publicClient, setting } from "./supabase";
+import { hash, newSecret, startSession } from "./member";
+import { adminClient, must, publicClient, setting } from "./supabase";
 
 const COOKIE = "bos_browser";
-const newSecret = () => randomBytes(32).toString("base64url");
-const hash = (secret: string) => createHash("sha256").update(secret).digest("hex");
 
 /** Sign up stays closed until the reviewed policy is in place. Only test sites set this. */
 export const signupOpen = () => process.env.SIGNUP_WITH_DRAFT_POLICY === "yes";
@@ -31,15 +31,15 @@ async function ensureBrowser() {
   return hash(secret);
 }
 
-function must<T>({ data, error }: { data: T; error: { message: string } | null }) {
-  if (error) throw new Error(error.message);
-  return data;
-}
-
 type Values = ReturnType<typeof checkSignup>["values"];
 
-export async function createAccount({ username, displayName, email, password }: Values): Promise<SignupErrors | null> {
+/** `next` is the page the person wanted before signing up. The links in our emails lead back to it. */
+export async function createAccount(
+  { username, displayName, email, password }: Values,
+  next?: string,
+): Promise<SignupErrors | null> {
   const db = adminClient();
+  must(await db.rpc("delete_unconfirmed", { p_hours: UNCONFIRMED_HOURS }));
   const id: string | null = must(
     await db.rpc("claim_username", { p_username: username, p_email: email, p_browser: await ensureBrowser() }),
   );
@@ -57,28 +57,28 @@ export async function createAccount({ username, displayName, email, password }: 
     if (error.code === "email_address_invalid" || error.code === "validation_failed") return { email: EMAIL_WRONG };
     throw error;
   }
-  await mailFor(id, email);
+  await mailFor(id, email, next);
   return null;
 }
 
-/** Sends the right email for this sign up, at most once a minute for each address. */
-async function mailFor(id: string, email: string) {
+/** Sends the right email for this sign up, within the limits for each address. */
+async function mailFor(id: string, email: string, next?: string) {
   const db = adminClient();
-  if (!must(await db.rpc("take_mail_slot", { p_email: email }))) return;
+  if (!must(await db.rpc("take_mail_slot", { p_email: email, p_per_day: MAILS_PER_DAY }))) return;
   let status = "sent";
   try {
     const [account] = must(await db.rpc("account_by_email", { p_email: email }));
     if (account && !account.confirmed) {
       const token = newSecret();
       must(await db.from("email_links").insert({ token_hash: hash(token), username_id: account.id }));
-      await sendMail(email, confirmMail(account.username, `${setting("SITE_URL")}/verify/link?token=${token}`));
+      await sendMail(email, confirmMail(account.username, withNext(`${setting("SITE_URL")}/verify/link?token=${token}`, next)));
     } else {
-      await sendMail(email, alreadyMail(account?.username ?? null, `${setting("SITE_URL")}/login`));
+      await sendMail(email, alreadyMail(account?.username ?? null, withNext(`${setting("SITE_URL")}/login`, next)));
     }
   } catch (error) {
     console.error("Sending an email failed:", (error as { code?: string }).code ?? "unknown");
     status = "failed";
-    await db.from("email_sends").delete().eq("email", email);
+    must(await db.rpc("return_mail_slot", { p_email: email }));
   }
   must(await db.from("usernames").update({ mail_status: status }).eq("id", id));
 }
@@ -88,6 +88,7 @@ export type Pending = {
   email: string;
   mail_status: "sent" | "failed" | "waiting";
   wait_seconds: number;
+  sent_today: number;
   confirmed: boolean;
 };
 
@@ -99,10 +100,10 @@ export async function pendingSignup(): Promise<Pending | null> {
   return row && !row.confirmed ? row : null;
 }
 
-export async function resendMail() {
+export async function resendMail(next?: string) {
   const pending = await pendingSignup();
   if (!pending) return false;
-  await mailFor(pending.id, pending.email);
+  await mailFor(pending.id, pending.email, next);
   return true;
 }
 
@@ -130,14 +131,15 @@ async function showPending(usernameId: string) {
 }
 
 /** From a link that no longer works. Returns the page to open next. */
-export async function resendFromLink(token: string) {
+export async function resendFromLink(token: string, next?: string) {
   const link = await linkState(token);
-  if (link?.confirmed) return "/login?confirmed=1";
+  if (link?.confirmed) return withNext("/login?confirmed=1", next);
   if (link) await showPending(link.username_id);
-  return (await resendMail()) ? "/verify" : "/login";
+  return withNext((await resendMail(next)) ? "/verify" : "/login", next);
 }
 
-export async function checkLogin(username: string, password: string) {
+/** Logs in with a username. An account that still waits gets the "confirm your email" page instead. */
+export async function logInWithPassword(username: string, password: string) {
   const row = must(
     await adminClient()
       .from("usernames")
@@ -148,10 +150,11 @@ export async function checkLogin(username: string, password: string) {
   );
   if (!row) return "wrong";
   const visitor = publicClient();
-  const { error } = await visitor.auth.signInWithPassword({ email: row.email, password });
+  const { data, error } = await visitor.auth.signInWithPassword({ email: row.email, password });
   if (!error) {
-    // Staying logged in comes in its own ticket.
+    // We keep our own session: Supabase cannot end one after 30 days on every plan.
     await visitor.auth.signOut({ scope: "local" });
+    await startSession(data.user.id);
     return "ok";
   }
   if (error.code === "invalid_credentials") return "wrong";

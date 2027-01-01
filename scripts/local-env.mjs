@@ -15,6 +15,8 @@ SITE_URL=http://localhost:${process.env.PORT ?? 3000}
 SMTP_URL=smtp://127.0.0.1:${smtpPort}
 MAIL_FROM="BOS <no-reply@example.com>"
 SIGNUP_WITH_DRAFT_POLICY=yes
+# Only for tests: opens /demo-form.
+TEST_PAGES=yes
 # Only for tests: the page that shows every email sent on this computer.
 MAILBOX_URL=${status.MAILPIT_URL}
 `,
