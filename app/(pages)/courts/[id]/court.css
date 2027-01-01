@@ -22,14 +22,6 @@
 .contact [role="status"] { position: absolute; }
 .computer-only { display: none; }
 
-/* Says that something worked, then leaves by itself. Presses go through it. */
-.short-message {
-  position: fixed; z-index: 30; left: 50%; bottom: 32px; translate: -50% 0; padding: 12px 24px; border-radius: 99px;
-  background: var(--ink); color: #fff; font-weight: 600; white-space: nowrap; pointer-events: none;
-  animation: message 0.25s var(--ease);
-}
-@keyframes message { from { opacity: 0; transform: translateY(12px); } }
-
 /* The map in a window. The rest of its look is .picker in courts.css. */
 .picker.map-window { overflow: auto; }
 .map-window:focus { outline: none; }
@@ -56,7 +48,4 @@
   .contact .computer-only { display: inline-flex; }
   .picker.map-window { width: min(960px, 100% - 64px); }
   .map-foot { justify-content: end; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .short-message { animation: none; }
 }

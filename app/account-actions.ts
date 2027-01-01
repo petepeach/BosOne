@@ -6,6 +6,7 @@ import {
 import { LOGIN_WAIT } from "@/lib/login-limits";
 import { loginPath, safePath, withNext } from "@/lib/return-to";
 import { saveName } from "@/lib/server/account";
+import { mailProblem } from "@/lib/server/mail";
 import { getMember } from "@/lib/server/member";
 import { chooseName } from "@/lib/server/outside";
 import * as reset from "@/lib/server/reset";
@@ -118,14 +119,20 @@ export async function askReset(form: FormData): Promise<FormResult<"email">> {
     await reset.sendResetLink(email, safePath(form.get("next")));
     return { done: true };
   } catch (error) {
-    log("Asking for a new password failed:", error);
+    console.error("Asking for a new password failed:", mailProblem(error));
     return { message: `ส่งลิงก์ไม่สำเร็จ ${TRY_AGAIN}` };
   }
 }
 
 /** From a link that no longer works. False when we do not know whose link it was. */
 export async function askResetAgain(token: string, next?: string) {
-  return reset.sendResetLinkAgain(String(token), safePath(next));
+  try {
+    return await reset.sendResetLinkAgain(String(token), safePath(next));
+  } catch (error) {
+    console.error("Asking for a new password failed:", mailProblem(error));
+    // Next.js writes what is thrown here to the log as well, so the first error must not go further.
+    throw new Error("Asking for a new password failed");
+  }
 }
 
 /** `old` means the link stopped working while the page was open. */

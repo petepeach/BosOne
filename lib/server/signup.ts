@@ -3,7 +3,7 @@ import { EMAIL_WRONG, USERNAME_TAKEN, type SignupErrors, type checkSignup } from
 import { LOGIN_TRIES, LOGIN_WAIT_MINUTES } from "@/lib/login-limits";
 import { withNext } from "@/lib/return-to";
 import { MAILS_PER_DAY, UNCONFIRMED_HOURS } from "@/lib/signup-limits";
-import { alreadyMail, confirmMail, sendMail } from "./mail";
+import { alreadyMail, confirmMail, mailProblem, sendMail } from "./mail";
 import { hash, newSecret, startSession } from "./member";
 import { adminClient, must, publicClient, setting } from "./supabase";
 
@@ -77,7 +77,7 @@ async function mailFor(id: string, email: string, next?: string) {
       await sendMail(email, alreadyMail(account?.username ?? null, withNext(`${setting("SITE_URL")}/login`, next)));
     }
   } catch (error) {
-    console.error("Sending an email failed:", (error as { code?: string }).code ?? "unknown");
+    console.error("Sending an email failed:", mailProblem(error));
     status = "failed";
     must(await db.rpc("return_mail_slot", { p_email: email }));
   }

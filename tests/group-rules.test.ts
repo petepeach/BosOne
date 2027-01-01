@@ -29,7 +29,7 @@ describe("editing", () => {
     expect(group?.periods.map((p) => p.id)).toEqual(["a", "b"]);
   });
 
-  it("AC-GS-030-15: opening hours count only for a period that moves, a new one, or another court or day", () => {
+  it("AC-GS-030-15 and 030-17: opening hours count only for a period that moves, a new one, or another court or day", () => {
     const closes = "สนามปิด 19:30 น. เลือกเวลาจบไม่เกินเวลานี้";
     expect(edit([a, b], "10:00–19:30").errors).toEqual({});
     expect(edit([a, { ...b, capacity: "30" }], "10:00–19:30").errors).toEqual({});

@@ -1,0 +1,21 @@
+{
+  // The site on Cloudflare Workers. See "Cloudflare" in README.md. This file is public: no secrets, and no settings.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bos-sit",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Singapore, next to the database. Every page asks the database several times.
+  "placement": { "region": "aws:ap-southeast-1" },
+  // Settings are typed in at Cloudflare. Without this, every deploy would remove them.
+  "keep_vars": true,
+  // Keeps the log on for what the site writes itself, such as errors, whatever is chosen at Cloudflare. Visits are not logged.
+  // Without the part of an address after "?": links in emails have their secret there.
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
+  "send_metrics": false
+}

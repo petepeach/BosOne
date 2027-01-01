@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { NearButton, useSharedNear } from "@/components/near";
+import { useReady } from "@/components/use-ready";
 import { DISTRICTS } from "@/lib/districts";
 import { COURTS_ID, focusCourtsTitle } from "./courts-section";
 import { scene } from "./scene";
@@ -47,11 +48,13 @@ function Scenes() {
 }
 
 function PauseButton({ still, onPress }: { still: boolean; onPress: () => void }) {
+  const ready = useReady();
   return (
     <button
       type="button"
       className="pause glass"
       aria-label={still ? "เล่นภาพเคลื่อนไหว" : "หยุดภาพเคลื่อนไหว"}
+      disabled={!ready}
       onClick={onPress}
     >
       <Icon name={still ? "play" : "pause"} />
@@ -64,6 +67,7 @@ export function Opening() {
   const hero = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [still, setStill] = useState(false);
+  const ready = useReady();
   const near = useSharedNear();
   const router = useRouter();
   const toggle = () => setStill(!still);
@@ -124,8 +128,11 @@ export function Opening() {
           <div className="ring" />
           <div className="stage-buttons">
             <NearButton primary label="สนามใกล้ฉัน" finding={near.finding} onPress={showNear} />
+            <Link href="/groups" className="button">
+              ดูก๊วน
+            </Link>
           </div>
-          <button type="button" className="more button" onClick={() => goTo(document.getElementById("districts"))}>
+          <button type="button" className="more button" disabled={!ready} onClick={() => goTo(document.getElementById("districts"))}>
             เลื่อนลง
             <Icon name="down" />
           </button>

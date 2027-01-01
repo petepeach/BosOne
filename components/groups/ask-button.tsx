@@ -1,11 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { JoinResult } from "@/app/group-actions";
 import { Note } from "@/components/account-page";
-
-const never = () => () => {};
+import { useReady } from "@/components/use-ready";
 
 /** A button that changes the whole group, with its question. What went wrong stays in sight, also when the button is gone. */
 export function AskButton({ label, title, detail, no, danger = false, possible, change, failed }: {
@@ -23,7 +22,7 @@ export function AskButton({ label, title, detail, no, danger = false, possible, 
   const router = useRouter();
   const id = useId();
   // Presses before the page's script runs would be lost
-  const ready = useSyncExternalStore(never, () => true, () => false);
+  const ready = useReady();
   const [message, setMessage] = useState<string>();
   const [pending, startTransition] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);

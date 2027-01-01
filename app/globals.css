@@ -116,6 +116,14 @@ img { display: block; max-width: 100%; }
 }
 .card { min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
 
+/* Says that something worked, then leaves by itself. Presses go through it. */
+.short-message {
+  position: fixed; z-index: 30; left: 50%; bottom: 32px; translate: -50% 0; padding: 12px 24px; border-radius: 99px;
+  background: var(--ink); color: #fff; font-weight: 600; white-space: nowrap; pointer-events: none;
+  animation: message 0.25s var(--ease);
+}
+@keyframes message { from { opacity: 0; transform: translateY(12px); } }
+
 .message-page { display: grid; place-items: center; min-height: calc(100dvh - 104px); padding: 96px 20px 24px; text-align: center; }
 .with-menu .message-page { padding-top: 24px; }
 .message-page img { margin: 0 auto 14px; }
@@ -165,6 +173,7 @@ img { display: block; max-width: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
   .bone { animation: none; }
+  .short-message { animation: none; }
   .button { transition: none; }
   .button:active { transform: none; }
 }

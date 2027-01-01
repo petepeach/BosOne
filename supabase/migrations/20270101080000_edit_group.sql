@@ -15,6 +15,8 @@ alter table public.group_periods add constraint group_periods_no_overlap exclude
   group_id with =,
   int4range(extract(epoch from starts)::int, extract(epoch from ends)::int) with &&
 ) where (cancelled_at is null) deferrable initially immediate;
+-- That index no longer has every period, and every page with groups looks up all periods of a group
+create index group_periods_group_id_idx on public.group_periods (group_id);
 
 -- The same as before, without the places of cancelled periods.
 create or replace function public.check_group_places() returns trigger
