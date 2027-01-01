@@ -57,6 +57,49 @@ The last three need the local database and `.env.local`. The browser tests also 
 
 `npm run test:e2e:admin` tests the Admin pages. It adds courts that everyone sees for a moment, so it would disturb the tests that count the courts. Afterwards its courts stay in the database, hidden.
 
+## Cloudflare
+
+The hosted site runs on Cloudflare Workers. [OpenNext](https://opennext.js.org/cloudflare) turns the normal build into a Worker, and `wrangler.jsonc` describes it. The Worker is called `bos-sit`, and runs near Singapore to be close to the database. `npm run dev`, `build` and `start` do not use any of this.
+
+### Try it on your computer
+
+This runs the site in Cloudflare's simulator. It needs no Cloudflare account, and nothing goes online.
+
+```bash
+npm run db:start
+npm run db:env
+npm run cf:build     # again after every change to the code
+npm run cf:preview
+```
+
+Open http://localhost:3000 and stop it with Ctrl+C. It reads `.env.local`. For another port, set it as in "Run it": `PORT=3180 npm run db:env`, then `PORT=3180 npm run cf:preview`. Settings typed in front of the command do not reach the simulator, only those in `.env.local` do.
+
+`npm run test:e2e:cf` runs most browser tests in the simulator, in Chromium and WebKit at phone size. Run `npm run cf:build` first. The tests with a slow or broken database, and the Admin pages, only run on the normal build.
+
+### Put it online
+
+Only the owner does this. In Cloudflare, connect this repository to the Worker `bos-sit`, with:
+
+| Field | Value |
+| --- | --- |
+| Production branch | `main` |
+| Build command | `npm run cf:build` |
+| Deploy command | `npx opennextjs-cloudflare deploy` |
+
+Type the settings into the Worker itself ("Variables and Secrets"), not into the build. They stay there when a new version goes online. [Settings](#settings) says what each one is.
+
+| Kind | Names |
+| --- | --- |
+| Secret | `SUPABASE_SECRET_KEY`, `SMTP_URL`, `FACEBOOK_APP_SECRET` |
+| Not secret | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SITE_URL`, `MAIL_FROM`, `LOGIN_WITH`, `FACEBOOK_APP_ID`, `GOOGLE_MAPS_EMBED_KEY` |
+| Not secret, only while the privacy policy is a sample | `SIGNUP_WITH_DRAFT_POLICY` |
+| **Never set** | `TEST_PAGES`, `FACEBOOK_GRAPH_URL`, `MAILBOX_URL`, `NEXTJS_ENV` |
+
+- `SMTP_URL` must use port 587 and end with `?requireTLS=true`, like `smtp://<user>:<password>@<server>:587?requireTLS=true`. In the simulator port 465 does not connect, and Cloudflare blocks port 25.
+- `npm run cf:build` leaves the settings of `.env.local` out of the Worker. `opennextjs-cloudflare build` alone would put them in, with the secret key. Always use the npm command.
+- OpenNext calls its support for `proxy.ts` experimental. After an update of Next.js or OpenNext, run `npm run test:e2e:cf` before merging.
+- The free plan allows 10 ms of computing for each page. Cloudflare shows the real numbers under the Worker's metrics.
+
 ## Make someone Admin
 
 There is no page for this. The person signs up first. Then run this in the database, with their username:
@@ -120,6 +163,7 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `supabase/seed.sql` made-up courts
 - `lib/court-data.ts` reads the courts. `lib/courts.ts` has the rules, such as which courts the home page recommends
 - `lib/near.ts` distances and asking the browser for the position. The position stays in the browser: never send it to the server or save it
+- `wrangler.jsonc`, `open-next.config.ts`, `public/_headers` and `scripts/cloudflare-no-env.mjs` are only for Cloudflare
 - `components/home/scene.ts` the drawing at the top of the home page
 - `components/site-shell.tsx` the menu around every page
 - `app/(pages)/courts/[id]/` the page of one court. The map opens in a window when `GOOGLE_MAPS_EMBED_KEY` is set
