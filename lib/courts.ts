@@ -67,9 +67,16 @@ export function callLink(phone: string | null) {
 
 export const fullAddress = ({ address, district }: Court) => `${address} เขต${district} กรุงเทพฯ`;
 
+const position = ({ latitude, longitude }: CourtDetails) =>
+  latitude === null || longitude === null ? null : `${latitude},${longitude}`;
+
 /** Google Maps at the court's position, or a search for its address. A phone opens this in the map app. */
-export function mapLink(court: CourtDetails) {
-  const { latitude, longitude } = court;
-  const place = latitude === null || longitude === null ? fullAddress(court) : `${latitude},${longitude}`;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
+export const mapLink = (court: CourtDetails) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(position(court) ?? fullAddress(court))}`;
+
+/** The same place as a map inside our own page. The browser sees the key, so Google must accept it from our site only. */
+export function mapEmbed(court: CourtDetails, key: string) {
+  const place = position(court);
+  const query = new URLSearchParams({ key, q: place ?? fullAddress(court), language: "th", region: "TH" });
+  return `https://www.google.com/maps/embed/v1/${place ? "place" : "search"}?${query}`;
 }

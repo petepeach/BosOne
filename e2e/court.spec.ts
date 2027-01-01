@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
-import { heading, isComputer, menu } from "./helpers";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { heading, isComputer, menu, pageWidth } from "./helpers";
+import { BROKEN } from "./people";
 
 // These tests use the made-up courts in supabase/seed.sql. Their numbers follow the order in that file.
 const GOLD = "สนามแบดลูกขนไก่ทอง"; // 1: has every detail
@@ -10,8 +11,8 @@ const value = (page: Page, label: string) =>
   page.locator("dl > div").filter({ has: page.locator("dt", { hasText: label }) }).locator("dd");
 const call = (page: Page) => page.getByRole("link", { name: "โทร", exact: true });
 const copy = (page: Page) => page.getByRole("button", { name: "คัดลอกเบอร์" });
-const map = (page: Page) => page.getByRole("link", { name: /^เปิดแผนที่/ });
-const mapQuery = async (page: Page) => new URL((await map(page).getAttribute("href"))!).searchParams.get("query");
+/** A button that opens the window, or a link when there is no key. */
+const map = (page: Page) => page.locator(".contact").locator("> a, > button").filter({ hasText: "เปิดแผนที่" });
 
 test("AC-CS-005-1: a guest presses a card and sees every detail of that court", async ({ page }) => {
   await page.goto("/courts");
@@ -102,18 +103,96 @@ test("AC-CS-004-2 and 3: missing details say so, and there is nothing to call or
   await expect(map(page)).toBeVisible();
 });
 
-test("AC-CS-006: the map opens at the position or the address, in a new tab", async ({ page, context }) => {
-  // The real map is not opened: tests must not depend on another website.
-  await context.route("https://www.google.com/**", (route) => route.fulfill({ body: "map" }));
-  await page.goto("/courts/6");
-  expect(await mapQuery(page)).toBe("123/45 อาคารสมมติ ชั้น 6 ซ.ตัวอย่าง 7 แยก 8 ถ.สมมติ แขวงจอมพล เขตจตุจักร กรุงเทพฯ");
+const ADDRESS = "123/45 อาคารสมมติ ชั้น 6 ซ.ตัวอย่าง 7 แยก 8 ถ.สมมติ แขวงจอมพล เขตจตุจักร กรุงเทพฯ";
+
+/** Answers for Google and keeps what was asked: tests must not depend on another website. */
+async function pretendGoogle(context: BrowserContext) {
+  const asked: URL[] = [];
+  await context.route(/^https:\/\/[^/]*google/, (route) => {
+    asked.push(new URL(route.request().url()));
+    return route.fulfill({ contentType: "text/html", body: '<body style="margin:0;height:100vh;background:#cde">map</body>' });
+  });
+  return asked;
+}
+const mapWindow = (page: Page) => page.getByRole("dialog", { name: /^แผนที่/ });
+
+for (const [id, name, mode, place] of [[1, GOLD, "place", "13.77,100.64"], [6, LONG, "search", ADDRESS]] as const) {
+  test(`AC-CS-006-1 to 3: the map of court ${id} opens in a window, and from there in a new tab`, async ({ page, context }) => {
+    const asked = await pretendGoogle(context);
+    await page.goto(`/courts/${id}`);
+    await expect(heading(page, name)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(asked, "nothing is asked before the window opens").toEqual([]);
+    await map(page).click();
+    await expect(mapWindow(page)).toBeVisible();
+    await expect(mapWindow(page).frameLocator("iframe").getByText("map")).toBeVisible();
+    expect(asked).toHaveLength(1);
+    expect(asked[0].pathname).toBe(`/maps/embed/v1/${mode}`);
+    expect(asked[0].searchParams.get("q")).toBe(place);
+    expect(asked[0].searchParams.get("key")).toBe("test-key");
+
+    const opened = context.waitForEvent("page");
+    await mapWindow(page).getByRole("link", { name: /^เปิดใน Google Maps/ }).click();
+    expect(new URL((await opened).url()).searchParams.get("query")).toBe(place);
+    await expect(page).toHaveURL(`/courts/${id}`);
+    await expect(mapWindow(page)).toBeVisible();
+  });
+}
+
+test("AC-CS-006-4: the window closes with its button, Escape or a press beside it", async ({ page, context }) => {
+  await pretendGoogle(context);
   await page.goto("/courts/1");
-  expect(await mapQuery(page)).toBe("13.77,100.64");
-  const opened = context.waitForEvent("page");
-  await map(page).click();
-  expect((await opened).url()).toContain("query=13.77%2C100.64");
-  await expect(heading(page, GOLD)).toBeVisible();
-  await expect(page).toHaveURL("/courts/1");
+  for (const close of [
+    () => mapWindow(page).getByRole("button", { name: "ปิด" }).click(),
+    () => page.keyboard.press("Escape"),
+    async () => {
+      // After a mouse press on the map, where the keyboard would otherwise belong to Google's page
+      await mapWindow(page).locator("iframe").click();
+      if (isComputer(page)) await expect(mapWindow(page)).toBeFocused();
+      else await mapWindow(page).focus();
+      await page.keyboard.press("Escape");
+    },
+    () => page.mouse.click(5, 5),
+  ]) {
+    await map(page).click();
+    await expect(mapWindow(page).frameLocator("iframe").getByText("map")).toBeVisible();
+    await close();
+    await expect(mapWindow(page)).toBeHidden();
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await expect(map(page)).toBeFocused();
+    await expect(page).toHaveURL("/courts/1");
+    await expect(heading(page, GOLD)).toBeVisible();
+  }
+});
+
+test("AC-CS-006-5: without a key the map opens in a new tab", async ({ page, context }) => {
+  const asked = await pretendGoogle(context);
+  for (const [id, place] of [[6, ADDRESS], [1, "13.77,100.64"]] as const) {
+    await page.goto(`${BROKEN}/courts/${id}`);
+    const opened = context.waitForEvent("page");
+    await map(page).click();
+    expect(new URL((await opened).url()).searchParams.get("query")).toBe(place);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(`${BROKEN}/courts/${id}`);
+  }
+  expect(asked.filter((url) => url.pathname.includes("embed"))).toEqual([]);
+});
+
+test("the map window fits every size", async ({ page, context }) => {
+  await pretendGoogle(context);
+  for (const [width, height] of [[320, 568], [360, 740], [740, 360], [820, 1180], [1024, 768], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/courts/6"); // the longest name
+    await map(page).click();
+    const frame = (await mapWindow(page).locator("iframe").boundingBox())!;
+    expect(frame.height, `${width}`).toBeGreaterThanOrEqual(200); // less is not supported by Google
+    expect(frame.width, `${width}`).toBeGreaterThanOrEqual(200);
+    expect(await mapWindow(page).evaluate((e) => e.scrollWidth - e.clientWidth), `${width}`).toBe(0);
+    expect(await pageWidth(page), `${width}`).toBeLessThanOrEqual(width);
+    const out = mapWindow(page).getByRole("link", { name: /^เปิดใน Google Maps/ });
+    await out.scrollIntoViewIfNeeded();
+    await expect(out).toBeInViewport({ ratio: 0.98 }); // the browser may round a part of a pixel away
+  }
 });
 
 test("the back button returns to the chosen district, or to the list after a direct link", async ({ page }) => {

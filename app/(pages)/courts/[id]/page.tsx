@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { CopyNumber } from "@/components/courts/copy-number";
 import { BackLink } from "@/components/courts/court-link";
+import { MapWindow } from "@/components/courts/map-window";
 import { Icon } from "@/components/icons";
 import { getCourt } from "@/lib/court-data";
-import { callLink, courtId, fullAddress, mapLink, pictureOf } from "@/lib/courts";
+import { callLink, courtId, fullAddress, mapEmbed, mapLink, pictureOf } from "@/lib/courts";
 import { formatThaiDate, NO_DATA } from "@/lib/thai-date";
+import "../courts.css"; // the look of the window
 import "./court.css";
 
 // The same for every court on purpose. With the name in it, a press on a court would wait for the database before
@@ -26,6 +28,7 @@ export default async function CourtPage({ params }: { params: Promise<{ id: stri
   if (!court) notFound();
 
   const call = callLink(court.phone);
+  const mapKey = process.env.GOOGLE_MAPS_EMBED_KEY;
   const rows: [string, ReactNode][] = [
     ["ราคา", court.price ? `${court.price} บาทต่อชั่วโมง` : NO_DATA],
     ["เวลาเปิด", court.openingHours ? `${court.openingHours} น.` : NO_DATA],
@@ -74,10 +77,14 @@ export default async function CourtPage({ params }: { params: Promise<{ id: stri
               </a>
             )}
             {court.phone && <CopyNumber phone={court.phone} numberId={PHONE_ID} />}
-            <a href={mapLink(court)} target="_blank" rel="noopener noreferrer" className="button">
-              <Icon name="map" />
-              เปิดแผนที่<span className="sr-only"> (เปิดแท็บใหม่)</span>
-            </a>
+            {mapKey ? (
+              <MapWindow name={court.name} embed={mapEmbed(court, mapKey)} link={mapLink(court)} />
+            ) : (
+              <a href={mapLink(court)} target="_blank" rel="noopener noreferrer" className="button">
+                <Icon name="map" />
+                เปิดแผนที่<span className="sr-only"> (เปิดแท็บใหม่)</span>
+              </a>
+            )}
           </div>
         </section>
       </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  callLink, countByDistrict, courtId, isShortPrice, mapLink, pictureOf, recommend, sortByName, type Court, type CourtDetails,
+  callLink, countByDistrict, courtId, isShortPrice, mapEmbed, mapLink, pictureOf, recommend, sortByName, type Court, type CourtDetails,
 } from "@/lib/courts";
 
 let id = 0;
@@ -93,5 +93,12 @@ describe("one court", () => {
 
   it("searches the map for the address when there is no position", () => {
     expect(query(mapLink(details({ address: "1/2 ซ.ก&ข #3" })))).toBe("1/2 ซ.ก&ข #3 เขตบางนา กรุงเทพฯ");
+  });
+
+  it("shows the same place in the window", () => {
+    const at = new URL(mapEmbed(details({ latitude: 0, longitude: 100.64 }), "a&b"));
+    expect([at.origin + at.pathname, at.searchParams.get("q"), at.searchParams.get("key")]).toEqual(["https://www.google.com/maps/embed/v1/place", "0,100.64", "a&b"]);
+    const search = new URL(mapEmbed(details({ address: "1/2 ซ.ก&ข #3" }), "k"));
+    expect([search.pathname, search.searchParams.get("q")]).toEqual(["/maps/embed/v1/search", "1/2 ซ.ก&ข #3 เขตบางนา กรุงเทพฯ"]);
   });
 });

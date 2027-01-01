@@ -40,7 +40,7 @@ npm run test:e2e
 
 The last two need the local database and `.env.local`. The browser tests also need the made-up courts, so run `npm run db:reset` first if you changed them or if the database is older than the newest file in `supabase/migrations/`.
 
-`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next one, where sign up is closed, email does not work and there are no test pages. Tests of slow, failed and empty court lists start their own copies of the app with a pretend database, from 100 ports higher. The app prints "Reading courts failed" during those tests. That is expected.
+`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next one, where sign up is closed, email does not work, and there are no test pages and no key for the map. The map uses a made-up key, and the tests never call Google. Tests of slow, failed and empty court lists start their own copies of the app with a pretend database, from 100 ports higher. The app prints "Reading courts failed" during those tests. That is expected.
 
 ## Pages and forms that need login
 
@@ -60,6 +60,7 @@ The last two need the local database and `.env.local`. The browser tests also ne
 | `SMTP_URL`, `MAIL_FROM` | Mail server and sender |
 | `SIGNUP_WITH_DRAFT_POLICY` | `yes` opens sign up while the privacy policy is still a sample. Leave it out on the real site |
 | `TEST_PAGES` | `yes` opens `/demo-form`, a temporary form for testing what happens when login ends. Leave it out on the real site |
+| `GOOGLE_MAPS_EMBED_KEY` | Key of the Google Maps Embed API, for the map in a window on a court's page. Without it the map opens in a new tab. Visitors can see this key, so limit it in Google Cloud to this one API and to the address of the site. Never put it in this repository |
 
 A hosted Supabase project must also have public sign ups switched off, as in `supabase/config.jsonc`, so that accounts are only created through our form.
 

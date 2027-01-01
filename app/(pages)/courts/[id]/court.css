@@ -30,6 +30,17 @@
 }
 @keyframes message { from { opacity: 0; transform: translateY(12px); } }
 
+/* The map in a window. The rest of its look is .picker in courts.css. */
+.picker.map-window { overflow: auto; }
+.map-window:focus { outline: none; }
+.map-window .picker-head > div { gap: 12px; }
+.map-window h2 { min-width: 0; font-size: 21px; overflow-wrap: anywhere; }
+.map-window .round { flex: none; }
+.map-frame { position: relative; flex: 1 0 220px; display: grid; place-items: center; background: var(--bone); } /* Google needs 200px */
+.map-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.map-foot { display: grid; padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+.map-foot .button { border-color: var(--line); }
+
 @media (min-width: 1024px) {
   .court-top-picture { inset: 0 0 0 auto; width: 52%; height: auto; border-bottom: 0; }
   .court-top-picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--sky), #dcebf700 34%); }
@@ -43,6 +54,8 @@
   .court-page .card h2 { font-size: 22px; }
   .court-page dl > div { grid-template-columns: 128px minmax(0, 1fr); }
   .contact .computer-only { display: inline-flex; }
+  .picker.map-window { width: min(960px, 100% - 64px); }
+  .map-foot { justify-content: end; }
 }
 @media (prefers-reduced-motion: reduce) {
   .short-message { animation: none; }
