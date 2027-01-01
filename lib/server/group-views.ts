@@ -1,4 +1,5 @@
 import { upcoming, viewPeriods, type GroupView } from "@/lib/group-view";
+import type { Person, RemovedPerson } from "@/lib/manage-rules";
 import type { MyGroup } from "@/lib/my-groups";
 import { thaiToday } from "@/lib/thai-date";
 import { isId } from "./groups";
@@ -8,17 +9,18 @@ const PAGE = 1000; // the most rows the database sends at once
 const TIMEOUT_MS = 8000;
 const NOBODY = "00000000-0000-0000-0000-000000000000";
 
-// `mine` holds the places of the person who asks, and nobody else's. Names and the contact are not in here.
+// `mine` holds the places of the person who asks, and `removed` those they were taken out of. Nobody else's. Names and the contact are not in here.
 const COLUMNS = `id, name, organizerId:organizer_id, date:play_date, skill:skill_level, fee,
   court:courts!inner(id, name, district, address, hidden:is_hidden),
-  periods:group_periods(id, starts, ends, courts, capacity, people:group_people(count), mine:group_people(id))`;
+  periods:group_periods(id, starts, ends, courts, capacity, people:group_people(count), mine:group_people(id),
+    removed:group_removed(blocks))`;
 
 type Row = Omit<GroupView, "time" | "periods" | "court"> & {
   organizerId: string;
   court: GroupView["court"] & { address: string; hidden: boolean };
   periods: {
     id: string; starts: string; ends: string; courts: number; capacity: number;
-    people: { count: number }[]; mine: { id: string }[];
+    people: { count: number }[]; mine: { id: string }[]; removed: { blocks: boolean }[];
   }[];
 };
 
@@ -44,6 +46,7 @@ const select = (viewerId: string | null, signal: AbortSignal, more = "") =>
     .from("groups")
     .select(COLUMNS + more)
     .eq("periods.mine.user_id", viewerId ?? NOBODY)
+    .eq("periods.removed.user_id", viewerId ?? NOBODY)
     .order("starts", { referencedTable: "periods" })
     .retry(false) // the person has a button to try again
     .abortSignal(signal);
@@ -80,22 +83,23 @@ export async function getUpcomingGroups(viewerId: string | null, now = new Date(
 }
 
 const mineOf = (row: Row) => row.periods.filter((p) => p.mine.length).map((p) => p.id);
+const removedOf = (row: Row) => row.periods.filter((p) => p.removed.length).map((p) => p.id);
 
-/** The groups of a member: those they joined, and those they organize. A group is never in both. */
+/** The groups of a member: those they joined or were taken out of, and those they organize. A group is never in both. */
 export async function getMyGroups(memberId: string, now = new Date()): Promise<{ joined: MyGroup[]; organized: MyGroup[] }> {
   const rows = await readAll(memberId, (signal) =>
-    select(memberId, signal, ", place:group_periods(person:group_people!inner(id))")
+    select(memberId, signal, ", place:group_periods(person:group_people!inner(id)), lost:group_periods(person:group_removed!inner(id))")
       .eq("place.person.user_id", memberId)
-      .or(`organizer_id.eq.${memberId},place.not.is.null`),
+      .eq("lost.person.user_id", memberId)
+      .or(`organizer_id.eq.${memberId},place.not.is.null,lost.not.is.null`),
   );
   const list = (organizer: boolean) =>
     rows
       .filter((row) => accessTo(row, memberId).manage === organizer)
-      .map((row) => ({ group: toView(row, now), mine: mineOf(row) }));
+      .map((row) => ({ group: toView(row, now), mine: mineOf(row), removed: removedOf(row) }));
   return { joined: list(false), organized: list(true) };
 }
 
-export type Person = { name: string; note?: string };
 export type GroupDetails = {
   group: GroupView;
   address: string;
@@ -104,8 +108,13 @@ export type GroupDetails = {
   canManage: boolean;
   /** Ids of the periods this person is in */
   mine: string[];
-  /** Only for people in the group, or null. `periods` has the same order as in `group`. */
-  inside: { contact: string | null; people: Person[][] } | null;
+  /** Ids of the periods this person was taken out of, as long as that keeps them from joining */
+  removedFrom: string[];
+  /**
+   * Only for people in the group, or null. `people` and `removed` have the same order as the periods.
+   * The ids of people are for changing the list, so only the organizer's page may send them to a browser.
+   */
+  inside: { contact: string | null; people: Person[][]; /** Empty unless this person manages the group */ removed: RemovedPerson[][] } | null;
 };
 
 /** One group for this person, or null when it does not exist for them. */
@@ -125,36 +134,65 @@ export async function getGroupDetails(id: string, viewerId: string | null, now =
     courtHidden: row.court.hidden,
     canManage: access.manage,
     mine: mineOf(row),
-    inside: access.people ? await readInside(row, viewerId) : null,
+    removedFrom: row.periods.filter((p) => p.removed.some((r) => r.blocks)).map((p) => p.id),
+    inside: access.people ? await readInside(row, viewerId, access.manage) : null,
   };
 }
 
+/** Whether this member may change the people in a group. Ask it before every change. */
+export async function mayManage(groupId: string, memberId: string): Promise<boolean> {
+  const { data: row, error } = await select(memberId, AbortSignal.timeout(TIMEOUT_MS))
+    .eq("id", groupId)
+    .maybeSingle()
+    .overrideTypes<Row, { merge: false }>();
+  if (error) throw new Error(`Reading a group failed: ${error.message}`);
+  return row !== null && accessTo(row, memberId).manage;
+}
+
 /** Names and the contact. Call it only after `accessTo` said yes. Members' ids stay on the server. */
-async function readInside(row: Row, viewerId: string | null): Promise<GroupDetails["inside"]> {
+async function readInside(row: Row, viewerId: string | null, manages: boolean): Promise<GroupDetails["inside"]> {
+  // Someone with an account, or a name the organizer typed
+  type Who = { id: string; userId: string | null; guestId: string | null; profile: { name: string } | null; guest: { name: string } | null };
   type Inside = {
     contact: string | null;
-    periods: { id: string; people: { userId: string; joinedAt: string; profile: { name: string } }[] }[];
+    periods: { id: string; people: (Who & { joinedAt: string })[]; removed?: (Who & { blocks: boolean; removedAt: string })[] }[];
   };
+  const who = "id, userId:user_id, guestId:guest_id, profile:profiles(name:display_name), guest:group_guests(name)";
+  const removed = manages ? `, removed:group_removed(${who}, blocks, removedAt:removed_at)` : "";
   const data = must(
     await adminClient()
       .from("groups")
-      .select("contact, periods:group_periods(id, people:group_people(userId:user_id, joinedAt:joined_at, profile:profiles!inner(name:display_name)))")
+      .select(`contact, periods:group_periods(id, people:group_people(${who}, joinedAt:joined_at)${removed})`)
       .eq("id", row.id)
       .retry(false)
       .abortSignal(AbortSignal.timeout(TIMEOUT_MS))
       .single()
       .overrideTypes<Inside, { merge: false }>(),
   )!;
+  const nameOf = ({ profile, guest }: Who) => (profile ?? guest)?.name ?? "";
+  const same = (a: Who, b: Who) => a.userId === b.userId && a.guestId === b.guestId;
   // The organizer first, then the person who looks, then in the order they joined
-  const rank = (userId: string) => (userId === row.organizerId ? 0 : userId === viewerId ? 1 : 2);
-  const note = (userId: string) =>
-    userId === row.organizerId ? (userId === viewerId ? "คุณ (คนจัดก๊วน)" : "คนจัดก๊วน") : userId === viewerId ? "คุณ" : undefined;
+  const rank = ({ userId }: Who) => (userId === row.organizerId ? 0 : userId !== null && userId === viewerId ? 1 : 2);
+  const note = (person: Who) =>
+    [viewerId === row.organizerId ? "คุณ (คนจัดก๊วน)" : "คนจัดก๊วน", "คุณ", undefined][rank(person)];
+  // In the order of the page
+  const periods = row.periods.map(({ id }) => data.periods.find((p) => p.id === id) ?? { id, people: [], removed: [] });
+  const everyRemoved = periods.flatMap((p) => p.removed ?? []);
   return {
     contact: data.contact,
-    people: row.periods.map(({ id }) =>
-      (data.periods.find((p) => p.id === id)?.people ?? [])
-        .sort((a, b) => rank(a.userId) - rank(b.userId) || a.joinedAt.localeCompare(b.joinedAt))
-        .map(({ userId, profile }) => ({ name: profile.name, note: note(userId) })),
+    people: periods.map(({ people }) =>
+      people
+        .sort((a, b) => rank(a) - rank(b) || a.joinedAt.localeCompare(b.joinedAt))
+        .map((p) => ({ id: p.id, name: nameOf(p), note: note(p), organizer: rank(p) === 0, guest: p.userId === null })),
+    ),
+    removed: periods.map(({ removed = [] }) =>
+      removed
+        .sort((a, b) => a.removedAt.localeCompare(b.removedAt))
+        .map((r) => ({
+          id: r.id, name: nameOf(r), guest: r.userId === null,
+          blocked: everyRemoved.some((other) => other.blocks && same(other, r)),
+          inPeriods: periods.filter((p) => p.people.some((person) => same(person, r))).map((p) => p.id),
+        })),
     ),
   };
 }

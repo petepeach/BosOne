@@ -4,12 +4,12 @@ import { joinedLines, organizedLines, sortMyGroups, type MyGroup } from "@/lib/m
 
 const now = new Date("2027-01-09T19:30:00+07:00");
 /** A group with a period for each start, one hour long. `mine` are the places of the periods this member is in. */
-const entry = (id: string, date: string, starts: number[], mine = starts.map((_, i) => i)): MyGroup => ({
+const entry = (id: string, date: string, starts: number[], mine = starts.map((_, i) => i), removed: number[] = []): MyGroup => ({
   group: {
     id, name: id, date, skill: null, fee: null, court: { id: 1, name: "court", district: "บางนา" },
     ...viewPeriods(date, starts.map((h, i) => ({ id: `${id}${i}`, starts: `${h}:00:00`, ends: `${h + 1}:00:00`, courts: 1, people: 9 + i, capacity: 20 })), now),
   },
-  mine: mine.map((i) => `${id}${i}`),
+  mine: mine.map((i) => `${id}${i}`), removed: removed.map((i) => `${id}${i}`),
 });
 const ids = (list: MyGroup[]) => list.map(({ group }) => group.id);
 
@@ -48,5 +48,20 @@ describe("my groups", () => {
     expect(organizedLines(entry("a", "2027-01-10", [19, 20])).map((l) => [l.time, l.text])).toEqual([
       ["19:00–20:00", "9/20 คน"], ["20:00–21:00", "10/20 คน"],
     ]);
+  });
+});
+
+describe("taken out by the organizer", () => {
+  const text = (e: MyGroup) => joinedLines(e).map((l) => [l.text, Boolean(l.removed)]);
+  it("AC-GS-012-2: says so, also when the group is over", () => {
+    expect(text(entry("a", "2027-01-10", [19], [], [0]))).toEqual([["ถูกนำออก", true]]);
+    expect(text(entry("a", "2027-01-08", [19], [], [0]))).toEqual([["ถูกนำออก", true]]);
+  });
+  it("AC-GS-012-7: only at that period", () => {
+    expect(text(entry("a", "2027-01-10", [18, 19, 20], [2], [0]))).toEqual([["ถูกนำออก", true], ["อยู่ในช่วงนี้", false]]);
+  });
+  it("moves down when the last of these periods has ended", () => {
+    const { coming, over } = sortMyGroups([entry("a", "2027-01-10", [19], [], [0]), entry("b", "2027-01-08", [19], [], [0])]);
+    expect([ids(coming), ids(over)]).toEqual([["a"], ["b"]]);
   });
 });

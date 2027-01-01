@@ -54,7 +54,6 @@
 .group-periods li { padding: 11px 16px 13px; border: 1.5px solid #c6d4e4; border-radius: 14px; }
 .in-period { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .in-period p { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; color: #0f5a3c; }
-.in-period .button { min-height: 44px; padding: 6px 16px; font-size: 15px; }
 
 /* Joining and leaving */
 .note.good:focus, .group-join h2:focus { outline: none; } /* focused by the page, not by the person */
@@ -70,7 +69,9 @@
 }
 .choose input:focus-visible { outline: none; } /* the whole row shows it */
 .choose input:checked { background: var(--blue); border-color: var(--blue); }
-.choose input:checked::after {
+.choose input[type="radio"] { border-radius: 50%; }
+.choose input[type="radio"]:checked { background: radial-gradient(circle, var(--blue) 50%, #fff 56%); }
+.choose input[type="checkbox"]:checked::after {
   content: ""; width: 7px; height: 13px; margin-top: -3px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg);
 }
 .button.off { color: var(--ink); background: #e0edf7; cursor: default; transform: none; }
@@ -125,6 +126,8 @@
 .people li:nth-child(3n + 2) i { background: #cfe8df; }
 .people li:nth-child(3n) i { background: #f4d8ca; }
 .people span { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.people span { flex: 1; }
+.people .button, .in-period .button { flex: none; min-height: 44px; padding: 6px 16px; font-size: 15px; }
 .people small { display: block; font-size: 15px; font-weight: 400; line-height: 1.4; color: var(--soft); }
 
 /* My groups */
@@ -145,6 +148,18 @@
 .my-period { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-top: 8px; padding-top: 7px; border-top: 1px solid #d7e2ee; font-variant-numeric: tabular-nums; }
 .my-period b { font-weight: 600; color: #0f5a3c; }
 .my-period.over b { color: var(--soft); }
+.my-period.removed b { color: #a3262f; }
+
+/* Adding people, and the questions about one person */
+.card h2:focus { outline: none; } /* focused by the page, not by the person */
+.add-person .field { margin-bottom: 12px; }
+.add-person .field input:disabled { background: #eef2f6; }
+.add-person .note { margin-top: 12px; }
+.add-person small { display: block; font-size: 15px; color: var(--soft); }
+.add-person .group-periods .full { background: #eef2f6; }
+.add-person .button { width: 100%; margin-top: 14px; }
+.confirm .group-periods { margin-top: 14px; }
+.confirm .group-periods + p { margin-top: 14px; }
 
 /* The organizer's buttons, and copying the link */
 .group-tools { display: grid; gap: 10px; }
