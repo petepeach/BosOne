@@ -128,6 +128,9 @@ export function Opening() {
           <div className="ring" />
           <div className="stage-buttons">
             <NearButton primary label="สนามใกล้ฉัน" finding={near.finding} onPress={showNear} />
+            <Link href="/groups" className="button">
+              ดูก๊วน
+            </Link>
           </div>
           <button type="button" className="more button" disabled={!ready} onClick={() => goTo(document.getElementById("districts"))}>
             เลื่อนลง

@@ -51,30 +51,6 @@ export async function createGroup(
   return { id: data };
 }
 
-export type ManagedGroup = {
-  name: string;
-  organizerId: string;
-  date: string;
-  court: { name: string; district: string };
-  periods: { id: string; starts: string; ends: string; courts: number; capacity: number; people: { count: number }[] }[];
-};
-
-/** For the organizer's page only. Check who asks before showing any of it. */
-export async function getGroup(id: string): Promise<ManagedGroup | null> {
-  const { data, error } = await adminClient()
-    .from("groups")
-    .select(
-      `name, organizerId:organizer_id, date:play_date, court:courts!inner(name, district),
-       periods:group_periods(id, starts, ends, courts, capacity, people:group_people(count))`,
-    )
-    .eq("id", id)
-    .order("starts", { referencedTable: "group_periods" })
-    .maybeSingle()
-    .overrideTypes<ManagedGroup, { merge: false }>();
-  if (error) throw new Error(`Reading a group failed: ${error.message}`);
-  return data;
-}
-
 const TIMEOUT_MS = 8000; // the same press again is safe, so nobody has to wait longer for an answer that got lost
 
 /**

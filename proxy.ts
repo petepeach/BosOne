@@ -14,6 +14,7 @@ const reasons: [path: RegExp, reason?: LoginReason][] = [
   [/^\/admin(\/|$)/],
   [/^\/groups\/new$/, "create"],
   [/^\/groups\/[^/]+\/manage$/],
+  [/^\/my-groups$/, "mine"],
 ];
 
 export function proxy(request: NextRequest) {
@@ -26,4 +27,6 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/account/:path*", "/admin/:path*", "/groups/new", "/groups/:id/manage"] };
+export const config = {
+  matcher: ["/account/:path*", "/admin/:path*", "/groups/new", "/groups/:id/manage", "/my-groups"],
+};

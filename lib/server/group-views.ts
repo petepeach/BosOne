@@ -1,4 +1,5 @@
 import { upcoming, viewPeriods, type GroupView } from "@/lib/group-view";
+import type { MyGroup } from "@/lib/my-groups";
 import { thaiToday } from "@/lib/thai-date";
 import { isId } from "./groups";
 import { adminClient, must } from "./supabase";
@@ -38,10 +39,10 @@ export function accessTo(group: Pick<Row, "organizerId"> & { periods: Pick<Row["
   };
 }
 
-const select = (viewerId: string | null, signal: AbortSignal) =>
+const select = (viewerId: string | null, signal: AbortSignal, more = "") =>
   adminClient()
     .from("groups")
-    .select(COLUMNS)
+    .select(COLUMNS + more)
     .eq("periods.mine.user_id", viewerId ?? NOBODY)
     .order("starts", { referencedTable: "periods" })
     .retry(false) // the person has a button to try again
@@ -56,13 +57,12 @@ function toView({ id, name, date, skill, fee, court, periods }: Row, now: Date):
   };
 }
 
-/** Groups with a period that has not started, for this person. Soonest first. */
-export async function getUpcomingGroups(viewerId: string | null, now = new Date()): Promise<GroupView[]> {
+/** Every row of a question, and only the groups this person may know about. `ask` must start the question again each time. */
+async function readAll(viewerId: string | null, ask: (signal: AbortSignal) => ReturnType<typeof select>): Promise<Row[]> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   const rows: Row[] = [];
   for (;;) {
-    const { data, error } = await select(viewerId, signal)
-      .gte("play_date", thaiToday(now))
+    const { data, error } = await ask(signal)
       .order("id")
       .range(rows.length, rows.length + PAGE - 1)
       .overrideTypes<Row[], { merge: false }>();
@@ -70,7 +70,29 @@ export async function getUpcomingGroups(viewerId: string | null, now = new Date(
     rows.push(...data);
     if (data.length < PAGE) break;
   }
-  return upcoming(rows.filter((row) => accessTo(row, viewerId).group).map((row) => toView(row, now)));
+  return rows.filter((row) => accessTo(row, viewerId).group);
+}
+
+/** Groups with a period that has not started, for this person. Soonest first. */
+export async function getUpcomingGroups(viewerId: string | null, now = new Date()): Promise<GroupView[]> {
+  const rows = await readAll(viewerId, (signal) => select(viewerId, signal).gte("play_date", thaiToday(now)));
+  return upcoming(rows.map((row) => toView(row, now)));
+}
+
+const mineOf = (row: Row) => row.periods.filter((p) => p.mine.length).map((p) => p.id);
+
+/** The groups of a member: those they joined, and those they organize. A group is never in both. */
+export async function getMyGroups(memberId: string, now = new Date()): Promise<{ joined: MyGroup[]; organized: MyGroup[] }> {
+  const rows = await readAll(memberId, (signal) =>
+    select(memberId, signal, ", place:group_periods(person:group_people!inner(id))")
+      .eq("place.person.user_id", memberId)
+      .or(`organizer_id.eq.${memberId},place.not.is.null`),
+  );
+  const list = (organizer: boolean) =>
+    rows
+      .filter((row) => accessTo(row, memberId).manage === organizer)
+      .map((row) => ({ group: toView(row, now), mine: mineOf(row) }));
+  return { joined: list(false), organized: list(true) };
 }
 
 export type Person = { name: string; note?: string };
@@ -102,7 +124,7 @@ export async function getGroupDetails(id: string, viewerId: string | null, now =
     address: row.court.address,
     courtHidden: row.court.hidden,
     canManage: access.manage,
-    mine: row.periods.filter((p) => p.mine.length).map((p) => p.id),
+    mine: mineOf(row),
     inside: access.people ? await readInside(row, viewerId) : null,
   };
 }

@@ -36,12 +36,6 @@
 .bar i { display: block; height: 100%; background: var(--blue); }
 .bar.over i { background: #a3262f; }
 
-/* The group that was just made */
-.group-made { max-width: 760px; }
-.group-made h2, .group-made li { overflow-wrap: anywhere; }
-.group-made ul { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
-.group-made li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding-top: 10px; border-top: 1px solid var(--line); }
-
 @media (min-width: 1024px) {
   .form-header .wrap { padding: 22px 0 44px; }
   .group-form { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px 24px; align-items: start; padding: 32px 0 80px; }

@@ -12,6 +12,7 @@ So far it has:
 - pages for Admin to add, change, hide and show courts, at `/admin/courts`
 - creating a group session with one or more time periods, at `/groups/new`
 - the list of open groups at `/groups`, the page of one group, and the nearest groups on the home page
+- "my groups" at `/my-groups`: what you joined and what you organize, and for the organizer the people in each period at `/groups/<id>/manage`
 - joining and leaving a group, for each period on its own
 - the shared base: menu, loading and error states, and the "page not found" page
 

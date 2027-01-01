@@ -5,6 +5,7 @@ export const LOGIN_REASONS = {
   account: "เข้าสู่ระบบเพื่อดูบัญชีของคุณ",
   join: "เข้าสู่ระบบเพื่อเข้าร่วมก๊วน",
   create: "เข้าสู่ระบบเพื่อสร้างก๊วน",
+  mine: "เข้าสู่ระบบเพื่อดูก๊วนของคุณ",
 } as const;
 export type LoginReason = keyof typeof LOGIN_REASONS;
 

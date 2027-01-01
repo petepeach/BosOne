@@ -9,9 +9,13 @@ import { Icon } from "./icons";
 
 type MenuProps = { items: MenuItem[]; pathname: string };
 
+const ORGANIZER_PAGE = /^\/groups\/[^/]+\/manage$/;
+
 /** A court's page belongs to the court list. Login and "forgot password" stand in for the account page, and the Admin pages open from it. */
-const belongsTo = (href: string, pathname: string) =>
-  pathname === href || pathname.startsWith(`${href}/`) || (href === "/account" && /^\/(login|forgot|admin)(\/|$)/.test(pathname));
+const belongsTo = (href: string, path: string) => {
+  const pathname = ORGANIZER_PAGE.test(path) ? "/my-groups" : path;
+  return pathname === href || pathname.startsWith(`${href}/`) || (href === "/account" && /^\/(login|forgot|admin)(\/|$)/.test(pathname));
+};
 
 function MenuLinks({ items, pathname }: MenuProps) {
   return items.map((item) => (
