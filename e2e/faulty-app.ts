@@ -4,7 +4,7 @@ import type { AddressInfo, Server } from "node:net";
 import { test as base } from "@playwright/test";
 
 /** What the pretend database does with the next questions. */
-type Database = { rows: object[]; delay: number; fails: boolean };
+type Database = { rows: object[]; groups: object[]; delay: number; fails: boolean };
 type FaultyApp = { url: string; database: Database };
 
 export const row = (id: number, extra: object = {}) => ({
@@ -27,10 +27,11 @@ async function freePort() {
 export const test = base.extend<{ app: FaultyApp }, { faultyApp: FaultyApp }>({
   faultyApp: [
     async ({}, provide) => {
-      const database: Database = { rows: [], delay: 0, fails: false };
+      const database: Database = { rows: [], groups: [], delay: 0, fails: false };
       const server = createServer((request, response) => {
-        const { rows, delay, fails } = database;
-        const query = new URL(request.url!, "http://localhost").searchParams;
+        const { delay, fails } = database;
+        const { pathname, searchParams: query } = new URL(request.url!, "http://localhost");
+        const rows = pathname.endsWith("/groups") ? database.groups : database.rows;
         const from = Number(query.get("offset") ?? 0);
         const id = query.get("id")?.replace("eq.", "");
         const found = id ? rows.filter((one) => String((one as { id: number }).id) === id) : rows;
@@ -64,7 +65,7 @@ export const test = base.extend<{ app: FaultyApp }, { faultyApp: FaultyApp }>({
     { scope: "worker" },
   ],
   app: async ({ faultyApp }, provide) => {
-    Object.assign(faultyApp.database, { rows: [row(1), row(2, { district: "สาทร" })], delay: 0, fails: false });
+    Object.assign(faultyApp.database, { rows: [row(1), row(2, { district: "สาทร" })], groups: [], delay: 0, fails: false });
     await provide(faultyApp);
   },
   baseURL: async ({ app }, provide) => provide(app.url),

@@ -20,7 +20,7 @@ export default async function ManageGroupPage({ params, searchParams }: PageProp
   return (
     <>
       <ReloadOnReturn />
-      <FormHeader title="จัดการก๊วน" back="/courts">
+      <FormHeader title="จัดการก๊วน" back={`/groups/${id}`}>
         {group.name}
       </FormHeader>
       <div className="wrap content group-made">

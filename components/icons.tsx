@@ -3,7 +3,8 @@ import type { MenuIcon } from "@/lib/menu";
 
 type IconName =
   | MenuIcon
-  | "menu" | "close" | "back" | "down" | "search" | "clock" | "pause" | "play" | "near" | "mail" | "eye" | "warn" | "phone" | "map" | "next" | "plus";
+  | "menu" | "close" | "back" | "down" | "search" | "clock" | "pause" | "play" | "near" | "mail" | "eye" | "warn" | "phone" | "map" | "next" | "plus"
+  | "court" | "lock" | "chat" | "check";
 
 const paths: Record<IconName, ReactNode> = {
   pin: (
@@ -61,6 +62,20 @@ const paths: Record<IconName, ReactNode> = {
   back: <path d="M14.5 5.5L8 12l6.5 6.5" />,
   next: <path d="M9.5 5.5L16 12l-6.5 6.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  chat: <path d="M4 5.5h16v11H11l-4.5 4v-4H4z" />,
+  court: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="1.5" />
+      <path d="M12 5v14M3 12h18" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="3" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    </>
+  ),
   mail: (
     <>
       <rect x="3" y="5.5" width="18" height="13.5" rx="3" />
