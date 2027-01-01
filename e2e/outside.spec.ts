@@ -207,6 +207,7 @@ test("whoever leaves before choosing a name is asked again, and is nobody until 
 });
 
 test("a name chosen in another browser counts here too", async ({ page, browser }) => {
+  test.slow(); // five browsers, and a wait in each to see that the page stays
   const who = outsider();
   // Both browsers stop at the name page. Then only the other one chooses a name.
   const other = await otherBrowser(browser);
@@ -218,11 +219,11 @@ test("a name chosen in another browser counts here too", async ({ page, browser 
   const stale = await page.context().storageState();
   await field(other, "ชื่อที่แสดง").fill("ตั้งที่อื่น");
   await save(other);
-  await expect(other).toHaveURL("/account");
+  await expect(other).toHaveURL("/account", { timeout: 15_000 });
   await other.context().close();
 
   const arrives = async (at: Page) => {
-    await expect(at.getByText("ตั้งที่อื่น")).toBeVisible();
+    await expect(at.getByText("ตั้งที่อื่น")).toBeVisible({ timeout: 15_000 });
     await expect(at).toHaveURL("/account");
     // It stays. The menu may fetch this page ahead a few times, but nothing keeps loading it.
     let loads = 0;
@@ -242,7 +243,7 @@ test("a name chosen in another browser counts here too", async ({ page, browser 
   await menu(page).getByRole("link", { name: "บัญชี", exact: true }).click();
   await arrives(page);
   await page.getByRole("button", { name: "ออกจากระบบ" }).click();
-  await expect(page).not.toHaveURL("/account");
+  await expect(page).not.toHaveURL("/account", { timeout: 15_000 });
   await page.goto("/account");
   await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
 });
