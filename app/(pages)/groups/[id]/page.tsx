@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { joinGroupAction, leaveGroupAction } from "@/app/group-actions";
 import "@/components/account.css";
 import { BackButton } from "@/components/back-button";
+import { JoinGroup } from "@/components/groups/join-group";
 import { PeopleList } from "@/components/groups/people-list";
-import { PeriodRow } from "@/components/groups/period-row";
 import { Icon } from "@/components/icons";
 import { ReloadOnReturn } from "@/components/reload-on-return";
 import { pictureOf } from "@/lib/courts";
 import { feeText } from "@/lib/group-view";
+import { chosenFrom } from "@/lib/join-rules";
 import { getGroupDetails } from "@/lib/server/group-views";
 import { getMember } from "@/lib/server/member";
 import { formatThaiDay } from "@/lib/thai-date";
@@ -20,13 +22,13 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
-export default async function GroupPage({ params }: PageProps<"/groups/[id]">) {
-  const [{ id }, member] = await Promise.all([params, getMember()]);
+/** /groups/<id>?join=1900.2000 ticks those periods, for someone who comes back from logging in. */
+export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[id]">) {
+  const [{ id }, { join: chosen }, member] = await Promise.all([params, searchParams, getMember()]);
   const details = await getGroupDetails(id, member?.id ?? null);
   if (!details) notFound();
 
   const { group, inside, mine, canManage } = details;
-  const several = group.periods.length > 1;
   const court = (
     <Link href={`/courts/${group.court.id}`} prefetch={false} className="text-link">
       {group.court.name}
@@ -51,33 +53,15 @@ export default async function GroupPage({ params }: PageProps<"/groups/[id]">) {
       </div>
       <div className="wrap content group-page">
         <div>
-          {mine.length > 0 && (
-            <p className="note good">
-              <Icon name="check" />
-              <span>{several ? `คุณอยู่ในก๊วนนี้แล้ว ${mine.length} ช่วง` : "คุณอยู่ในก๊วนนี้แล้ว"}</span>
-            </p>
-          )}
-          <section className="card">
-            <h2>{several ? "ช่วงเวลา" : "เวลาและที่ว่าง"}</h2>
-            <ul className="group-periods">
-              {group.periods.map((period) => (
-                <li key={period.id}>
-                  <PeriodRow period={period} />
-                  {several && mine.includes(period.id) && (
-                    <p className="in-period">
-                      <Icon name="check" />
-                      อยู่ในช่วงนี้
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {canManage && (
-              <Link href={`/groups/${group.id}/manage`} prefetch={false} className="button primary">
-                จัดการก๊วน
-              </Link>
-            )}
-          </section>
+          <JoinGroup
+            groupId={group.id}
+            periods={group.periods}
+            mine={mine}
+            canManage={canManage}
+            start={chosenFrom(group.periods, chosen)}
+            join={joinGroupAction}
+            leave={leaveGroupAction}
+          />
           {inside && (
             <section className="card">
               <h2>คนในก๊วน</h2>

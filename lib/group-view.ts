@@ -29,7 +29,7 @@ export type GroupView = {
   periods: PeriodView[];
 };
 
-const clock = (time: string) => time.slice(0, 5);
+export const clock = (time: string) => time.slice(0, 5);
 const span = (from: PeriodTimes, to = from) => `${clock(from.starts)}–${clock(to.ends)}`;
 const moment = (date: string, time: string) => new Date(`${date}T${time}+07:00`);
 
@@ -51,7 +51,7 @@ export function viewPeriods(
 const LABELS = { full: "เต็มแล้ว", started: "เริ่มแล้ว", past: "ผ่านไปแล้ว" };
 export const placesText = ({ state, free }: PeriodView) => (state === "open" ? `ว่าง ${free} ที่` : LABELS[state]);
 
-export const waiting = (group: GroupView) => group.periods.filter((p) => p.state === "open" || p.state === "full");
+export const waiting = (group: Pick<GroupView, "periods">) => group.periods.filter((p) => p.state === "open" || p.state === "full");
 export const hasRoom = (group: GroupView) => group.periods.some((p) => p.state === "open");
 
 /** Groups with a period that has not started, by the start of the next one. */
