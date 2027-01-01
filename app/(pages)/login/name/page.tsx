@@ -15,7 +15,7 @@ export default async function FirstNamePage({ searchParams }: { searchParams: Pr
   // Right after saving, this page is drawn once more while the form already opens the next one. Leave that to the form.
   if (!(await headers()).has("next-action")) {
     if (!account) redirect(withNext("/login", next));
-    if (account.named) redirect(next ?? "/");
+    if (account.named) redirect(withNext("/login/name/done", next));
   }
   const title = (
     <>

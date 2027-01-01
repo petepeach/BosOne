@@ -1,7 +1,7 @@
 // Log in with LINE and Google, played by scripts/pretend-login.mjs behind the real login service of Supabase.
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { pageWidth, tooSmall } from "./helpers";
+import { menu, pageWidth, tooSmall } from "./helpers";
 import { BROKEN, accounts, db, field, heading, invalid, links, logIn, member, otherBrowser, person, signUp } from "./people";
 
 const FAILED = "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้งหรือใช้วิธีอื่น";
@@ -204,6 +204,47 @@ test("whoever leaves before choosing a name is asked again, and is nobody until 
   // Done: the page does not come back.
   await page.goto("/login/name");
   await expect(page).toHaveURL("/");
+});
+
+test("a name chosen in another browser counts here too", async ({ page, browser }) => {
+  const who = outsider();
+  // Both browsers stop at the name page. Then only the other one chooses a name.
+  const other = await otherBrowser(browser);
+  for (const each of [page, other]) {
+    await each.goto("/login?next=/account");
+    await use(each, "LINE", who);
+    await expect(heading(each, NAME_PAGE)).toBeVisible();
+  }
+  const stale = await page.context().storageState();
+  await field(other, "ชื่อที่แสดง").fill("ตั้งที่อื่น");
+  await save(other);
+  await expect(other).toHaveURL("/account");
+  await other.context().close();
+
+  const arrives = async (at: Page) => {
+    await expect(at.getByText("ตั้งที่อื่น")).toBeVisible();
+    await expect(at).toHaveURL("/account");
+    // It stays. The menu may fetch this page ahead a few times, but nothing keeps loading it.
+    let loads = 0;
+    at.on("request", (request) => void (new URL(request.url()).pathname === "/account" && loads++));
+    await at.waitForTimeout(1500);
+    expect(loads).toBeLessThan(5);
+  };
+  // By address, by reloading the name page and by an old login link, each in a browser that still expects no name
+  for (const address of ["/account", "/login/name?next=%2Faccount", "/login?next=/account"]) {
+    const late = await (await browser.newContext({ storageState: stale, ignoreHTTPSErrors: true })).newPage();
+    await late.goto(address);
+    await arrives(late);
+    await late.context().close();
+  }
+  // Through the menu, like people do, and then logging out
+  await page.goto("/courts");
+  await menu(page).getByRole("link", { name: "บัญชี", exact: true }).click();
+  await arrives(page);
+  await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+  await expect(page).not.toHaveURL("/account");
+  await page.goto("/account");
+  await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
 });
 
 test("inside the LINE app only the LINE button works", async ({ browser }) => {
