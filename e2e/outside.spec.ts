@@ -84,9 +84,10 @@ test("a username account stays apart from Google with the same email", async ({ 
   const first = await member();
   await page.goto("/login?next=/account");
   await use(page, "Google", outsider());
-  await field(page, "ชื่อที่แสดง").fill("จาก Google");
+  await field(page, "ชื่อที่แสดง").fill("อีกบัญชี");
   await save(page);
-  await expect(page.getByText("จาก Google")).toBeVisible();
+  await expect(page).toHaveURL("/account");
+  await expect(page.getByText("อีกบัญชี")).toBeVisible();
   await expect(page.getByText(first.username)).toHaveCount(0);
 
   // Even when Google is set up wrongly and sends the email, nobody gets into the username account.
