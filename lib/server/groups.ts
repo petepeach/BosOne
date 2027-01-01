@@ -1,4 +1,5 @@
 import { checkGroup, COURT_GONE, type Group, type GroupErrors, type GroupInput } from "@/lib/group-rules";
+import type { Refused } from "@/lib/join-rules";
 import { adminClient } from "./supabase";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -71,5 +72,28 @@ export async function getGroup(id: string): Promise<ManagedGroup | null> {
     .maybeSingle()
     .overrideTypes<ManagedGroup, { merge: false }>();
   if (error) throw new Error(`Reading a group failed: ${error.message}`);
+  return data;
+}
+
+const TIMEOUT_MS = 8000; // the same press again is safe, so nobody has to wait longer for an answer that got lost
+
+/**
+ * Puts a member in all of these periods or in none, and gives the ones that refused. `memberId` must come from
+ * their login. The database checks the places, so many people can press at the same moment.
+ */
+export async function joinGroup(memberId: string, groupId: string, periodIds: string[]): Promise<Refused[]> {
+  const { data, error } = await adminClient()
+    .rpc("join_group", { p_user: memberId, p_group: groupId, p_periods: periodIds })
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Takes a member out of one period, or out of all that have not started. */
+export async function leaveGroup(memberId: string, groupId: string, periodId: string | null): Promise<"left" | "started" | "organizer"> {
+  const { data, error } = await adminClient()
+    .rpc("leave_group", { p_user: memberId, p_group: groupId, p_period: periodId })
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  if (error) throw new Error(error.message);
   return data;
 }

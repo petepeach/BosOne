@@ -199,7 +199,10 @@ test("AC-GS-001-1: a new group is in the list at once, through the menu and with
 });
 
 test("AC-CS-017-1 and 017-3: the menu opens the list and stays marked on a group", async ({ page }) => {
-  const group = await makeGroup(await member());
+  // Someone in the group: for others on a phone, the button to join takes the place of the menu
+  const me = await member();
+  const group = await makeGroup(await member(), { periods: [{ starts: "19:00", ends: "21:00", people: [me] }] });
+  await enter(page, me);
   await page.goto("/courts");
   const button = menu(page).getByRole("link", { name: "ก๊วน", exact: true });
   await button.click();

@@ -93,6 +93,26 @@ for (const name of ["LINE", "Google"] as const) {
   });
 }
 
+for (const name of ["LINE", "Google"] as const) {
+  test(`AC-GS-027-11: the chosen period is still ticked after the first login with ${name}`, async ({ page }) => {
+    const [organizer] = await members("ต้น");
+    const group = await makeGroup(organizer, { periods: [{ starts: "19:00", ends: "20:00" }, { starts: "20:00", ends: "22:00" }] });
+    await page.goto(`/groups/${group.id}`);
+    await page.getByRole("checkbox", { name: "20:00–22:00" }).check();
+    await page.getByRole("button", { name: "เข้าร่วม 1 ช่วง" }).click();
+    await expect(page.getByText("เข้าสู่ระบบเพื่อเข้าร่วมก๊วน")).toBeVisible();
+    await use(page, name, outsider());
+    await field(page, "ชื่อที่แสดง").fill("มายด์");
+    await save(page);
+    await expect(page.getByRole("checkbox", { name: "20:00–22:00" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "19:00" })).not.toBeChecked();
+    await expect(page.locator(".people li")).toHaveCount(0); // not in the group yet
+    await page.getByRole("button", { name: "เข้าร่วม 1 ช่วง" }).click();
+    await page.getByRole("tab", { name: "20:00–22:00" }).click();
+    await expect(page.locator(".people li")).toHaveText(["ตต้นคนจัดก๊วน", "มมายด์คุณ"]);
+  });
+}
+
 test("cancelling or a breakdown returns to login with a message, without an account", async ({ page }) => {
   const who = outsider();
   await page.goto("/account");
