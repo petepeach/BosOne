@@ -339,7 +339,7 @@ describe("changing a group", () => {
     expect(save).toHaveBeenLastCalledWith("g", "then", { ...now, periods: [now.periods[1]] }, ["a"]);
   });
 
-  it("offers the newest version when this one is out of date", async () => {
+  it("AC-GS-019-7: offers the newest version when this one is out of date", async () => {
     save.mockResolvedValueOnce({ message: JUST_STARTED, reload: true });
     edit();
     await press("บันทึก");
