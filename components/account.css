@@ -18,6 +18,7 @@
 .auth-box .center { text-align: center; }
 .auth-box form { display: grid; }
 .auth-box form .button { margin-top: 20px; }
+.auth-box .forgot { justify-self: end; margin-top: 3px; }
 
 .back {
   justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 46px;
@@ -34,6 +35,7 @@
 
 .field { min-width: 0; margin-top: 16px; }
 .field:first-of-type { margin-top: 4px; }
+.note + .field { margin-top: 16px; }
 .field label { display: block; font-weight: 600; margin-bottom: 5px; }
 .field input {
   width: 100%; min-height: 54px; padding: 0 13px; border: 1.5px solid #8499b3; border-radius: 14px;

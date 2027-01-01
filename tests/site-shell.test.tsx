@@ -38,8 +38,8 @@ describe("menu", () => {
     }
   });
 
-  it("marks the account button on the login page", () => {
-    pathname = "/login";
+  it.each(["/login", "/forgot", "/forgot/link"])("marks the account button on %s", (path) => {
+    pathname = path;
     render(<SiteShell>page</SiteShell>);
     for (const nav of screen.getAllByRole("navigation")) {
       expect(within(nav).getByRole("link", { current: "page" }).textContent).toBe("บัญชี");
