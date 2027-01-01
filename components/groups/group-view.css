@@ -52,7 +52,45 @@
 .group-page .card .button:not(.primary) { border-color: var(--line); }
 .group-periods { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .group-periods li { padding: 11px 16px 13px; border: 1.5px solid #c6d4e4; border-radius: 14px; }
-.in-period { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; color: #0f5a3c; }
+.in-period { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.in-period p { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; color: #0f5a3c; }
+.in-period .button { min-height: 44px; padding: 6px 16px; font-size: 15px; }
+
+/* Joining and leaving */
+.note.good:focus, .group-join h2:focus { outline: none; } /* focused by the page, not by the person */
+.join-hint { margin: -4px 0 10px; }
+.group-join .note { margin-top: 14px; }
+.group-periods li:has(.choose) { padding: 0; }
+.group-periods li:has(:checked) { border-color: var(--blue); background: #f0f6fc; }
+.group-periods li:has(.choose :focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+.choose { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 11px 16px 13px; cursor: pointer; user-select: none; }
+.choose input {
+  appearance: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0;
+  background: #fff; border: 2px solid #6d84a1; border-radius: 9px; cursor: inherit;
+}
+.choose input:focus-visible { outline: none; } /* the whole row shows it */
+.choose input:checked { background: var(--blue); border-color: var(--blue); }
+.choose input:checked::after {
+  content: ""; width: 7px; height: 13px; margin-top: -3px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg);
+}
+.button.off { color: var(--ink); background: #e0edf7; cursor: default; transform: none; }
+.button.danger:not([aria-disabled="true"]) { color: #a3262f; }
+.join-more { margin-top: 14px; }
+:is(.join-bar, .join-more) .button { width: 100%; }
+
+/* The question before leaving: a sheet on a phone, a window on a computer */
+.confirm {
+  width: 100%; max-width: none; margin: auto 0 0; padding: 0; color: inherit; background: #fff; border: 0;
+  border-radius: 24px 24px 0 0; overflow: auto; overflow-wrap: anywhere;
+}
+.confirm[open] { animation: confirm 0.32s var(--ease); }
+.confirm::backdrop { background: #16294f8c; }
+@keyframes confirm { from { opacity: 0; transform: translateY(40px); } }
+.confirm > div { padding: 24px 20px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.confirm h2 { font-size: 24px; }
+.confirm p { margin-top: 6px; }
+.confirm-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.confirm-buttons .button { padding-inline: 10px; border-color: var(--line); }
 .group-contact { background: #eaf3fb; }
 .group-contact p { display: flex; gap: 11px; font-size: 18px; font-weight: 600; }
 .group-contact p .icon { margin-top: 4px; }
@@ -85,7 +123,16 @@
 .people span { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .people small { display: block; font-size: 15px; font-weight: 400; line-height: 1.4; color: var(--soft); }
 
+@media (max-width: 1023px) {
+  .join-bar {
+    position: fixed; z-index: 20; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    max-width: 616px; margin-inline: auto; border-radius: 99px; background: var(--paper);
+  }
+  .join-bar .button { min-height: 58px; }
+  .with-menu:has(.join-bar) ~ .bottom-menu { display: none; }
+}
 @media (hover: hover) and (pointer: fine) {
+  .group-periods li:has(.choose):hover { border-color: var(--blue); }
   .group-card:hover { border-color: var(--blue); }
   .period-tabs button:not([aria-selected="true"]):hover { background: #ffffff80; }
 }
@@ -112,9 +159,16 @@
   .group-page > div { gap: 20px; }
   .group-page .card { padding: 22px 24px; }
   .group-page .card h2 { font-size: 22px; }
+  .join-bar { margin-top: 14px; }
+  .confirm { width: min(460px, 100% - 40px); margin: auto; border: 1px solid var(--line); border-radius: 18px; animation-duration: 0.22s; }
+  .confirm[open] { animation-name: confirm-window; }
+  @keyframes confirm-window { from { opacity: 0; transform: scale(0.96); } }
+  .confirm > div { padding: 24px 26px; }
   .group-page dl > div { grid-template-columns: 128px minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .confirm[open] { animation-name: fade; }
+  @keyframes fade { from { opacity: 0; } }
   .group-card { transition: none; }
   .group-card:active { transform: none; }
 }

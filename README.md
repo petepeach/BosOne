@@ -11,7 +11,8 @@ So far it has:
 - a forgotten password replaced through a link in an email
 - pages for Admin to add, change, hide and show courts, at `/admin/courts`
 - creating a group session with one or more time periods, at `/groups/new`
-- the list of open groups at `/groups`, the page of one group, and the nearest groups on the home page. Joining is not built yet
+- the list of open groups at `/groups`, the page of one group, and the nearest groups on the home page
+- joining and leaving a group, for each period on its own
 - the shared base: menu, loading and error states, and the "page not found" page
 
 ## Run it
@@ -115,6 +116,7 @@ Set this up in the Supabase project, after its migrations have run:
 - `lib/opening-hours.ts` reads from its text when a court opens and closes. The group form and the server both use it
 - `lib/group-rules.ts` the rules for a group and its periods. The database checks them again
 - `lib/group-view.ts` what a page shows of a group: places left, and whether a period is open, full, started or past
+- `lib/join-rules.ts` what a person can do with the periods of a group, and the words for it. The database function `join_group` decides who gets the last place. Anything that changes the people, places or times of a group must lock its row in `groups` first, like `join_group` does
 - `lib/server/group-views.ts` reads groups for a page. `accessTo` is the one place that decides who sees a group, its names and its contact
 - `lib/outside-login.ts` and `lib/server/outside.ts` log in with LINE and Google. `scripts/pretend-login.mjs` plays them on your computer
 - `lib/server/reset.ts` the links for a new password. It answers the same for every email address
