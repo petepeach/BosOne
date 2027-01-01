@@ -4,15 +4,17 @@ import "@/components/account.css";
 import { Icon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { ReloadOnReturn } from "@/components/reload-on-return";
-import { requireMember } from "@/lib/server/member";
+import { ADMIN_COURTS } from "@/lib/admin-courts";
+import { WAYS } from "@/lib/outside-login";
+import { outsideAccount, requireMember } from "@/lib/server/member";
 import { initial } from "@/lib/initial";
 import { LogoutButton } from "./logout-button";
 
 export const metadata: Metadata = { title: "บัญชีของฉัน" };
 
-// Changing the name and deleting the account come in their own ticket.
 export default async function MyAccountPage() {
   const member = await requireMember("/account", "account");
+  const method = member.username ? `Username: ${member.username}` : WAYS[(await outsideAccount())!.way];
   return (
     <>
       <ReloadOnReturn />
@@ -31,18 +33,33 @@ export default async function MyAccountPage() {
                 <strong>{member.display_name}</strong>
               </p>
             </div>
-            {member.username && (
-              <p className="method">
-                <span className="soft">วิธี login</span>
-                <span>Username: {member.username}</span>
-              </p>
-            )}
+            <p className="method">
+              <span className="soft">วิธี login</span>
+              <span>{method}</span>
+            </p>
           </section>
-          <Link href="/privacy" className="card row">
-            นโยบายความเป็นส่วนตัว
-            <Icon name="next" />
-          </Link>
-          <LogoutButton />
+          <nav className="card rows" aria-label="จัดการบัญชี">
+            {member.is_admin && (
+              <Link href={ADMIN_COURTS} className="row">
+                ดูแลข้อมูลสนาม
+                <Icon name="next" />
+              </Link>
+            )}
+            <Link href="/account/name" className="row">
+              แก้ชื่อที่แสดง
+              <Icon name="next" />
+            </Link>
+            <Link href="/privacy" className="row">
+              นโยบายความเป็นส่วนตัว
+              <Icon name="next" />
+            </Link>
+          </nav>
+          <div className="leave">
+            <LogoutButton />
+            <Link href="/account/delete" className="text-link">
+              ลบบัญชี
+            </Link>
+          </div>
         </div>
       </div>
     </>

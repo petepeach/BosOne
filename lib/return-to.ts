@@ -39,3 +39,10 @@ export function withNext(href: string, next: unknown) {
 /** The login page that explains why and then returns to `next`. */
 export const loginPath = (next: string, reason?: LoginReason) =>
   withNext(reason ? `/login?for=${reason}` : "/login", next);
+
+/** The login page after LINE or Google did not work out. It keeps the page to return to and the reason. */
+export const loginFailedPath = (next?: string, reason?: string) =>
+  withNext(`/login?failed=1${reasonText(reason) ? `&for=${reason}` : ""}`, next);
+
+/** Where people choose their name after a first login with LINE or Google. */
+export const namePath = (next?: string) => withNext("/login/name", next);

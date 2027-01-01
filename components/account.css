@@ -18,6 +18,27 @@
 .auth-box .center { text-align: center; }
 .auth-box form { display: grid; }
 .auth-box form .button { margin-top: 20px; }
+.auth-box .forgot { justify-self: end; margin-top: 3px; }
+
+/* Log in with LINE or Google */
+.ways { display: grid; gap: 10px; }
+.ways .center { text-wrap: balance; }
+.way {
+  position: relative; display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 8px 60px;
+  border-radius: 99px; font-weight: 600; text-decoration: none; text-align: center; user-select: none;
+  transition: transform 0.35s var(--ease);
+}
+.way:focus-visible { border-radius: 99px; }
+.way:active { transform: scale(0.96); }
+.way img { position: absolute; top: 50%; translate: 0 -50%; }
+.way.line { background: #06c755; color: #fff; }
+.way.line img { left: 8px; }
+.way.line::before { content: ""; position: absolute; left: 58px; top: 0; bottom: 0; width: 1px; background: #00000014; }
+.way.line:active { background: #048b3b; }
+.way.google { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
+.way.google img { left: 20px; }
+.or { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
 .back {
   justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 46px;
@@ -34,6 +55,7 @@
 
 .field { min-width: 0; margin-top: 16px; }
 .field:first-of-type { margin-top: 4px; }
+.note + .field { margin-top: 16px; }
 .field label { display: block; font-weight: 600; margin-bottom: 5px; }
 .field :is(input, select) {
   width: 100%; min-height: 54px; padding: 0 13px; border: 1.5px solid #8499b3; border-radius: 14px;
@@ -84,7 +106,16 @@
   font-weight: 600; text-decoration: none;
 }
 .row:focus-visible { border-radius: 18px; }
+.rows { padding-block: 10px; }
+.rows .row + .row { border-top: 1px solid var(--line); }
+.leave { display: flex; flex-wrap: wrap; align-items: end; gap: 14px 26px; }
+.leave .text-link { margin-bottom: 4px; }
 .logout { display: grid; gap: 14px; justify-items: start; }
+.account .actions { justify-content: flex-start; margin-top: 20px; }
+.results h2 { font-size: 20px; }
+.results ul { display: grid; gap: 8px; margin: 10px 0 0; padding-left: 22px; }
+.account .actions .button:not(.primary) { border-color: var(--line); }
+.button.danger { color: #a3262f; }
 
 .privacy-header { background: var(--sky); border-bottom: 1px solid var(--line); }
 .privacy-header .wrap { display: grid; gap: 20px; padding: 16px 0 24px; }
@@ -104,10 +135,13 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .field :is(input, select):hover { border-color: var(--blue); }
+  .way.line:hover:not(:active) { background: #05b34c; }
+  .way.google:hover { background: #f2f2f2; }
   .row:hover { border-color: var(--blue); }
+  .rows .row:hover { color: var(--blue); }
   .text-link:hover { text-decoration-thickness: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .back { transition: none; }
-  .back:active { transform: none; }
+  .back, .way { transition: none; }
+  .back:active, .way:active { transform: none; }
 }

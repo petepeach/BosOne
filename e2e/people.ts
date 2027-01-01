@@ -51,12 +51,15 @@ export async function mails(address: string): Promise<Mail[]> {
 export async function links(address: string) {
   return (await mails(address)).flatMap((m) => m.Text.match(/http\S+\/verify\/link\?token=\S+/g) ?? []);
 }
+export async function resetLinks(address: string) {
+  return (await mails(address)).flatMap((m) => m.Text.match(/http\S+\/forgot\/link\?token=\S+/g) ?? []);
+}
 export const accounts = async (who: { username: string }) =>
   (await db.from("usernames").select("id, user_id, email").eq("username", who.username)).data!;
 /** Pretends the last email to this address was sent long ago. */
 export const letMinutePass = (email: string) =>
   db.from("email_sends").update({ sent_at: "2020-01-01T00:00:00Z" }).eq("email", email).throwOnError();
-export const otherBrowser = async (browser: Browser) => (await browser.newContext()).newPage();
+export const otherBrowser = async (browser: Browser) => (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
 
 /** An account that has already confirmed its email. */
 export async function member() {
