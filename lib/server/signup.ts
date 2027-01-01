@@ -8,6 +8,13 @@ import { adminClient, must, publicClient, setting } from "./supabase";
 
 const COOKIE = "bos_browser";
 
+/**
+ * Making an account takes longer than finding that the email has one, and that difference would show who has an account.
+ * So every email leaves this long after the person asked, which is more than either of the two needs.
+ */
+const SAME_WAIT_MS = 1000;
+const sameWait = () => new Promise<void>((done) => setTimeout(done, SAME_WAIT_MS));
+
 /** Sign up stays closed until the reviewed policy is in place. Only test sites set this. */
 export const signupOpen = () => process.env.SIGNUP_WITH_DRAFT_POLICY === "yes";
 
@@ -39,6 +46,7 @@ export async function createAccount(
   next?: string,
 ): Promise<SignupErrors | null> {
   const db = adminClient();
+  const wait = sameWait();
   must(await db.rpc("delete_unconfirmed", { p_hours: UNCONFIRMED_HOURS }));
   const id: string | null = must(
     await db.rpc("claim_username", { p_username: username, p_email: email, p_browser: await ensureBrowser() }),
@@ -57,22 +65,25 @@ export async function createAccount(
     if (error.code === "email_address_invalid" || error.code === "validation_failed") return { email: EMAIL_WRONG };
     throw error;
   }
-  await mailFor(id, email, next);
+  await mailFor(id, email, next, wait);
   return null;
 }
 
 /** Sends the right email for this sign up, within the limits for each address. */
-async function mailFor(id: string, email: string, next?: string) {
+async function mailFor(id: string, email: string, next?: string, wait = sameWait()) {
   const db = adminClient();
-  if (!must(await db.rpc("take_mail_slot", { p_email: email, p_per_day: MAILS_PER_DAY }))) return;
+  if (!must(await db.rpc("take_mail_slot", { p_email: email, p_per_day: MAILS_PER_DAY }))) return wait;
   let status = "sent";
   try {
     const [account] = must(await db.rpc("account_by_email", { p_email: email }));
     if (account && !account.confirmed) {
       const token = newSecret();
       must(await db.from("email_links").insert({ token_hash: hash(token), username_id: account.id }));
-      await sendMail(email, confirmMail(account.username, withNext(`${setting("SITE_URL")}/verify/link?token=${token}`, next)));
+      await wait;
+      const link = withNext(`${setting("SITE_URL")}/verify/link?token=${token}`, next);
+      await sendMail(email, confirmMail(account.username, link, account.id !== id));
     } else {
+      await wait;
       await sendMail(email, alreadyMail(account?.username ?? null, withNext(`${setting("SITE_URL")}/login`, next)));
     }
   } catch (error) {
@@ -110,14 +121,18 @@ export async function resendMail(next?: string) {
 const linkState = async (token: string) =>
   must(await adminClient().rpc("link_state", { p_token_hash: hash(token) }))[0];
 
-export async function confirmLink(token: string) {
+/** The username of the account that is confirmed now, or null when the link does not work. Only a working link shows it. */
+export async function confirmLink(token: string): Promise<string | null> {
   const link = await linkState(token);
-  if (!link?.usable) return false;
+  if (!link?.usable) return null;
+  // First, because the link is used up once the email is confirmed
+  const account = must(await adminClient().from("usernames").select("username").eq("id", link.username_id).maybeSingle());
+  if (!account) return null;
   const { error } = await adminClient().auth.admin.updateUserById(link.user_id, { email_confirm: true });
   // Replaced by a new sign up a moment ago.
-  if (error?.code === "user_not_found") return false;
+  if (error?.code === "user_not_found") return null;
   if (error) throw error;
-  return true;
+  return account.username;
 }
 
 /** Lets this browser see the "confirm your email" page. It does not allow replacing the account. */

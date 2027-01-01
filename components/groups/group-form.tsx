@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CreateResult } from "@/app/group-actions";
-import { Note } from "@/components/account-page";
+import { FailedNote, useKeepOnReload, whyFailed } from "@/components/failed-note";
 import { Field, FieldError, SelectField } from "@/components/field";
 import { Icon } from "@/components/icons";
 import {
@@ -63,7 +63,7 @@ export function GroupForm({ courts, owner, today, start, create }: Props) {
   const nextKey = useRef(start.periods.length);
   const focusNext = useRef("");
 
-  // Back from login, which the server asked for in the middle of the form.
+  // Back from login, which the server asked for in the middle of the form, or loaded again after an update of the site
   useEffect(() => {
     const draft = takeKept<{ requestId: string; input: GroupInput }>({ name: DRAFT, owner });
     if (!draft) return;
@@ -73,6 +73,9 @@ export function GroupForm({ courts, owner, today, start, create }: Props) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setValues(withKeys(draft.input));
   }, [owner]);
+  const keepDraft = (use?: { reload: true }) =>
+    keep({ name: DRAFT, owner }, { requestId: requestId.current, input: withoutKeys(values) }, use);
+  useKeepOnReload(message, keepDraft);
 
   useEffect(() => {
     const wrong = tried ? form.current?.querySelector<HTMLElement>('[aria-invalid], .error[tabindex="-1"]') : null;
@@ -131,11 +134,11 @@ export function GroupForm({ courts, owner, today, start, create }: Props) {
     let result: CreateResult;
     try {
       result = await create(requestId.current, input);
-    } catch {
-      result = { message: FAILED };
+    } catch (error) {
+      result = { message: whyFailed(error, FAILED) };
     }
     if (result.next) {
-      if (result.keep) keep({ name: DRAFT, owner }, { requestId: requestId.current, input });
+      if (result.keep) keepDraft();
       // The button stays off while the next page opens. Back from there must not open this filled form again.
       return router.replace(result.next);
     }
@@ -250,7 +253,7 @@ export function GroupForm({ courts, owner, today, start, create }: Props) {
             />
           </section>
           <div className="submit">
-            {message && <Note>{message}</Note>}
+            {message && <FailedNote>{message}</FailedNote>}
             <button className="button primary" aria-disabled={saving}>
               {saving ? "กำลังบันทึก" : "สร้างก๊วน"}
             </button>

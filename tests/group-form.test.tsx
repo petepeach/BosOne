@@ -6,7 +6,7 @@ import { GroupForm } from "@/components/groups/group-form";
 import { emptyGroup, type GroupInput } from "@/lib/group-rules";
 
 const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({ replace }) }));
 
 Element.prototype.scrollIntoView = vi.fn(); // jsdom has none
 const create = vi.fn<(id: string, input: GroupInput) => Promise<CreateResult>>();

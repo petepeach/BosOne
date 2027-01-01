@@ -1,6 +1,7 @@
 // What the organizer can do with the people of a group, and the words for it. The database checks it again.
 import type { PeriodView } from "./group-view";
 import { periodNames, type Refused } from "./join-rules";
+import { SITE_UPDATED } from "./messages";
 
 /** The same limit is in the table group_guests. */
 export const GUEST_NAME_MAX = 30;
@@ -12,7 +13,8 @@ export type RemovedPerson = { id: string; name: string; guest: boolean; /** Cann
 export type GuestErrors = { name?: string; periods?: string };
 /** `refused`: periods that had no room or had started, so nobody was added. `reason`: why nothing changed. */
 export type ManageResult = { errors?: GuestErrors; refused?: Refused[]; reason?: Reason; next?: string };
-export type Reason = "full" | "started" | "gone" | "failed";
+/** "updated": the page is from before an update of the site. Only the browser can find this. */
+export type Reason = "full" | "started" | "gone" | "failed" | "updated";
 
 export const GROUP_LOCKED = "ก๊วนนี้เริ่มแล้ว แก้ไขไม่ได้";
 export const PERIOD_LOCKED = "ช่วงนี้เริ่มแล้ว แก้ไขไม่ได้";
@@ -43,6 +45,7 @@ export function notAddedText(refused: Refused[], several: boolean) {
 
 export function reasonWhy(reason: Reason, several: boolean) {
   if (reason === "full") return several ? PERIOD_FULL : GROUP_FULL;
+  if (reason === "updated") return SITE_UPDATED;
   if (reason === "started") return several ? PERIOD_LOCKED : GROUP_LOCKED;
   return reason === "gone" ? "รายชื่อเปลี่ยนไปแล้ว ดูรายชื่อล่าสุดก่อน" : SAVE_FAILED;
 }

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode } from "react";
 import { Note } from "@/components/account-page";
+import { FailedNote, useKeepOnReload, whyFailed } from "@/components/failed-note";
 import { Field, FieldError } from "@/components/field";
 import { placesText, waiting, type PeriodView } from "@/lib/group-view";
 import { keep, takeKept } from "@/lib/kept-form";
@@ -10,6 +11,7 @@ import {
   backTo, checkGuest, GROUP_FULL, GROUP_LOCKED, notAddedText, PERIOD_FULL, PERIOD_LOCKED, reasonWhy, removeQuestion, sameName,
   type GuestErrors, type ManageResult, type Person, type RemovedPerson,
 } from "@/lib/manage-rules";
+import { SITE_UPDATED } from "@/lib/messages";
 import { newId } from "@/lib/new-id";
 import { Names, panel, PeriodPicker, PersonRow, tabText } from "./people-list";
 import { PeriodRow } from "./period-row";
@@ -77,8 +79,8 @@ export function ManagePeople({ groupId, owner, periods, people, removed, add, re
       let result: ManageResult;
       try {
         result = await change();
-      } catch {
-        result = { reason: "failed" };
+      } catch (error) {
+        result = { reason: whyFailed(error, "failed") === SITE_UPDATED ? "updated" : "failed" };
       }
       startTransition(() => {
         then(result);
@@ -128,7 +130,7 @@ export function ManagePeople({ groupId, owner, periods, people, removed, add, re
       <div>
         {news}
         {notice && <Note plain>{notice}</Note>}
-        {message && <div ref={alert}><Note>{message}</Note></div>}
+        {message && <div ref={alert}><FailedNote>{message}</FailedNote></div>}
         <section className="card">
           <PeriodPicker
             id={id}
@@ -203,7 +205,7 @@ export function ManagePeople({ groupId, owner, periods, people, removed, add, re
           {open.length > 0 && (
             <AddPerson
               owner={owner} groupId={groupId} open={open} several={several} tab={period.id} ready={ready} pending={pending}
-              taken={people.flat()} send={send} add={add} onAdded={() => say("เพิ่มชื่อแล้ว")}
+              taken={people.flat()} pageMessage={message} send={send} add={add} onAdded={() => say("เพิ่มชื่อแล้ว")}
             />
           )}
           {children}
@@ -255,7 +257,7 @@ export function ManagePeople({ groupId, owner, periods, people, removed, add, re
 }
 
 /** Adds someone by typing a name, to one or more periods. */
-function AddPerson({ owner, groupId, open, several, tab, ready, pending, taken, send, add, onAdded }: {
+function AddPerson({ owner, groupId, open, several, tab, ready, pending, taken, pageMessage, send, add, onAdded }: {
   owner: string;
   groupId: string;
   /** The periods that have not started */
@@ -267,6 +269,8 @@ function AddPerson({ owner, groupId, open, several, tab, ready, pending, taken, 
   pending: boolean;
   /** Everyone in the group now */
   taken: { name: string }[];
+  /** What went wrong beside this form */
+  pageMessage?: string;
   send: (change: () => Promise<ManageResult>, then: (result: ManageResult) => void) => void;
   add: Props["add"];
   onAdded: () => void;
@@ -285,11 +289,15 @@ function AddPerson({ owner, groupId, open, several, tab, ready, pending, taken, 
 
   // Back from login, which the server asked for when the name was sent
   useEffect(() => {
-    const typed = takeKept<string>({ name: kept, owner });
+    const typed = takeKept<{ name: string; chosen: string[] }>({ name: kept, owner });
+    if (!typed?.name) return;
     // After the first render, because the server cannot know it
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (typed) setName(typed);
+    setName(typed.name);
+    setTicked(typed.chosen);
   }, [kept, owner]);
+  const keepTyped = (use?: { reload: true }) => keep({ name: kept, owner }, { name, chosen }, use);
+  useKeepOnReload(message === SITE_UPDATED ? message : pageMessage, keepTyped);
   useEffect(() => {
     const wrong = form.current?.querySelector<HTMLElement>('[aria-invalid], .error[tabindex="-1"]');
     wrong?.focus({ preventScroll: true });
@@ -316,7 +324,7 @@ function AddPerson({ owner, groupId, open, several, tab, ready, pending, taken, 
     const twice = taken.some((person) => sameName(person.name, checked.name));
     guestId.current ||= newId();
     send(() => add(groupId, guestId.current, checked.name, chosen), (result) => {
-      if (result.next) return keep({ name: kept, owner }, name);
+      if (result.next) return keepTyped();
       if (result.errors) return setErrors(result.errors);
       if (result.refused) return setMessage(notAddedText(result.refused, several));
       if (result.reason) return setMessage(reasonWhy(result.reason, several));
@@ -373,7 +381,7 @@ function AddPerson({ owner, groupId, open, several, tab, ready, pending, taken, 
         ) : (
           !room.length && <Note plain>{GROUP_FULL}</Note>
         )}
-        {message && <Note>{message}</Note>}
+        {message && <FailedNote>{message}</FailedNote>}
         <button className={room.length ? "button primary" : "button off"} disabled={!ready || !room.length} aria-disabled={pending}>
           {pending ? SAVING : "เพิ่ม"}
         </button>

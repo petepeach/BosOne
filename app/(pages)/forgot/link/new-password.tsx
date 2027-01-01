@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { askResetAgain, resetPassword } from "@/app/account-actions";
-import { AccountPage, Note } from "@/components/account-page";
+import { AccountPage } from "@/components/account-page";
+import { FailedNote, whyFailed } from "@/components/failed-note";
 import { Field } from "@/components/field";
 import { SubmitButton } from "@/components/submit-button";
 import { useAccountForm } from "@/components/use-account-form";
@@ -34,7 +35,7 @@ function PasswordForm({ token, next, onOld }: Props & { onOld: () => void }) {
     <form ref={form} method="post" onSubmit={onSubmit} noValidate>
       <input type="hidden" name="token" value={token} />
       {next && <input type="hidden" name="next" value={next} />}
-      {result.message && <Note>{result.message}</Note>}
+      {result.message && <FailedNote>{result.message}</FailedNote>}
       <Field
         name="password"
         label="รหัสผ่านใหม่"
@@ -52,7 +53,7 @@ function PasswordForm({ token, next, onOld }: Props & { onOld: () => void }) {
 
 function OldLink({ token, next }: Props) {
   const router = useRouter();
-  const [state, setState] = useState<"sent" | "failed">();
+  const [state, setState] = useState<{ sent?: boolean; message?: string }>({});
   const [pending, startTransition] = useTransition();
   const sendNew = () => {
     if (pending) return;
@@ -60,18 +61,18 @@ function OldLink({ token, next }: Props) {
       try {
         const known = await askResetAgain(token, next);
         startTransition(() => {
-          if (known) setState("sent");
+          if (known) setState({ sent: true });
           else router.push(withNext("/forgot", next));
         });
-      } catch {
-        startTransition(() => setState("failed"));
+      } catch (error) {
+        startTransition(() => setState({ message: whyFailed(error, "ส่งลิงก์ไม่สำเร็จ ลองอีกครั้ง") }));
       }
     });
   };
   return (
     <AccountPage title="ลิงก์นี้ใช้ไม่ได้แล้ว" lead="ลิงก์อาจหมดอายุ หรือเคยใช้ไปแล้ว" back={withNext("/login", next)}>
-      {state === "failed" && <Note>ส่งลิงก์ไม่สำเร็จ ลองอีกครั้ง</Note>}
-      {state === "sent" ? (
+      {state.message && <FailedNote>{state.message}</FailedNote>}
+      {state.sent ? (
         <ResetSent />
       ) : (
         <button type="button" className="button primary" aria-disabled={pending} onClick={sendNew}>

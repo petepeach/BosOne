@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import type { JoinResult } from "@/app/group-actions";
 import { Note } from "@/components/account-page";
+import { FailedNote, whyFailed } from "@/components/failed-note";
 import { Icon } from "@/components/icons";
 import { PeriodRow } from "@/components/groups/period-row";
 import type { PeriodView } from "@/lib/group-view";
 import { chosenInAddress, choices, GROUP_STARTED, JOIN_FAILED, LEAVE_FAILED, periodText, removedText } from "@/lib/join-rules";
+import { SITE_UPDATED } from "@/lib/messages";
 
 const never = () => () => {};
 const SAVING = "กำลังบันทึก";
@@ -53,6 +55,12 @@ export function JoinGroup({ groupId, periods, mine, removedFrom, canManage, star
     if (new URLSearchParams(window.location.search).has("join")) window.history.replaceState(null, "", window.location.pathname);
   }, []);
 
+  // The page must be loaded again after an update of the site, so the choice goes into the address, like for logging in.
+  const choice = message === SITE_UPDATED && several ? chosenInAddress(chosen) : undefined;
+  useEffect(() => {
+    if (choice !== undefined) window.history.replaceState(null, "", window.location.pathname + (choice && `?join=${choice}`));
+  }, [choice]);
+
   // The button that was pressed is gone after joining or leaving, so the keyboard and screen readers go on at the news.
   const places = mine.join();
   const before = useRef(places);
@@ -72,8 +80,8 @@ export function JoinGroup({ groupId, periods, mine, removedFrom, canManage, star
       let result: JoinResult;
       try {
         result = await action();
-      } catch {
-        result = { message: failed };
+      } catch (error) {
+        result = { message: whyFailed(error, failed) };
       }
       startTransition(() => {
         dialog.current?.close();
@@ -157,7 +165,7 @@ export function JoinGroup({ groupId, periods, mine, removedFrom, canManage, star
             );
           })}
         </ul>
-        {message && !(offer === "started" && message === GROUP_STARTED) && !removed && <Note>{message}</Note>}
+        {message && !(offer === "started" && message === GROUP_STARTED) && !removed && <FailedNote>{message}</FailedNote>}
         {canManage ? (
           <Link href={`/groups/${groupId}/manage`} prefetch={false} className="button primary">
             จัดการก๊วน

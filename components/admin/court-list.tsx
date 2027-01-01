@@ -3,9 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { FailedNote, useKeepOnReload, whyFailed } from "@/components/failed-note";
 import { Icon } from "@/components/icons";
 import { ADMIN_COURTS, searchByName, type AdminCourt } from "@/lib/admin-courts";
+import { keep, takeKept } from "@/lib/kept-form";
+import { SITE_UPDATED } from "@/lib/messages";
 import { formatThaiDate } from "@/lib/thai-date";
 import { AskDialog } from "./ask-dialog";
 
@@ -14,16 +17,23 @@ type Props = {
   setHidden: (id: number, hidden: boolean) => Promise<{ next?: string; failed?: boolean }>;
 };
 
+const SEARCH = { name: "court-search" };
+
 /** Every court with its state, searched by name. Hiding asks first, showing again does not. */
 export function CourtList({ courts, setHidden }: Props) {
   const router = useRouter();
   const [text, setText] = useState("");
   const [asking, setAsking] = useState<AdminCourt>();
   const [changing, setChanging] = useState<number>();
-  const [failed, setFailed] = useState<AdminCourt>();
+  const [failed, setFailed] = useState<{ id: number; message: string }>();
   const [news, setNews] = useState("");
   const [pending, startTransition] = useTransition();
   const found = searchByName(courts, text);
+
+  // After the first render, because the server cannot know it
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setText((now) => now || (takeKept<string>(SEARCH) ?? "")), []);
+  useKeepOnReload(failed?.message, (use) => keep(SEARCH, text, use));
 
   const change = (court: AdminCourt, hidden: boolean) => {
     if (pending) return;
@@ -31,10 +41,14 @@ export function CourtList({ courts, setHidden }: Props) {
     setFailed(undefined);
     setNews("");
     startTransition(async () => {
-      const result = await setHidden(court.id, hidden).catch(() => ({ failed: true, next: undefined }));
+      const sorry = `${hidden ? "ซ่อน" : "แสดง"}สนามไม่สำเร็จ ลองอีกครั้ง`;
+      const result: { next?: string; message?: string } = await setHidden(court.id, hidden).then(
+        ({ next, failed }) => ({ next, message: failed ? sorry : undefined }),
+        (error) => ({ message: whyFailed(error, sorry) }),
+      );
       startTransition(() => {
         if (result.next) router.push(result.next);
-        else if (result.failed) setFailed(court);
+        else if (result.message) setFailed({ id: court.id, message: result.message });
         else setNews(hidden ? "ซ่อนสนามแล้ว" : "แสดงสนามแล้ว");
       });
     });
@@ -102,12 +116,15 @@ export function CourtList({ courts, setHidden }: Props) {
                     {busy ? "กำลังบันทึก" : action}
                   </button>
                 </div>
-                {failed?.id === court.id && (
-                  <p className="error" role="alert">
-                    <Icon name="warn" />
-                    <span>{failed.hidden ? "แสดง" : "ซ่อน"}สนามไม่สำเร็จ ลองอีกครั้ง</span>
-                  </p>
-                )}
+                {failed?.id === court.id &&
+                  (failed.message === SITE_UPDATED ? (
+                    <FailedNote>{failed.message}</FailedNote>
+                  ) : (
+                    <p className="error" role="alert">
+                      <Icon name="warn" />
+                      <span>{failed.message}</span>
+                    </p>
+                  ))}
               </li>
             );
           })}
