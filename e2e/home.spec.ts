@@ -10,6 +10,9 @@ const running = (page: Page) =>
     }).length,
   );
 
+/** A press before the script of the page is ready does nothing. The script sets data-moved when it starts. */
+const scriptReady = (page: Page) => expect(page.locator(".stage")).toHaveAttribute("data-moved", "false");
+
 test("AC-CS-019-1: a guest sees the districts, the four services and at most five courts", async ({ page }) => {
   await page.goto("/");
   await expect(heading(page, HOME_TITLE)).toBeVisible();
@@ -60,17 +63,14 @@ test("pressing a court opens it and closes the others", async ({ page }) => {
 
 test("AC-CS-019-5: the pause button stops every moving picture, and starts it again", async ({ page }) => {
   await page.goto("/");
+  await scriptReady(page);
   await expect.poll(() => running(page)).toBeGreaterThan(5);
   await page.getByRole("button", { name: "หยุดภาพเคลื่อนไหว" }).first().click();
   await expect.poll(() => running(page)).toBe(0);
   const place = () => page.locator(".belt > div").evaluate((e) => e.getBoundingClientRect().x);
-  // A busy computer may draw one more step after the press, so wait until the row stands still, then check it stays there.
-  let before = await place();
-  await expect.poll(async () => {
-    const last = before;
-    before = await place();
-    return before === last;
-  }, { intervals: [200] }).toBe(true);
+  // Safari says "paused" before the pause takes effect, and the row takes its last step in between. `ready` is when it has taken effect.
+  await page.locator(".belt > div").evaluate((e) => Promise.all(e.getAnimations().map((a) => a.ready)));
+  const before = await place();
   await page.waitForTimeout(500);
   expect(await place()).toBe(before);
   await expect(page.getByRole("button", { name: "เล่นภาพเคลื่อนไหว" })).toHaveCount(2);
@@ -111,8 +111,11 @@ test("the drawing gets its colour while scrolling, and starts in the right place
 
 test("the button in the opening goes to the districts", async ({ page }) => {
   await page.goto("/");
+  await scriptReady(page);
   await page.getByRole("button", { name: "เลื่อนลง" }).click();
   await expect(page.getByRole("heading", { name: /ค้นหาได้ครบ/ })).toBeInViewport();
+  // A longer scroll passes the title too, so check that the page comes to rest at this section.
+  await expect.poll(() => page.locator("#districts").evaluate((e) => Math.abs(Math.round(e.getBoundingClientRect().top)))).toBeLessThan(2);
 });
 
 test("AC-CS-018-3: tablets get the phone layout, and computers start at 1024 px", async ({ page }) => {
