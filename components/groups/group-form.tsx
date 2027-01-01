@@ -11,6 +11,7 @@ import {
   type GroupErrors, type GroupInput, type PeriodErrors, type PeriodInput,
 } from "@/lib/group-rules";
 import { keep, takeKept } from "@/lib/kept-form";
+import { newId } from "@/lib/new-id";
 import { addDays, formatThaiDay } from "@/lib/thai-date";
 
 const FAILED = "สร้างก๊วนไม่สำเร็จ ลองอีกครั้ง";
@@ -35,13 +36,6 @@ type Props = {
   create: (requestId: string, input: GroupInput) => Promise<CreateResult>;
 };
 
-/** crypto.randomUUID is missing on a plain http address, such as a phone that opens a computer on the same Wi-Fi. */
-function newId() {
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = (b[6] & 15) | 64;
-  b[8] = (b[8] & 63) | 128;
-  return [...b].map((n, i) => ([4, 6, 8, 10].includes(i) ? "-" : "") + n.toString(16).padStart(2, "0")).join("");
-}
 const withKeys = (input: GroupInput): Values => ({ ...input, periods: input.periods.map((p, key) => ({ ...p, key })) });
 const withoutKeys = ({ periods, ...rest }: Values): GroupInput => ({
   ...rest,

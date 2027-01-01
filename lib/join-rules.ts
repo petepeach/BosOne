@@ -2,31 +2,43 @@
 import { clock, placesText, waiting, type GroupView, type PeriodView } from "./group-view";
 
 /** A period that could not be joined, as the database answers */
-export type Refused = { starts: string; ends: string; reason: "full" | "started" };
+export type Refused = { starts: string; ends: string; reason: "full" | "started" | "removed" };
 
 export const JOIN_FAILED = "เข้าร่วมไม่สำเร็จ ลองอีกครั้ง";
 export const LEAVE_FAILED = "ออกไม่สำเร็จ ลองอีกครั้ง";
 export const GROUP_STARTED = "ก๊วนนี้เริ่มแล้ว เข้าร่วมไม่ได้";
 
+/** "19:00–20:00 น. และ 20:00–22:00 น." */
+const times = (periods: { time: string }[]) => periods.map(({ time }) => `${time} น.`).join(" และ ");
+export const periodNames = (refused: Refused[], reason: Refused["reason"]) =>
+  times(refused.filter((r) => r.reason === reason).map((r) => ({ time: `${clock(r.starts)}–${clock(r.ends)}` })));
+
+/** For someone the organizer took out. `from` are those periods, and with several in the group it names them. */
+export const removedText = (from: { time: string }[], several: boolean) =>
+  several && from.length
+    ? `คุณถูกนำออกจากช่วง ${times(from)} จึงเข้าร่วมช่วงอื่นเองไม่ได้ ต้องให้คนจัดหรือผู้ดูแลระบบเพิ่มกลับ`
+    : "คุณถูกนำออกจากก๊วนนี้ ต้องให้คนจัดหรือผู้ดูแลระบบเพิ่มกลับ";
+
 /** Why nobody was put in any period. */
 export function refusedText(refused: Refused[], several: boolean) {
+  // The page shows which periods, and it is new by the time this is read
+  if (refused.some((r) => r.reason === "removed")) return removedText([], several);
   if (!several) return refused[0].reason === "started" ? GROUP_STARTED : "มีคนเข้าร่วมก่อนพอดี ก๊วนเต็มแล้ว";
-  const times = (reason: Refused["reason"]) =>
-    refused.filter((r) => r.reason === reason).map((r) => `${clock(r.starts)}–${clock(r.ends)} น.`).join(" และ ");
-  const [started, full] = [times("started"), times("full")];
+  const [started, full] = [periodNames(refused, "started"), periodNames(refused, "full")];
   return [started && `ช่วง ${started} เริ่มแล้ว`, full && `ช่วง ${full} เต็มก่อนพอดี`, "ยังไม่ได้เข้าร่วมช่วงไหน"].filter(Boolean).join(" ");
 }
 
 /**
  * The one thing to offer below the periods, for someone who is not the organizer.
  * `open` are the periods to choose from, and `leave` those this person can still leave.
+ * `removed`: the organizer took them out of a period, so they cannot join any other by themselves.
  */
-export function choices(group: Pick<GroupView, "periods">, mine: string[]) {
+export function choices(group: Pick<GroupView, "periods">, mine: string[], removed = false) {
   const next = waiting(group);
-  const open = next.filter((p) => p.state === "open" && !mine.includes(p.id));
+  const open = removed ? [] : next.filter((p) => p.state === "open" && !mine.includes(p.id));
   const leave = next.filter((p) => mine.includes(p.id));
-  const offer: "started" | "join" | "leave" | "full" | null =
-    !next.length ? "started" : open.length ? "join" : leave.length === next.length ? "leave" : leave.length ? null : "full";
+  const offer: "started" | "join" | "leave" | "removed" | "full" | null =
+    !next.length ? "started" : open.length ? "join" : leave.length === next.length ? "leave" : leave.length ? null : removed ? "removed" : "full";
   return { open, leave, offer };
 }
 

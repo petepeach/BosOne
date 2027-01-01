@@ -8,7 +8,7 @@ import { Note } from "@/components/account-page";
 import { Icon } from "@/components/icons";
 import { PeriodRow } from "@/components/groups/period-row";
 import type { PeriodView } from "@/lib/group-view";
-import { chosenInAddress, choices, GROUP_STARTED, JOIN_FAILED, LEAVE_FAILED, periodText } from "@/lib/join-rules";
+import { chosenInAddress, choices, GROUP_STARTED, JOIN_FAILED, LEAVE_FAILED, periodText, removedText } from "@/lib/join-rules";
 
 const never = () => () => {};
 const SAVING = "กำลังบันทึก";
@@ -18,6 +18,8 @@ type Props = {
   periods: PeriodView[];
   /** Ids of the periods this person is in */
   mine: string[];
+  /** Ids of the periods the organizer took this person out of */
+  removedFrom: string[];
   /** The organizer gets the button to their own page instead */
   canManage: boolean;
   /** Ids chosen before logging in */
@@ -27,7 +29,7 @@ type Props = {
 };
 
 /** The periods of a group, with what this person can do: choose and join, leave, or read why not. */
-export function JoinGroup({ groupId, periods, mine, canManage, start, join, leave }: Props) {
+export function JoinGroup({ groupId, periods, mine, removedFrom, canManage, start, join, leave }: Props) {
   const router = useRouter();
   // Presses before the page's script runs would be lost
   const ready = useSyncExternalStore(never, () => true, () => false);
@@ -41,8 +43,9 @@ export function JoinGroup({ groupId, periods, mine, canManage, start, join, leav
   const title = useRef<HTMLHeadingElement>(null);
 
   const several = periods.length > 1;
-  const { open, leave: canLeave, offer } = choices({ periods }, mine);
+  const { open, leave: canLeave, offer } = choices({ periods }, mine, removedFrom.length > 0);
   const chosen = open.filter((p) => ticked.includes(p.id)); // without what filled up or started meanwhile
+  const removed = removedFrom.length > 0 && offer !== "started"; // started is the reason that counts first
   const inGroup = mine.length > 0 && (canManage || offer !== "started");
 
   // The choice came with the address. Without it there, a reload or a shared address starts with nothing chosen.
@@ -105,6 +108,7 @@ export function JoinGroup({ groupId, periods, mine, canManage, start, join, leav
           <span>{several ? `คุณอยู่ในก๊วนนี้แล้ว ${mine.length} ช่วง` : "คุณอยู่ในก๊วนนี้แล้ว"}</span>
         </div>
       )}
+      {removed && <Note plain>{removedText(periods.filter((p) => removedFrom.includes(p.id)), several)}</Note>}
       <section className="card group-join">
         <h2 ref={title} tabIndex={-1}>{choosing ? "เลือกช่วงที่จะไป" : several ? "ช่วงเวลา" : "เวลาและที่ว่าง"}</h2>
         {choosing && open.length > 1 && <p className="join-hint">เลือกได้มากกว่า 1 ช่วง</p>}
@@ -153,7 +157,7 @@ export function JoinGroup({ groupId, periods, mine, canManage, start, join, leav
             );
           })}
         </ul>
-        {message && !(offer === "started" && message === GROUP_STARTED) && <Note>{message}</Note>}
+        {message && !(offer === "started" && message === GROUP_STARTED) && !removed && <Note>{message}</Note>}
         {canManage ? (
           <Link href={`/groups/${groupId}/manage`} prefetch={false} className="button primary">
             จัดการก๊วน
@@ -171,7 +175,7 @@ export function JoinGroup({ groupId, periods, mine, canManage, start, join, leav
             {several ? "ออกจากทุกช่วง" : "ยกเลิกการเข้าร่วม"}
           </button>
         ) : (
-          offer && (
+          offer && offer !== "removed" && (
             // On a phone it stays in sight, in the place of the menu, until the person is in the group
             <div className={mine.length ? "join-more" : "join-bar"}>
               {offer === "full" ? (

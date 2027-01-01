@@ -25,7 +25,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   const details = await getGroupDetails(id, member?.id ?? null);
   if (!details) notFound();
 
-  const { group, inside, mine, canManage } = details;
+  const { group, inside, mine, removedFrom, canManage } = details;
   const court = (
     <Link href={`/courts/${group.court.id}`} prefetch={false} className="text-link">
       {group.court.name}
@@ -41,6 +41,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
             groupId={group.id}
             periods={group.periods}
             mine={mine}
+            removedFrom={removedFrom}
             canManage={canManage}
             start={chosenFrom(group.periods, chosen)}
             join={joinGroupAction}
@@ -50,7 +51,9 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
             <section className="card">
               <h2>คนในก๊วน</h2>
               <PeopleList
-                periods={group.periods.map(({ id, time, state }, i) => ({ id, time, state, people: inside.people[i] }))}
+                periods={group.periods.map(({ id, time, state }, i) => ({
+                  id, time, state, people: inside.people[i].map(({ name, note }) => ({ name, note })),
+                }))}
               />
             </section>
           )}

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { PeriodView } from "@/lib/group-view";
-import { choices, chosenFrom, chosenInAddress, periodText, refusedText } from "@/lib/join-rules";
+import { choices, chosenFrom, chosenInAddress, periodText, refusedText, removedText } from "@/lib/join-rules";
 
 const period = (id: string, state: PeriodView["state"], time = "19:00–20:00"): PeriodView =>
   ({ id, state, time, courts: 1, people: 1, capacity: 2, free: state === "open" ? 1 : 0 });
 const offer = (periods: PeriodView[], mine: string[] = []) => choices({ periods }, mine).offer;
-const refused = (starts: string, ends: string, reason: "full" | "started") => ({ starts: `${starts}:00`, ends: `${ends}:00`, reason });
+const refused = (starts: string, ends: string, reason: "full" | "started" | "removed") => ({ starts: `${starts}:00`, ends: `${ends}:00`, reason });
 
 describe("what a person can do", () => {
   it("AC-GS-009-1, 010-1, 010-2 and 010-4: one period", () => {
@@ -57,4 +57,20 @@ it("AC-GS-027-11: the choice goes through an address and back, and nonsense choo
   expect(chosenInAddress([periods[0], periods[2]])).toBe("0900.1200");
   expect(chosenFrom(periods, "0900.1200")).toEqual(["a", "c"]);
   for (const value of [undefined, "", "all", "<script>", ["0900"], "9:00"]) expect(chosenFrom(periods, value)).toEqual([]);
+});
+
+describe("taken out by the organizer", () => {
+  const two = [period("a", "open"), period("b", "open", "20:00–22:00")];
+  it("AC-GS-010-5, 010-6 and 027-8: nothing to choose, and it comes after started and in the group, but before full", () => {
+    expect(choices({ periods: two }, [], true)).toMatchObject({ open: [], offer: "removed" });
+    expect(choices({ periods: [period("a", "full")] }, [], true).offer).toBe("removed");
+    expect(choices({ periods: [period("a", "started")] }, [], true).offer).toBe("started");
+    expect(choices({ periods: two }, ["b"], true)).toMatchObject({ open: [], leave: [two[1]], offer: null });
+    expect(choices({ periods: two }, ["a", "b"], true).offer).toBe("leave"); // added back and taken out of a third one
+  });
+  it("AC-GS-010-5 and 027-8: the words", () => {
+    expect(removedText([two[0]], false)).toBe("คุณถูกนำออกจากก๊วนนี้ ต้องให้คนจัดหรือผู้ดูแลระบบเพิ่มกลับ");
+    expect(removedText([two[0]], true)).toBe("คุณถูกนำออกจากช่วง 19:00–20:00 น. จึงเข้าร่วมช่วงอื่นเองไม่ได้ ต้องให้คนจัดหรือผู้ดูแลระบบเพิ่มกลับ");
+    expect(refusedText([refused("19:00", "20:00", "removed")], true)).toContain("คุณถูกนำออกจากก๊วนนี้");
+  });
 });

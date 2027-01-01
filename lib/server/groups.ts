@@ -73,3 +73,32 @@ export async function leaveGroup(memberId: string, groupId: string, periodId: st
   if (error) throw new Error(error.message);
   return data;
 }
+
+// The three below change the people in a group. Ask `mayManage` first: the database does not know who sends them.
+
+/** Puts a typed name in all of these periods or in none, and gives the ones that refused. The same `guestId` twice adds one person. */
+export async function addGuest(groupId: string, guestId: string, name: string, periodIds: string[]): Promise<Refused[]> {
+  const { data, error } = await adminClient()
+    .rpc("add_guest", { p_group: groupId, p_guest: guestId, p_name: name, p_periods: periodIds })
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Takes the person with this place out of its period, or out of every period that has not started. */
+export async function removePerson(groupId: string, placeId: string, every: boolean): Promise<"removed" | "started" | "organizer" | "gone"> {
+  const { data, error } = await adminClient()
+    .rpc("remove_person", { p_group: groupId, p_place: placeId, p_all: every })
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Puts someone who was taken out in this period. */
+export async function addBack(groupId: string, removedId: string, periodId: string): Promise<"added" | "full" | "started" | "gone"> {
+  const { data, error } = await adminClient()
+    .rpc("add_back", { p_group: groupId, p_removed: removedId, p_period: periodId })
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  if (error) throw new Error(error.message);
+  return data;
+}
