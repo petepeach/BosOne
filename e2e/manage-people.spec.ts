@@ -184,7 +184,7 @@ test("AC-GS-017-2: a place that went to someone else a moment ago", async ({ pag
   await expect(page.getByRole("tab").last()).toHaveText("20:00–22:002/10 คน");
 });
 
-test("AC-GS-029-4 to 029-6, 027-8 and 012-7: out of one period or all, and back in another", async ({ page, browser }) => {
+test("AC-GS-029-4 to 029-6, 029-9, 027-8 and 012-7: out of one period or all, and back in another", async ({ page, browser }) => {
   const [organizer, mind] = await members("ต้น", "มายด์");
   const group = await makeGroup(organizer, {
     contact: "LINE: secret-contact", periods: [{ ...early, people: [mind] }, { ...late, people: [mind] }, { starts: "22:00", ends: "23:00" }],
@@ -231,10 +231,13 @@ test("AC-GS-029-4 to 029-6, 027-8 and 012-7: out of one period or all, and back 
   await theirs.getByRole("checkbox", { name: /19:00–20:00/ }).check();
   await theirs.getByRole("button", { name: "เข้าร่วม 1 ช่วง" }).click();
   await expect(theirs.getByText("คุณอยู่ในก๊วนนี้แล้ว 2 ช่วง")).toBeVisible();
+  await theirs.goto("/my-groups");
+  await expect(theirs.locator(".my-group", { hasText: group.name }).locator(".my-period"))
+    .toHaveText(["19:00–20:00 น. อยู่ในช่วงนี้", "20:00–22:00 น. ถูกนำออก", "22:00–23:00 น. อยู่ในช่วงนี้"]);
   await theirs.context().close();
 });
 
-test("AC-GS-029-7 and 021-1: a period that has started is only for reading, the later one is not", async ({ page }) => {
+test("AC-GS-029-7, 029-10 and 021-1: a period that has started is only for reading, the later one is not", async ({ page }) => {
   const [organizer, mind, james] = await members("ต้น", "มายด์", "เจมส์");
   const { id } = await makeGroup(organizer, {
     date: thaiToday(), periods: [{ starts: "00:00", ends: "23:58", people: [mind] }, { starts: "23:58", ends: "24:00", people: [mind] }],
@@ -253,6 +256,7 @@ test("AC-GS-029-7 and 021-1: a period that has started is only for reading, the 
   await expect(dialog(page).locator("li")).toHaveText(["23:58–24:00 น. ว่าง 8 ที่"]);
   await dialog(page).getByRole("button", { name: "เพิ่มกลับ" }).click();
   await expect(tab(page, "23:58–24:00")).toHaveText("23:58–24:003/10 คน");
+  await expect(names(page)).toHaveCount(2); // the first one, still open here, is as it was
   await expect(button(page, "เพิ่มเจมส์กลับ")).toHaveCount(0); // nowhere left to add him
   await tab(page, "23:58–24:00").click();
   await expect(names(page).getByRole("button")).toHaveCount(2);
@@ -345,7 +349,7 @@ test("when login has ended, the name is still there after logging in again", asy
   await expect(names(page)).toHaveCount(1);
 });
 
-test("someone who left a moment ago cannot be taken out, and the list is new", async ({ page }) => {
+test("AC-GS-015-7: someone who left a moment ago cannot be taken out, and the list is new", async ({ page }) => {
   const [organizer, mind] = await members("ต้น", "มายด์");
   const { id } = await makeGroup(organizer, { periods: [{ ...early, people: [mind] }] });
   await manage(page, organizer, id);
