@@ -25,4 +25,6 @@ it("the public Cloudflare file holds no settings, and keeps those typed in at Cl
   const config = JSON.parse(text.replace(/^\s*\/\/.*$/gm, ""));
   expect(config).toMatchObject({ name: "bos-sit", keep_vars: true, placement: { region: "aws:ap-southeast-1" } });
   expect(config).not.toHaveProperty("vars");
+  // The log stays on after a deploy, and never holds the secret part of a link.
+  expect(config.observability).toEqual({ enabled: true, redact_query_string: true });
 });

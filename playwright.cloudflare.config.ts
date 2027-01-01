@@ -4,6 +4,12 @@ import base from "./playwright.config";
 const PORT = Number(process.env.PORT ?? 3177);
 const [pretendLogin] = base.webServer as { command: string; url: string }[];
 
+// On Cloudflare emails go through Resend. "npm run db:login" plays it, and puts them in the same mailbox.
+const resend = (key: string) => ({
+  SMTP_URL: `smtp://resend:${key}@smtp.resend.com:587?requireTLS=true`,
+  RESEND_API_URL: `http://127.0.0.1:${PORT + 3}`,
+});
+
 /** The Cloudflare simulator with other settings than .env.local. It reads settings from files only, and the last file wins. */
 const simulator = (port: number, settings: Record<string, string>) => {
   const file = `.dev.vars.test-${port}`;
@@ -25,8 +31,8 @@ const config: typeof base = {
   projects: base.projects!.filter(({ name }) => name === "chrome-phone" || name === "safari-phone"),
   webServer: [
     pretendLogin,
-    simulator(PORT, { FACEBOOK_GRAPH_URL: `http://127.0.0.1:${PORT + 3}`, GOOGLE_MAPS_EMBED_KEY: "test-key" }),
-    simulator(PORT + 1, { SIGNUP_WITH_DRAFT_POLICY: "", TEST_PAGES: "", GOOGLE_MAPS_EMBED_KEY: "", SMTP_URL: "smtp://127.0.0.1:9" }),
+    simulator(PORT, { ...resend("re_pretend"), FACEBOOK_GRAPH_URL: `http://127.0.0.1:${PORT + 3}`, GOOGLE_MAPS_EMBED_KEY: "test-key" }),
+    simulator(PORT + 1, { SIGNUP_WITH_DRAFT_POLICY: "", TEST_PAGES: "", GOOGLE_MAPS_EMBED_KEY: "", ...resend("re_wrong") }),
   ],
 };
 export default config;

@@ -40,15 +40,58 @@ export const resetMail = (username: string, href: string): Mail => ({
   href,
 });
 
+/** Our own mark for what went wrong at Resend, next to the codes of the mail server library. */
+const refused = (status: number, name = "", message = "") =>
+  Object.assign(new Error([name, message].filter(Boolean).join(": ")), { code: `RESEND_${status}`, reason: name });
+
+/**
+ * Through Resend we use its https address, because sending to its mail server failed on Cloudflare.
+ * The password for that mail server is the same key. Every other mail server, like the one for tests, gets null.
+ */
+function resend() {
+  const { hostname, password } = URL.parse(setting("SMTP_URL")) ?? {};
+  if (hostname !== "smtp.resend.com") return null;
+  const from = setting("MAIL_FROM");
+  return async (method: "GET" | "POST", path: string, mail?: object) => {
+    const answer = await fetch(`${process.env.RESEND_API_URL || "https://api.resend.com"}/${path}`, {
+      method,
+      // Resend refuses requests without a name, and Cloudflare does not add one.
+      headers: { Authorization: `Bearer ${decodeURIComponent(password!)}`, "Content-Type": "application/json", "User-Agent": "BosOne" },
+      body: mail && JSON.stringify({ from, ...mail }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const body = await answer.json().catch(() => null);
+    if (!answer.ok) throw refused(answer.status, body?.name, body?.message);
+  };
+}
+
 const mailServer = () => createTransport(setting("SMTP_URL"), { from: setting("MAIL_FROM") });
 
-/** Fails when the mail server cannot be reached. Sends nothing. */
-export const checkMailServer = () => mailServer().verify();
+/** Fails when emails cannot be sent now. Sends nothing. */
+export async function checkMailServer() {
+  const ask = resend();
+  if (!ask) return void (await mailServer().verify());
+  await ask("GET", "domains").catch((error) => {
+    // A key that may only send cannot read this list. This answer says that the key itself is good.
+    if (error.reason !== "restricted_api_key") throw error;
+  });
+}
+
+/** What went wrong, for the log: without email addresses, links or keys, which the message of a mail server can hold. */
+export function mailProblem(error: unknown) {
+  const { code, message, cause } = (error ?? {}) as { code?: unknown; message?: string; cause?: { code?: unknown } };
+  const text = (message || "no reason given")
+    .replace(/\S*:\/\/\S+/g, "(link)")
+    .replace(/[^\s<>()]+@[^\s<>()]+/g, "(email)")
+    .replace(/\bre_\w+/g, "(key)")
+    .replace(/[\w+/=-]{30,}/g, "(hidden)")
+    .replace(/\s+/g, " ")
+    .slice(0, 300);
+  return `${code || cause?.code || "unknown"}: ${text}`;
+}
 
 export async function sendMail(to: string, { subject, lines, button, href }: Mail) {
-  const transport = mailServer();
-  await transport.sendMail({
-    to: { name: "", address: to },
+  const mail = {
     subject,
     text: [...lines, `${button}: ${href}`].join("\n\n"),
     html: `<div lang="th" style="font:16px/1.65 sans-serif;color:#1d3557;max-width:480px">
@@ -56,5 +99,8 @@ export async function sendMail(to: string, { subject, lines, button, href }: Mai
 ${lines.map((line) => `<p>${escape(line)}</p>`).join("\n")}
 <p><a href="${escape(href)}" style="display:inline-block;padding:14px 26px;border-radius:99px;background:#1f55a5;color:#fff;font-weight:600;text-decoration:none">${button}</a></p>
 </div>`,
-  });
+  };
+  const ask = resend();
+  if (ask) await ask("POST", "emails", { to: [to], ...mail });
+  else await mailServer().sendMail({ to: { name: "", address: to }, ...mail });
 }
