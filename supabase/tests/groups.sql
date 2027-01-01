@@ -2,7 +2,7 @@
 begin;
 select plan(55);
 
-insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'organizer@example.com');
+insert into auth.users (id, raw_app_meta_data) values ('00000000-0000-0000-0000-0000000000a1', '{"provider":"custom:line"}');
 insert into public.profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000a1', 'Test');
 insert into public.courts (name, district, address, checked_on, is_hidden)
 values ('test shown', 'พระนคร', 'test', '2026-01-01', false), ('test hidden', 'พระนคร', 'test', '2026-01-01', true);
@@ -123,7 +123,7 @@ select results_eq(
   'AC-GS-001-5: one group, as in the last form, with the organizer in it');
 select throws_ok($$select pg_temp.again('Wrong', pg_temp.two('20:00', '20:00', 41, 60))$$, '23514', 'too_many_places', 'a wrong change is refused');
 select throws_ok($$select pg_temp.again('Wrong', '[]')$$, '23514', 'no_periods', 'a change without periods is refused');
-insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a2', 'joined@example.com');
+insert into auth.users (id, raw_app_meta_data) values ('00000000-0000-0000-0000-0000000000a2', '{"provider":"custom:line"}');
 insert into public.profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000a2', 'Joined');
 insert into public.group_people (period_id, user_id)
 select id, '00000000-0000-0000-0000-0000000000a2' from public.group_periods where group_id = (select id from t where name = 'again');
@@ -132,7 +132,7 @@ select throws_ok($$select pg_temp.again('Too late', jsonb_build_array(pg_temp.pe
 select is(pg_temp.again('Changed', jsonb_build_array(pg_temp.period('18:00', '21:00', 4, 30))), (select id from t where name = 'again'),
   'the same form still finds the group after people joined');
 select is((select name from public.groups where id = (select id from t where name = 'again')), 'Changed', 'none of these changed the group');
-insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a3', 'other@example.com');
+insert into auth.users (id, raw_app_meta_data) values ('00000000-0000-0000-0000-0000000000a3', '{"provider":"custom:line"}');
 insert into public.profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000a3', 'Other');
 select isnt(public.create_group('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000b1', 'Mine',
   (select id from public.courts where name = 'test shown'), pg_temp.today() + 1, null, null, null, pg_temp.two('20:00', '20:00', 2, 2)),

@@ -46,6 +46,12 @@ it("AC-GS-003-10: refuses an end after closing, whatever the browser sent", asyn
   expect(rpc).not.toHaveBeenCalled();
 });
 
+it("AC-GS-003-12: refuses a start before opening, whatever the browser sent", async () => {
+  const early = input({ periods: [{ start: "09:30", end: "11:00", courts: "1", capacity: "2" }] });
+  expect(await createGroup("me", ID, early)).toEqual({ errors: { periods: [{ start: "สนามเปิด 10:00 น. เลือกเวลาเริ่มตั้งแต่เวลานี้" }] } });
+  expect(rpc).not.toHaveBeenCalled();
+});
+
 it("AC-GS-003-11: refuses a day on which the court is closed", async () => {
   hours.mockResolvedValue({ data: { opening_hours: "จ.-ศ. 10:00–23:00" }, error: null });
   expect(await createGroup("me", ID, input({ date: "2099-01-03" }))).toEqual({ errors: { date: "สนามปิดในวันที่เลือก เลือกวันอื่น" } }); // a Saturday

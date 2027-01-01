@@ -1,0 +1,79 @@
+/* Admin: the list of courts, and the form of one court */
+.admin-header { background: var(--sky); border-bottom: 1px solid var(--line); }
+.admin-header .wrap { padding: 16px 0 24px; }
+.admin-header .back { text-decoration: none; }
+.admin-header h1 { font-size: clamp(32px, 4vw, 50px); }
+.admin-header p { overflow-wrap: anywhere; }
+.admin-title { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; margin-top: 18px; }
+.admin-title > div { min-width: 0; }
+.admin-title .button { gap: 10px; }
+
+.admin-search {
+  display: flex; align-items: center; gap: 12px; max-width: 520px; padding: 0 16px;
+  background: #fff; border: 1.5px solid #8499b3; border-radius: 14px;
+}
+.admin-search:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
+.admin-search input {
+  flex: 1; min-width: 0; height: 52px; padding: 0; border: 0; outline: none; background: none;
+  font: inherit; font-size: 17px; color: inherit;
+}
+.admin-search input::placeholder { color: #64768e; opacity: 1; }
+.admin-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.nobody { justify-items: center; text-align: center; }
+
+.admin-courts { margin: 0; padding: 0; list-style: none; background: #fff; border: 1px solid var(--line); border-radius: 18px; }
+.admin-courts li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px 16px;
+}
+.admin-courts li + li { border-top: 1px solid #cfdbe8; }
+.admin-court-text { min-width: 0; }
+.admin-courts h3 { font-size: 19px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.admin-courts .state { padding: 2px 11px; border-radius: 8px; background: #cfe8df; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.admin-courts .state.hidden { background: #e1e6ef; }
+.admin-court-buttons { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.admin-court-buttons .button { min-height: 46px; padding: 4px 12px; border-color: var(--line); }
+.admin-courts .error { grid-column: 1 / -1; display: flex; gap: 8px; font-weight: 600; color: #a3262f; }
+
+.court-form { display: grid; gap: 16px; padding: 20px 0 40px; }
+.court-form h2 { font-size: 22px; }
+.court-form .field { margin-top: 14px; }
+.court-form .field .label { display: block; margin-bottom: 5px; font-weight: 600; }
+.court-form-side { min-width: 0; display: grid; gap: 16px; }
+.court-form-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.court-form-buttons .button:not(.primary) { border-color: var(--line); }
+.date-parts { display: grid; grid-template-columns: 4fr 6fr 5fr; gap: 8px; }
+.date-parts .select { min-width: 0; }
+.date-parts select { padding-right: 30px; }
+.date-parts .icon { right: 8px; width: 18px; top: 17px; }
+
+/* A question: from below on a phone, in the middle on a computer */
+.ask {
+  width: 100%; max-width: none; margin: auto 0 0; padding: 0; color: inherit; background: var(--paper);
+  border: 0; border-top: 1px solid var(--line); border-radius: 18px 18px 0 0;
+}
+.ask > div { padding: 24px 20px calc(20px + env(safe-area-inset-bottom, 0px)); }
+.ask h2 { font-size: 23px; overflow-wrap: anywhere; }
+.ask p { margin-top: 8px; }
+.ask-answers { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.ask-answers .button { flex: 1 1 130px; }
+.ask-answers .button:not(.primary) { border-color: var(--line); }
+.ask::backdrop { background: #16294f8c; }
+.ask[open] { animation: ask-sheet 0.32s var(--ease); }
+@keyframes ask-sheet { from { opacity: 0; transform: translateY(40px); } }
+@keyframes ask-window { from { opacity: 0; transform: scale(0.96); } }
+
+@media (min-width: 821px) {
+  .ask { width: min(460px, 100% - 32px); margin: auto; border: 1px solid var(--line); border-radius: 18px; }
+  .ask[open] { animation: ask-window 0.22s var(--ease); }
+}
+@media (min-width: 1024px) {
+  .admin-header .wrap { padding: 22px 0 40px; }
+  .admin-courts li { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 20px; padding: 16px 20px; }
+  .admin-court-buttons { grid-column: auto; display: flex; width: 232px; }
+  .admin-court-buttons .button { flex: 1 1 auto; white-space: nowrap; }
+  .court-form { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; padding: 32px 0 80px; }
+  .court-form-side { gap: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask[open] { animation: none; }
+}

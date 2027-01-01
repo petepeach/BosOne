@@ -9,9 +9,9 @@ import { Icon } from "./icons";
 
 type MenuProps = { items: MenuItem[]; pathname: string };
 
-/** A court's page belongs to the court list. Login and "forgot password" stand in for the account page. */
+/** A court's page belongs to the court list. Login and "forgot password" stand in for the account page, and the Admin pages open from it. */
 const belongsTo = (href: string, pathname: string) =>
-  pathname === href || pathname.startsWith(`${href}/`) || (href === "/account" && /^\/(login|forgot)(\/|$)/.test(pathname));
+  pathname === href || pathname.startsWith(`${href}/`) || (href === "/account" && /^\/(login|forgot|admin)(\/|$)/.test(pathname));
 
 function MenuLinks({ items, pathname }: MenuProps) {
   return items.map((item) => (
