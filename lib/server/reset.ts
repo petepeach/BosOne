@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { withNext } from "@/lib/return-to";
 import { MAILS_PER_DAY } from "@/lib/signup-limits";
-import { checkMailServer, resetMail, sendMail } from "./mail";
+import { checkMailServer, mailProblem, resetMail, sendMail } from "./mail";
 import { hash, newSecret } from "./member";
 import { adminClient, must, setting } from "./supabase";
 
@@ -29,7 +29,7 @@ export async function sendResetLink(email: string, next?: string) {
       must(await db.from("reset_links").insert({ token_hash: hash(token), username_id: account.id }));
       await sendMail(email, resetMail(account.username, withNext(`${setting("SITE_URL")}/forgot/link?token=${token}`, next)));
     } catch (error) {
-      console.error("Sending a reset link failed:", (error as { code?: string }).code ?? "unknown");
+      console.error("Sending a reset link failed:", mailProblem(error));
     }
   });
 }
