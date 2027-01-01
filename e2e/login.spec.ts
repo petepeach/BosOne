@@ -159,6 +159,20 @@ test("a form that was open when login ended is refused, then comes back filled i
   await expect(field(page, "ข้อความ")).toHaveValue("");
 });
 
+test("a kept form is never shown to another person who logs in in the same tab", async ({ page }) => {
+  const [who, other] = [await member(), await member()];
+  await page.goto("/login?next=/demo-form");
+  await logInHere(page, who);
+  await field(page, "ข้อความ").fill("ของคนแรก");
+  await expire(who.id);
+  await button(page, "บันทึก").click();
+  await expect(page).toHaveURL("/login?next=%2Fdemo-form");
+  await logInHere(page, other);
+  await expect(heading(page, "ฟอร์มทดสอบ")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => sessionStorage.length)).toBe(0);
+  await expect(field(page, "ข้อความ")).toHaveValue("");
+});
+
 test("signing up on the way to a page still leads to that page", async ({ page, browser }) => {
   const who = person();
   await page.goto("/account");
