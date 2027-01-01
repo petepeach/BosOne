@@ -6,7 +6,7 @@ So far it has:
 
 - the home page, and the court list with a choice of 50 districts
 - sign up with a username, confirming the email, and a sample privacy policy
-- log in and out with a username, on several devices at once, and an account page
+- log in and out with a username, on several devices at once, and an account page to change your name or delete your account
 - the shared base: menu, loading and error states, and the "page not found" page
 
 ## Run it
@@ -80,3 +80,5 @@ A hosted Supabase project must also have public sign ups switched off, as in `su
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
 - `lib/server/` code that uses the secret key: accounts, links and emails
 - `lib/server/member.ts` who is logged in, and for how long
+- `lib/server/own-site.ts` refuses orders that another site sends. Every route handler that changes something must ask it
+- `supabase/migrations/20270101030000_delete_account.sql` deletes an account with everything that names its owner. A new table with personal data must be emptied too: point it to `profiles` with `on delete cascade`, or change `delete_account`

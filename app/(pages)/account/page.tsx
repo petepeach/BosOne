@@ -10,7 +10,6 @@ import { LogoutButton } from "./logout-button";
 
 export const metadata: Metadata = { title: "บัญชีของฉัน" };
 
-// Changing the name and deleting the account come in their own ticket.
 export default async function MyAccountPage() {
   const member = await requireMember("/account", "account");
   return (
@@ -38,11 +37,22 @@ export default async function MyAccountPage() {
               </p>
             )}
           </section>
-          <Link href="/privacy" className="card row">
-            นโยบายความเป็นส่วนตัว
-            <Icon name="next" />
-          </Link>
-          <LogoutButton />
+          <nav className="card rows" aria-label="จัดการบัญชี">
+            <Link href="/account/name" className="row">
+              แก้ชื่อที่แสดง
+              <Icon name="next" />
+            </Link>
+            <Link href="/privacy" className="row">
+              นโยบายความเป็นส่วนตัว
+              <Icon name="next" />
+            </Link>
+          </nav>
+          <div className="leave">
+            <LogoutButton />
+            <Link href="/account/delete" className="text-link">
+              ลบบัญชี
+            </Link>
+          </div>
         </div>
       </div>
     </>

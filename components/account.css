@@ -80,7 +80,17 @@
   font-weight: 600; text-decoration: none;
 }
 .row:focus-visible { border-radius: 18px; }
+.rows { padding-block: 10px; }
+.rows .row + .row { border-top: 1px solid var(--line); }
+.leave { display: flex; flex-wrap: wrap; align-items: end; gap: 14px 26px; }
+.leave .text-link { margin-bottom: -4px; }
 .logout { display: grid; gap: 14px; justify-items: start; }
+.account .actions { justify-content: flex-start; margin-top: 20px; }
+.account .note + .field { margin-top: 16px; }
+.results h2 { font-size: 20px; }
+.results ul { display: grid; gap: 8px; margin: 10px 0 0; padding-left: 22px; }
+.account .actions .button:not(.primary) { border-color: var(--line); }
+.button.danger { color: #a3262f; }
 
 .privacy-header { background: var(--sky); border-bottom: 1px solid var(--line); }
 .privacy-header .wrap { display: grid; gap: 20px; padding: 16px 0 24px; }
@@ -101,6 +111,7 @@
 @media (hover: hover) and (pointer: fine) {
   .field input:hover { border-color: var(--blue); }
   .row:hover { border-color: var(--blue); }
+  .rows .row:hover { color: var(--blue); }
   .text-link:hover { text-decoration-thickness: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
