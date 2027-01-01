@@ -14,7 +14,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const newSecret = () => randomBytes(32).toString("base64url");
 export const hash = (secret: string) => createHash("sha256").update(secret).digest("hex");
 
-export type Member = { id: string; display_name: string; username: string | null };
+export type Member = { id: string; display_name: string; username: string | null; is_admin: boolean };
 
 const sessionHash = async () => {
   const secret = (await cookies()).get(SESSION_COOKIE)?.value;

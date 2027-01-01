@@ -173,7 +173,7 @@ test("the district list fits the screen and its buttons are big enough", async (
   await expect(options(page).last()).toBeInViewport();
 });
 
-test("buttons for unfinished features are hidden, and the browser is never asked for a position", async ({ page }) => {
+test("AC-CS-009-1: opening a page never asks for a position, and buttons for unfinished features are hidden", async ({ page }) => {
   await page.addInitScript(() => {
     navigator.geolocation.getCurrentPosition = () => { document.title = "asked"; };
     navigator.geolocation.watchPosition = () => { document.title = "asked"; return 0; };
@@ -181,7 +181,7 @@ test("buttons for unfinished features are hidden, and the browser is never asked
   for (const path of ["/", "/courts"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    for (const name of [/ใกล้ฉัน/, /ใช้ตำแหน่ง/, /ดูก๊วน/, /สร้างก๊วน/, /เข้าสู่ระบบ/]) {
+    for (const name of [/ดูก๊วน/, /สร้างก๊วน/, /เข้าสู่ระบบ/]) {
       await expect(page.getByRole("button", { name }).or(page.getByRole("link", { name }))).toHaveCount(0);
     }
     expect(await page.title()).not.toBe("asked");

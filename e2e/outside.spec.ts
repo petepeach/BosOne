@@ -247,6 +247,59 @@ test("a name chosen in another browser counts here too", async ({ page, browser 
   await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
 });
 
+for (const name of ["LINE", "Google"] as const) {
+  test(`${name}: an account can change its name and be deleted, and the next login starts over`, async ({ page, browser }) => {
+    const who = outsider();
+    await page.goto("/login?next=/account");
+    await use(page, name, who);
+    await save(page);
+    await expect(page).toHaveURL("/account");
+    await page.getByRole("link", { name: "แก้ชื่อที่แสดง" }).click();
+    await field(page, "ชื่อที่แสดง").fill("ชื่อใหม่");
+    await page.getByRole("button", { name: "บันทึก", exact: true }).click();
+    await expect(page).toHaveURL("/account");
+    await expect(page.locator(".who strong")).toHaveText("ชื่อใหม่");
+    const other = await otherBrowser(browser);
+    await other.goto("/login?next=/account");
+    await use(other, name, who);
+    await expect(other.locator(".who strong")).toHaveText("ชื่อใหม่");
+
+    const [{ id }] = await made(who);
+    await page.getByRole("link", { name: "ลบบัญชี" }).click();
+    await field(page, 'พิมพ์ "ลบบัญชี" เพื่อยืนยัน').fill("ลบบัญชี");
+    await page.getByRole("button", { name: "ลบบัญชีของฉัน" }).click();
+    await expect(page).toHaveURL("/");
+    expect(await made(who)).toEqual([]);
+    expect((await db.from("profiles").select("id").eq("id", id).throwOnError()).data).toEqual([]);
+    expect((await db.from("sessions").select("user_id").eq("user_id", id).throwOnError()).data).toEqual([]);
+    await other.goto("/account");
+    await expect(heading(other, "เข้าสู่ระบบ")).toBeVisible();
+    await other.context().close();
+
+    // The same person again: a new account, which asks for a name.
+    await page.goto("/login?next=/account");
+    await use(page, name, who);
+    await expect(heading(page, NAME_PAGE)).toBeVisible();
+    await expect(field(page, "ชื่อที่แสดง")).toHaveValue("Mind Demo");
+    expect((await made(who))[0].id).not.toBe(id);
+  });
+}
+
+test("what was typed to sign up is gone after a login with LINE", async ({ page }) => {
+  const who = person();
+  await signUp(page, who);
+  await page.goto("/signup");
+  await expect(field(page, "Username")).toHaveValue(who.username);
+  await page.goto("/login");
+  await use(page, "LINE", outsider());
+  await save(page);
+  await expect(page).toHaveURL("/");
+  await page.goto("/signup");
+  await expect(page.getByRole("button", { name: "สมัคร", exact: true })).toBeEnabled();
+  await expect(field(page, "Username")).toHaveValue("");
+  expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage }))).not.toContain(who.email);
+});
+
 test("inside the LINE app only the LINE button works", async ({ browser }) => {
   const context = await browser.newContext({ userAgent: LINE_APP, ignoreHTTPSErrors: true });
   const page = await context.newPage();

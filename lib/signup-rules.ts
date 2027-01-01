@@ -10,13 +10,6 @@ export const NAME_FAILED = "บันทึกไม่สำเร็จ ยั
 // The same shape browsers accept in an email field, with a dot required in the domain.
 const EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 
-/** The email as it is saved, and what is wrong with it. */
-export function checkEmail(input: unknown) {
-  const email = typeof input === "string" ? input.trim() : "";
-  const error = !email ? "ใส่อีเมล" : email.length > 254 || !EMAIL.test(email) ? EMAIL_WRONG : undefined;
-  return { email: email.toLowerCase(), error };
-}
-
 /** The name as it is saved, and what is wrong with it. */
 export function checkName(input: unknown) {
   const name = typeof input === "string" ? input.replace(/\p{Cc}/gu, "").trim() : "";
@@ -25,6 +18,13 @@ export function checkName(input: unknown) {
   if (!name.replace(/[\p{C}\p{Z}]/gu, "")) error = "ใส่ชื่อที่แสดง";
   else if ([...name].length > NAME_MAX) error = `ชื่อที่แสดงยาวได้ไม่เกิน ${NAME_MAX} ตัว`;
   return { name, error };
+}
+
+/** The email as it is saved, and what is wrong with it. */
+export function checkEmail(input: unknown) {
+  const email = typeof input === "string" ? input.trim() : "";
+  const error = !email ? "ใส่อีเมล" : email.length > 254 || !EMAIL.test(email) ? EMAIL_WRONG : undefined;
+  return { email: email.toLowerCase(), error };
 }
 
 /** What is wrong with a new password, or nothing. */

@@ -28,6 +28,17 @@ end $$;
 create trigger check_single_login before insert on auth.identities
 for each row execute function public.check_single_login();
 
+-- Someone who agrees at LINE or Google but never gets back to us leaves an unfinished login behind, with their
+-- account and the key LINE or Google gave. Supabase does not remove it together with the account, so we do.
+create function public.forget_unfinished_logins() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from auth.flow_state where user_id = old.id;
+  return old;
+end $$;
+create trigger forget_unfinished_logins after delete on auth.users
+for each row execute function public.forget_unfinished_logins();
+
 -- The LINE or Google account behind a session that has not ended, also before its owner has chosen a name.
 -- Until then there is no profile, so session_member() gives nobody.
 create function public.session_outside_account(p_token_hash text)
@@ -42,6 +53,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 revoke execute on function
-  public.check_account(), public.check_single_login(), public.session_outside_account(text)
+  public.check_account(), public.check_single_login(), public.forget_unfinished_logins(),
+  public.session_outside_account(text)
 from public, anon, authenticated;
 grant execute on function public.session_outside_account(text) to service_role;

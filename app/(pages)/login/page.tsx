@@ -9,6 +9,7 @@ import { WAYS } from "@/lib/outside-login";
 import { getMember, outsideAccount } from "@/lib/server/member";
 import { loginWays } from "@/lib/server/outside";
 import { LoginForm } from "./login-form";
+import { WayLink } from "./way-link";
 
 export const metadata: Metadata = { title: "เข้าสู่ระบบ" };
 
@@ -35,12 +36,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {ways.length > 0 && (
         <div className="ways">
           {ways.map((way) => (
-            // Not a <Link>: that would leave for LINE or Google before anyone presses it.
-            <a key={way} href={withNext(`/login/with/${way}${reason}`, next)} className={`way ${way}`}>
+            <WayLink key={way} href={withNext(`/login/with/${way}${reason}`, next)} className={`way ${way}`}>
               {/* The logos and colours follow the rules of LINE and Google. */}
               <Image src={`/login/${way}.png`} alt="" width={way === "line" ? 44 : 20} height={way === "line" ? 44 : 20} unoptimized loading="eager" />
               เข้าสู่ระบบด้วย {WAYS[way]}
-            </a>
+            </WayLink>
           ))}
           {useBrowser && <p className="soft center">ถ้าจะใช้ Google หรือ Facebook ให้เปิดหน้านี้ในเบราว์เซอร์</p>}
           <p className="or soft">หรือใช้ username</p>

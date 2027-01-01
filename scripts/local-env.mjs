@@ -1,10 +1,13 @@
 // Writes .env.local for the local database that supabase/config.jsonc describes.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const config = readFileSync("supabase/config.jsonc", "utf8");
 const smtpPort = config.match(/"smtp_port":\s*(\d+)/)[1];
 const status = JSON.parse(execFileSync("supabase", ["status", "--output", "json"], { encoding: "utf8" }));
+// This one comes from a person, not from the local database, so it stays.
+const old = existsSync(".env.local") ? readFileSync(".env.local", "utf8") : "";
+const mapKey = old.match(/^GOOGLE_MAPS_EMBED_KEY=(.*)$/m)?.[1] ?? "";
 
 writeFileSync(
   ".env.local",
@@ -20,6 +23,8 @@ LOGIN_WITH=line,google
 TEST_PAGES=yes
 # Only for tests: the page that shows every email sent on this computer.
 MAILBOX_URL=${status.MAILPIT_URL}
+# Empty: the map opens in a new tab. See .env.example.
+GOOGLE_MAPS_EMBED_KEY=${mapKey}
 `,
 );
 console.log(`.env.local now points to ${status.API_URL}. Mailbox: ${status.MAILPIT_URL}`);

@@ -1,20 +1,31 @@
 /* Search row and district field */
 .search-row { position: relative; z-index: 1; display: flex; gap: 9px; margin-top: 24px; max-width: 600px; }
-.field {
+.district-field {
   flex: 1; min-width: 0; min-height: 56px; padding: 8px 16px; border-radius: 99px;
   display: flex; align-items: center; gap: 12px; text-align: left; font-weight: 600; font-size: 17px; user-select: none;
 }
-.field:focus-visible { border-radius: 99px; }
-.field .icon:last-child { margin-left: auto; }
+.district-field:focus-visible { border-radius: 99px; }
+.district-field .icon:last-child { margin-left: auto; }
+.search-row .near-button { flex: none; min-height: 56px; padding-inline: 15px; }
+@media (max-width: 820px) {
+  /* "Finding your position" goes on two lines, so the button keeps its size */
+  .search-row .near-button[aria-disabled="true"] { width: 107px; font-size: 15px; line-height: 1.35; }
+  .search-row .near-button[aria-disabled="true"] .icon { display: none; }
+}
 
 /* Court cards */
 .result-title:focus { outline: none; }
 .courts { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.court { display: grid; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.court { position: relative; display: grid; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
 .court-picture { position: relative; min-height: 128px; border-bottom: 1px solid var(--line); }
 .court-picture img { object-fit: cover; }
 .court-text { min-width: 0; padding: 15px 18px 12px; }
 .court h3 { font-size: 21px; font-weight: 600; line-height: 1.28; }
+/* The whole card is the link. The padding makes the name itself tall enough to press without moving anything. */
+.court h3 a { display: inline-block; max-width: 100%; margin: -9px 0; padding: 9px 0; text-decoration: none; }
+.court h3 a::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; }
+.court h3 a:focus-visible { outline-offset: -3px; }
+.court:has(a:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; }
 .court p, .court h3 { overflow-wrap: anywhere; }
 .court-hours { display: flex; gap: 8px; margin-top: 8px; }
 .court-hours .icon { margin-top: 3px; }
@@ -71,12 +82,14 @@
 
 @media (hover: hover) and (pointer: fine) {
   .picker-list > button:hover { background: var(--sky); }
+  .court:hover { border-color: var(--blue); }
 }
 @media (max-width: 1023px) {
   html:has(.picker[open]) { overflow: hidden; }
 }
 @media (min-width: 821px) {
-  .field { min-height: 60px; padding-inline: 22px; font-size: 18px; }
+  .search-row { gap: 12px; }
+  .district-field, .search-row .near-button { min-height: 60px; padding-inline: 22px; font-size: 18px; }
   .court { grid-template-columns: 300px minmax(0, 1fr) minmax(180px, auto); border-radius: 18px; }
   .court-picture { min-height: 190px; border-bottom: 0; border-right: 1px solid var(--line); }
   .court-text { padding: 20px 24px; }

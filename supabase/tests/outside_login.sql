@@ -1,9 +1,10 @@
 begin;
-select plan(15);
+select plan(17);
 
 select ok(not has_function_privilege(r, f, 'execute'), r || ' cannot run ' || f)
 from unnest(array['anon', 'authenticated']) r,
-  unnest(array['public.session_outside_account(text)', 'public.check_account()', 'public.check_single_login()']) f;
+  unnest(array['public.session_outside_account(text)', 'public.check_account()', 'public.check_single_login()',
+    'public.forget_unfinished_logins()']) f;
 
 create function pg_temp.outside(provider text, address text, given jsonb) returns uuid language sql as $$
   insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)

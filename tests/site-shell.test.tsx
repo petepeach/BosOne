@@ -38,7 +38,7 @@ describe("menu", () => {
     }
   });
 
-  it.each(["/login", "/forgot", "/forgot/link"])("marks the account button on %s", (path) => {
+  it.each(["/login", "/forgot", "/forgot/link", "/admin/courts", "/admin/courts/12", "/account/name"])("marks the account button on %s", (path) => {
     pathname = path;
     render(<SiteShell>page</SiteShell>);
     for (const nav of screen.getAllByRole("navigation")) {
@@ -47,9 +47,20 @@ describe("menu", () => {
   });
 
   it("marks nothing on a page that is not in the menu", () => {
-    pathname = "/courts/wrong";
-    const { container } = render(<SiteShell>page</SiteShell>);
-    expect(container.querySelector("[aria-current]")).toBeNull();
+    for (pathname of ["/wrong", "/courts-wrong"]) {
+      const { container } = render(<SiteShell>page</SiteShell>);
+      expect(container.querySelector("[aria-current]")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("marks the court list on the page of one court", () => {
+    pathname = "/courts/12";
+    render(<SiteShell items={allReady}>page</SiteShell>);
+    for (const nav of screen.getAllByRole("navigation")) {
+      const current = within(nav).getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
+      expect(current.map((a) => a.textContent)).toEqual(["สนาม"]);
+    }
   });
 
   it("uses only the top bar on the home page, and Escape closes it", () => {

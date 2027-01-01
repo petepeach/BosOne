@@ -1,7 +1,11 @@
 "use server";
 
-import { checkEmail, checkName, checkSignup, NAME_FAILED, passwordError, type SignupErrors, type SignupField } from "@/lib/signup-rules";
-import { safePath, withNext } from "@/lib/return-to";
+import {
+  checkEmail, checkName, checkSignup, NAME_FAILED, passwordError, type SignupErrors, type SignupField,
+} from "@/lib/signup-rules";
+import { loginPath, safePath, withNext } from "@/lib/return-to";
+import { saveName } from "@/lib/server/account";
+import { getMember } from "@/lib/server/member";
 import { chooseName } from "@/lib/server/outside";
 import * as reset from "@/lib/server/reset";
 import * as signup from "@/lib/server/signup";
@@ -14,10 +18,12 @@ export type FormResult<Field extends string = SignupField> = {
   done?: boolean;
   /** The page to open next. */
   next?: string;
-  /** Load `next` as a new page in place of this one: who is logged in has changed. */
+  /** Load `next` as a new page in place of this one: who is logged in, or their name, has changed. */
   fresh?: boolean;
   /** Login ended while filling in the form: keep what was typed until the person is back. */
   keep?: boolean;
+  /** A question to answer before this can be saved. */
+  confirm?: string;
 };
 
 const log = (what: string, error: unknown) =>
@@ -71,6 +77,21 @@ export async function saveFirstName(form: FormData): Promise<FormResult<"display
     return { next: next ?? "/", fresh: true };
   } catch (error) {
     log("Saving a first name failed:", error);
+    return { message: NAME_FAILED };
+  }
+}
+
+export async function changeName(form: FormData): Promise<FormResult<"displayName">> {
+  const { name, error } = checkName(form.get("displayName"));
+  try {
+    const member = await getMember();
+    if (!member) return { next: loginPath("/account/name", "account"), keep: true };
+    if (error) return { errors: { displayName: error } };
+    await saveName(member.id, name);
+    // As a new page, so that Back does not return to this form or to the old name.
+    return { next: "/account", fresh: true };
+  } catch (error) {
+    log("Saving a name failed:", error);
     return { message: NAME_FAILED };
   }
 }
