@@ -58,7 +58,7 @@ insert into fs values ('public.add_guest(uuid,uuid,uuid,text,uuid[])'), ('public
   ('public.edit_group(uuid,uuid,timestamptz,text,bigint,date,text,numeric,text,jsonb,uuid[])'), ('public.cancel_group(uuid,uuid)');
 select ok(not has_function_privilege(r, f, 'execute'), r || ' cannot run ' || f) from unnest(array['anon', 'authenticated']) r, fs;
 select ok(has_function_privilege('service_role', f, 'execute'), 'the server can run ' || f) from fs;
-select ok(not has_function_privilege('service_role', f, 'execute'), 'the server cannot run ' || f || ', which does not ask who it is for')
+select ok(has_function_privilege('service_role', f, 'execute'), 'the website from before can still run ' || f)
 from unnest(array['public.edit_group(uuid,timestamptz,text,bigint,date,text,numeric,text,jsonb,uuid[])', 'public.cancel_group(uuid)']) f;
 
 -- Nobody else

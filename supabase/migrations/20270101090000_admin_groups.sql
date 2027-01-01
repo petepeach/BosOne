@@ -1,6 +1,6 @@
 -- Admin can change every group, like its organizer.
--- The database now checks too who changes a group. The server can only call the functions below, which take the person
--- (from the login, never from what was sent) and then run the same function as before, with the same rules for everyone.
+-- The database now checks too who changes a group. The functions below take the person (from the login, never from what
+-- was sent) and then run the same function as before, with the same rules for everyone.
 
 -- Locks a group for a change by this person, or refuses. Like every change, it locks the group first. Who is Admin is
 -- read after that, so someone who lost the rights while waiting is refused.
@@ -55,11 +55,8 @@ begin
   return public.cancel_group(p_group);
 end $$;
 
--- The functions without a person do not check who asks, so not even the server may call them any more.
-revoke execute on function
-  public.add_guest(uuid, uuid, text, uuid[]), public.remove_person(uuid, uuid, boolean), public.add_back(uuid, uuid, uuid),
-  public.edit_group(uuid, timestamptz, text, bigint, date, text, numeric, text, jsonb, uuid[]), public.cancel_group(uuid)
-from service_role;
+-- The functions without a person do not check who asks. The server may still call them, only because the website from before
+-- this migration does, after its own check. A later migration takes that right away, once that website is gone.
 revoke execute on function
   public.lock_managed_group(uuid, uuid), public.add_guest(uuid, uuid, uuid, text, uuid[]),
   public.remove_person(uuid, uuid, uuid, boolean), public.add_back(uuid, uuid, uuid, uuid),

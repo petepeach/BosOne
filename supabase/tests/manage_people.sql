@@ -69,7 +69,7 @@ create function pg_temp.state(who int, n text) returns text language sql as $$
 select ok(not has_function_privilege(r, f, 'execute'), r || ' cannot run ' || f)
 from unnest(array['anon', 'authenticated']) r, unnest(array['public.closed_periods(uuid,uuid[])',
   'public.add_guest(uuid,uuid,text,uuid[])', 'public.remove_person(uuid,uuid,boolean)', 'public.add_back(uuid,uuid,uuid)']) f;
-select ok(not has_function_privilege('service_role', f, 'execute'), 'the server cannot run ' || f || ', which does not ask who it is for')
+select ok(has_function_privilege('service_role', f, 'execute'), 'the server can run ' || f)
 from unnest(array['public.add_guest(uuid,uuid,text,uuid[])', 'public.remove_person(uuid,uuid,boolean)', 'public.add_back(uuid,uuid,uuid)']) f;
 select ok(not has_table_privilege(r, x, 'select, insert, update, delete'), r || ' cannot touch ' || x)
 from unnest(array['anon', 'authenticated']) r, unnest(array['public.group_guests', 'public.group_removed']) x;
