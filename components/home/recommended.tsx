@@ -1,34 +1,25 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { TryAgain } from "@/components/try-again";
 import { getCourts } from "@/lib/court-data";
 import { recommend, type Court } from "@/lib/courts";
-import { CourtPanels } from "./court-panels";
+import { COURTS_ID } from "./courts-section";
+import { HomeCourts } from "./home-courts";
 
-/** Recommended courts. When they cannot be loaded, the rest of the home page still works. */
+/** Five courts. When they cannot be loaded, the rest of the home page still works. */
 export async function Recommended() {
   await connection(); // read the courts on every visit, not when the app is built
   let courts: Court[] | null = null;
   try {
-    courts = recommend(await getCourts());
+    courts = await getCourts();
   } catch (error) {
     console.error(error);
   }
   if (courts?.length === 0) return null;
 
   return (
-    <section className="recommended">
+    <section id={COURTS_ID} className="recommended">
       {courts ? (
-        <>
-          <div className="wrap recommended-head">
-            <h2>สนามแนะนำในกรุงเทพฯ</h2>
-            <Link href="/courts" className="button">
-              ดูสนามทั้งหมด
-            </Link>
-          </div>
-          <CourtPanels courts={courts} />
-          <p className="wrap picture-note">ภาพวาดประกอบ ไม่ใช่ภาพสนามจริง</p>
-        </>
+        <HomeCourts recommended={recommend(courts)} located={courts.filter((court) => court.latitude !== null)} />
       ) : (
         <div className="wrap recommended-failed" role="alert">
           <h2>โหลดข้อมูลไม่สำเร็จ</h2>
@@ -41,7 +32,7 @@ export async function Recommended() {
 
 export function RecommendedLoading() {
   return (
-    <section className="recommended">
+    <section id={COURTS_ID} className="recommended">
       <p role="status" className="sr-only">
         กำลังโหลด
       </p>

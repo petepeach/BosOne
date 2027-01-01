@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { accounts, db, field, fill, heading, invalid, links, logIn, member, otherBrowser, person, signUp } from "./people";
+import { accounts, db, field, fill, heading, invalid, links, logIn, member, otherBrowser, person, resetLinks, signUp } from "./people";
 import { menu, pageWidth, tooSmall } from "./helpers";
 
 const NAME = "ชื่อที่แสดง";
@@ -133,6 +133,45 @@ test("AC-LG-014-3 and 6: the account is gone everywhere, on every device", async
   await expect(page.getByText("username หรือรหัสผ่านไม่ถูกต้อง ลองอีกครั้ง")).toBeVisible();
   // Someone may sign up with the same username and email.
   await signUp(page, who);
+});
+
+test("AC-LG-014-6: nothing is left of a link for a new password, and the link is dead", async ({ page }) => {
+  const who = await member();
+  await page.goto("/forgot");
+  await field(page, "อีเมล").fill(who.email);
+  await button(page, "ส่งลิงก์").click();
+  await expect.poll(() => resetLinks(who.email)).toHaveLength(1);
+  const [{ id }] = await accounts(who);
+  const left = async () => [
+    (await db.from("reset_links").select("token_hash").eq("username_id", id).throwOnError()).data!.length,
+    (await db.from("email_sends").select("email").like("email", `%${who.email}`).throwOnError()).data!.length,
+  ];
+  expect(await left()).toEqual([1, 1]);
+
+  await open(page, who, "/account/delete");
+  await field(page, CONFIRM).fill("ลบบัญชี");
+  await button(page, "ลบบัญชีของฉัน").click();
+  await expect(page).toHaveURL("/");
+  expect(await left()).toEqual([0, 0]);
+  await page.goto((await resetLinks(who.email))[0]);
+  await expect(heading(page, "ลิงก์นี้ใช้ไม่ได้แล้ว")).toBeVisible();
+});
+
+test("an Admin can delete their account, and the courts stay", async ({ page }) => {
+  const who = await member();
+  await db.from("profiles").update({ is_admin: true }).eq("id", who.id).throwOnError();
+  await open(page, who);
+  await expect(link(page, "ดูแลข้อมูลสนาม")).toBeVisible();
+  await expect(link(page, "แก้ชื่อที่แสดง")).toBeVisible();
+  await link(page, "ลบบัญชี").click();
+  await field(page, CONFIRM).fill("ลบบัญชี");
+  await button(page, "ลบบัญชีของฉัน").click();
+  await expect(page).toHaveURL("/");
+  expect(await nameOf(who.id)).toBeUndefined();
+  await page.goto("/courts");
+  await expect(page.locator(".court").first()).toBeVisible();
+  await page.goto("/admin/courts");
+  await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
 });
 
 test("AC-LG-014-7: when deleting fails nothing changes, and trying again works", async ({ page, context }) => {

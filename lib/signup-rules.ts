@@ -20,12 +20,27 @@ export function checkName(input: unknown) {
   return { name, error };
 }
 
+/** The email as it is saved, and what is wrong with it. */
+export function checkEmail(input: unknown) {
+  const email = typeof input === "string" ? input.trim() : "";
+  const error = !email ? "ใส่อีเมล" : email.length > 254 || !EMAIL.test(email) ? EMAIL_WRONG : undefined;
+  return { email: email.toLowerCase(), error };
+}
+
+/** What is wrong with a new password, or nothing. */
+export function passwordError(password: string) {
+  if (!password) return "ใส่รหัสผ่าน";
+  if ([...password].length < 8) return "รหัสผ่านต้องมีอย่างน้อย 8 ตัว";
+  // The password store cannot hold more than 72 bytes.
+  if (new TextEncoder().encode(password).length > 72) return "รหัสผ่านยาวเกินไป ลองใช้รหัสที่สั้นลง";
+}
+
 /** Checks the sign up form. Returns the values as they are saved, or a message for each wrong field. */
 export function checkSignup(input: Record<SignupField, unknown>) {
   const text = (value: unknown) => (typeof value === "string" ? value : "");
   const username = text(input.username).trim();
   const { name: displayName, error: wrongName } = checkName(input.displayName);
-  const email = text(input.email).trim();
+  const { email, error: wrongEmail } = checkEmail(input.email);
   const password = text(input.password);
   const errors: SignupErrors = {};
 
@@ -35,16 +50,12 @@ export function checkSignup(input: Record<SignupField, unknown>) {
 
   if (wrongName) errors.displayName = wrongName;
 
-  if (!email) errors.email = "ใส่อีเมล";
-  else if (email.length > 254 || !EMAIL.test(email)) errors.email = EMAIL_WRONG;
-
-  if (!password) errors.password = "ใส่รหัสผ่าน";
-  else if ([...password].length < 8) errors.password = "รหัสผ่านต้องมีอย่างน้อย 8 ตัว";
-  // The password store cannot hold more than 72 bytes.
-  else if (new TextEncoder().encode(password).length > 72) errors.password = "รหัสผ่านยาวเกินไป ลองใช้รหัสที่สั้นลง";
+  if (wrongEmail) errors.email = wrongEmail;
+  const wrongPassword = passwordError(password);
+  if (wrongPassword) errors.password = wrongPassword;
 
   return {
-    values: { username: username.toLowerCase(), displayName, email: email.toLowerCase(), password },
+    values: { username: username.toLowerCase(), displayName, email, password },
     errors,
   };
 }

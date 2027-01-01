@@ -4,6 +4,7 @@ import "@/components/account.css";
 import { Icon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import { ReloadOnReturn } from "@/components/reload-on-return";
+import { ADMIN_COURTS } from "@/lib/admin-courts";
 import { requireMember } from "@/lib/server/member";
 import { initial } from "@/lib/initial";
 import { LogoutButton } from "./logout-button";
@@ -38,6 +39,12 @@ export default async function MyAccountPage() {
             )}
           </section>
           <nav className="card rows" aria-label="จัดการบัญชี">
+            {member.is_admin && (
+              <Link href={ADMIN_COURTS} className="row">
+                ดูแลข้อมูลสนาม
+                <Icon name="next" />
+              </Link>
+            )}
             <Link href="/account/name" className="row">
               แก้ชื่อที่แสดง
               <Icon name="next" />

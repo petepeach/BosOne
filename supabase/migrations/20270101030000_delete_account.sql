@@ -13,7 +13,8 @@ begin
   delete from auth.audit_log_entries
   where payload ->> 'actor_id' = p_user::text or payload -> 'traits' ->> 'user_id' = p_user::text
     or lower(payload ->> 'actor_username') = address or lower(payload -> 'traits' ->> 'user_email') = address;
-  delete from public.email_sends where email = address;
+  -- Emails for a new password are counted under their own name, see lib/server/reset.ts.
+  delete from public.email_sends where email in (address, 'reset:' || address);
   -- Usernames that were reserved by signing up again with this email
   delete from public.usernames where email = address and user_id is null;
   delete from auth.users where id = p_user;

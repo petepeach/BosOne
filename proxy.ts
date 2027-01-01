@@ -8,7 +8,10 @@ import { SESSION_COOKIE } from "@/lib/session-cookie";
  * Only for opening a page: what an open form sends to the same address gets its answer from the server action.
  * It is not the lock. A cookie proves nothing, so the page still calls `requireMember()`.
  */
-const reasons: [path: RegExp, reason: LoginReason][] = [[/^\/account(\/|$)/, "account"]];
+const reasons: [path: RegExp, reason?: LoginReason][] = [
+  [/^\/account(\/|$)/, "account"],
+  [/^\/admin(\/|$)/],
+];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -17,4 +20,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.redirect(new URL(loginPath(pathname + search, page[1]), request.url));
 }
 
-export const config = { matcher: ["/account/:path*"] };
+export const config = { matcher: ["/account/:path*", "/admin/:path*"] };
