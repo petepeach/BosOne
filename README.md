@@ -111,7 +111,7 @@ Set this up in the Supabase project, after its migrations have run:
 - `lib/signup-limits.ts` when an unconfirmed account is removed, and how many emails an address gets in a day
 - `lib/court-form.ts` the rules for what Admin types about a court, and the one form in which phone numbers and opening hours are kept. The database checks them again
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
-- `lib/opening-hours.ts` reads when a court closes from its text. The group form and the server both use it
+- `lib/opening-hours.ts` reads from its text when a court opens and closes. The group form and the server both use it
 - `lib/group-rules.ts` the rules for a group and its periods. The database checks them again
 - `lib/outside-login.ts` and `lib/server/outside.ts` log in with LINE and Google. `scripts/pretend-login.mjs` plays them on your computer
 - `lib/server/reset.ts` the links for a new password. It answers the same for every email address

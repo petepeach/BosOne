@@ -15,7 +15,8 @@ import { addDays, formatThaiDay } from "@/lib/thai-date";
 
 const FAILED = "สร้างก๊วนไม่สำเร็จ ลองอีกครั้ง";
 const DRAFT = "new-group";
-const DAYS = 60;
+/** How far ahead a group can be: today, and up to this many days later */
+const DAYS_AHEAD = 60;
 // Made once, so typing does not build these long lists again
 const startOptions = TIMES.map((time) => <option key={time}>{time}</option>);
 const endOptions = END_TIMES.map((time) => <option key={time}>{time}</option>);
@@ -92,7 +93,7 @@ export function GroupForm({ courts, owner, today, start, create }: Props) {
 
   const dayOptions = useMemo(
     () =>
-      Array.from({ length: DAYS }, (_, i) => addDays(today, i)).map((day) => (
+      Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => addDays(today, i)).map((day) => (
         <option key={day} value={day}>
           {formatThaiDay(day)}
         </option>

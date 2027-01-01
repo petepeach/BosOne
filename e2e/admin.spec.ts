@@ -316,7 +316,7 @@ test("a court form that was kept is never shown to another person in the same ta
   }
 });
 
-test("AC-GS-003-7, 8 and 11: a group follows the opening hours that Admin saved on the page", async ({ page }) => {
+test("AC-GS-003-7, 8, 11 and 12: a group follows the opening hours that Admin saved on the page", async ({ page }) => {
   await open(page, "/admin/courts/new");
   await fillNeeded(page);
   await field(page, "เวลาเปิด").fill("จันทร์-ศุกร์ 10.00-23.00 น., เสาร์ 9:00-22:00"); // closed on Sundays
@@ -343,6 +343,15 @@ test("AC-GS-003-7, 8 and 11: a group follows the opening hours that Admin saved 
   await expect(tooLate("22:00")).toHaveCount(0);
   await end.selectOption("23:30");
   await expect(tooLate("23:00")).toBeVisible();
+
+  const start = field(page, "เวลาเริ่ม");
+  await start.selectOption("09:30"); // opens at 10:00 on Mondays, at 9:00 on Saturdays
+  const notOpen = page.getByText("สนามเปิด 10:00 น. เลือกเวลาเริ่มตั้งแต่เวลานี้");
+  await expect(notOpen).toBeVisible();
+  await day.selectOption(saturday);
+  await expect(notOpen).toHaveCount(0);
+  await day.selectOption(after(2));
+  await start.selectOption("19:00");
 
   // Admin changes the hours while the form is open: the system uses the new ones
   await end.selectOption("23:00");

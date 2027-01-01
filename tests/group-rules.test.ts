@@ -73,6 +73,21 @@ describe("the group form", () => {
     expect(endAt(hours, "23:00", "2027-01-08")).toEqual({});
   });
 
+  it("AC-GS-003-12: no period starts before the court opens on that day", () => {
+    const startAt = (openingHours: string | null, start: string, date = "2027-01-09") =>
+      checkGroup(form({ date, periods: [period(start, "20:00")] }), { openingHours, now: NOW }).errors;
+    const notOpen = (time: string) => ({ periods: [{ start: `สนามเปิด ${time} น. เลือกเวลาเริ่มตั้งแต่เวลานี้` }] });
+    const hours = "จ.-ศ. 10:00–23:00, ส.-อา. 09:00–22:00";
+    expect(startAt(hours, "08:30")).toEqual(notOpen("09:00"));
+    expect(startAt(hours, "09:00")).toEqual({});
+    expect(startAt(hours, "09:30", "2027-01-08")).toEqual(notOpen("10:00"));
+    expect(startAt(hours, "10:00", "2027-01-08")).toEqual({});
+    expect(startAt(null, "00:00")).toEqual({});
+    expect(startAt("โทรสอบถาม", "00:00")).toEqual({});
+    const second = checkGroup(form({ periods: [period("19:00", "20:00"), period("06:00", "07:00")] }), { openingHours: hours });
+    expect(second.errors).toEqual({ periods: [{}, ...notOpen("09:00").periods] });
+  });
+
   it("AC-GS-003-11: a day on which the court is closed", () => {
     const onlyDate = { date: "สนามปิดในวันที่เลือก เลือกวันอื่น" };
     expect(endAt("จ.-ศ. 10:00–23:00", "20:00", "2027-01-09")).toEqual(onlyDate);
