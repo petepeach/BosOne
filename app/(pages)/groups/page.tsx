@@ -14,7 +14,7 @@ export default async function GroupsPage() {
   const days = [...new Set(groups.map(({ date }) => date))];
   return (
     <>
-      <div className="page-header groups-header">
+      <div className={groups.length ? "page-header groups-header" : "page-header groups-header bare"}>
         <div className="wrap">
           <div>
             <h1>ก๊วนที่เปิดรับ</h1>

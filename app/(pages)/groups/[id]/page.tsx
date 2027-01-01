@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import "@/components/account.css";
 import { BackButton } from "@/components/back-button";
+import { CourtLink } from "@/components/courts/court-link";
 import { PeopleList } from "@/components/groups/people-list";
 import { PeriodRow } from "@/components/groups/period-row";
 import { Icon } from "@/components/icons";
@@ -28,9 +29,9 @@ export default async function GroupPage({ params }: PageProps<"/groups/[id]">) {
   const { group, inside, mine, canManage } = details;
   const several = group.periods.length > 1;
   const court = (
-    <Link href={`/courts/${group.court.id}`} prefetch={false} className="text-link">
+    <CourtLink id={group.court.id} className="text-link">
       {group.court.name}
-    </Link>
+    </CourtLink>
   );
   return (
     <>

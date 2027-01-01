@@ -1,6 +1,7 @@
 // Log in with LINE and Google, played by scripts/pretend-login.mjs behind the real login service of Supabase.
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { makeGroup, members } from "./group-data";
 import { menu, pageWidth, tooSmall } from "./helpers";
 import { BROKEN, accounts, db, field, heading, invalid, links, logIn, member, otherBrowser, person, signUp } from "./people";
 
@@ -61,6 +62,31 @@ for (const name of ["LINE", "Google"] as const) {
     const [account, ...more] = await made(who);
     expect(more).toEqual([]);
     expect(account.email ?? "").toBe("");
+  });
+}
+
+for (const name of ["LINE", "Google"] as const) {
+  test(`AC-GS-008-2: someone from ${name} sees the names of a group only when they are in it`, async ({ page }) => {
+    const [organizer] = await members("ต้นลับ");
+    const group = await makeGroup(organizer, { contact: "secret-contact" });
+    const who = outsider();
+    await page.goto(`/login?next=/groups/${group.id}`);
+    await use(page, name, who);
+    await field(page, "ชื่อที่แสดง").fill("มายด์");
+    await save(page);
+    await expect(heading(page, group.name)).toBeVisible();
+    await expect(page.getByText("เข้าร่วมแล้วจึงเห็นรายชื่อและช่องทางติดต่อ")).toBeVisible();
+    const sent = async () => (await (await page.request.get(`/groups/${group.id}`)).text())
+      + (await (await page.request.get(`/groups/${group.id}`, { headers: { RSC: "1" } })).text());
+    const html = await sent();
+    for (const secret of ["ต้นลับ", "secret-contact", organizer.id]) expect(html).not.toContain(secret);
+
+    const [{ id }] = await made(who);
+    const period = await db.from("group_periods").select("id").eq("group_id", group.id).single().throwOnError();
+    await db.from("group_people").insert({ period_id: period.data.id, user_id: id }).throwOnError();
+    await page.reload();
+    await expect(page.locator(".people li")).toHaveText(["ตต้นลับคนจัดก๊วน", "มมายด์คุณ"]);
+    expect(await sent()).toContain("secret-contact");
   });
 }
 
