@@ -110,6 +110,8 @@ test("AC-CS-019-5: nothing moves when the device asks for less motion", async ({
   await page.goto("/");
   await expect(heading(page, HOME_TITLE)).toBeVisible();
   await expect.poll(() => running(page)).toBe(0);
+  await expect(page.locator(".stage")).toHaveAttribute("data-moved", "false"); // the script has run
+  await expect(page.locator(".layer.colour")).toHaveCSS("clip-path", "none"); // the whole drawing has colour
   await expect(page.getByRole("button", { name: "หยุดภาพเคลื่อนไหว" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "บริการของ BOS" })).toBeVisible();
 });
@@ -134,6 +136,95 @@ test("the drawing gets its colour while scrolling, and starts in the right place
   await page.evaluate(() => window.scrollTo(0, window.innerHeight * 1.5));
   await expect.poll(async () => (await circle(page)).width).toBeGreaterThan(first.width * 2);
   await expect(page.getByRole("button", { name: "เลื่อนลง" })).toBeHidden();
+});
+
+test("nothing in the opening moves when the bars of a phone's browser come and go, and the drawing fills the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 760 });
+  await page.goto("/");
+  await scriptReady(page);
+  const look = () =>
+    page.evaluate(() => {
+      const box = (selector: string) => {
+        const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round);
+      };
+      const circle = getComputedStyle(document.querySelector(".layer.colour")!).clipPath;
+      return { circle, ring: box(".ring"), panda: box(".colour .panda-pal"), title: box("h1"), buttons: box(".stage-buttons"), scroll: Math.round(scrollY) };
+    });
+  // How far the stage and the floor of both drawings are short of the bottom of the screen.
+  const short = () =>
+    page.evaluate(() =>
+      [".stage", ".pencil .scene-box.tall", ".colour .scene-box.tall"].map((selector) =>
+        Math.max(0, Math.round(innerHeight - document.querySelector(selector)!.getBoundingClientRect().bottom)),
+      ),
+    );
+  const resized = (height: number) =>
+    page.evaluate((h) => new Promise<void>((done) => {
+      const wait = () => (innerHeight === h ? requestAnimationFrame(() => requestAnimationFrame(() => done())) : requestAnimationFrame(wait));
+      wait();
+    }), height);
+  await page.getByRole("button", { name: "หยุดภาพเคลื่อนไหว" }).first().click(); // the panda moves a little by itself
+  for (const scroll of [0, 300, 500, 900]) {
+    await page.evaluate((y) => new Promise<void>((done) => {
+      scrollTo(0, y);
+      requestAnimationFrame(() => requestAnimationFrame(() => done()));
+    }), scroll);
+    const before = await look();
+    for (const height of [850, 760]) {
+      await page.setViewportSize({ width: 440, height });
+      await resized(height);
+      expect(await look(), `${height} px high, scrolled ${scroll}`).toEqual(before);
+      expect(await short(), `${height} px high, scrolled ${scroll}`).toEqual([0, 0, 0]);
+    }
+  }
+  // Another width is another screen, such as a phone that was turned.
+  await page.evaluate(() => scrollTo(0, 0));
+  const upright = await look();
+  await page.setViewportSize({ width: 850, height: 440 });
+  await expect.poll(async () => (await look()).circle).not.toBe(upright.circle);
+  expect(await page.locator(".stage").evaluate((e) => e.clientHeight)).toBe(440);
+});
+
+test("the bars of a phone's browser cover no button, only the spare floor of the drawing", async ({ page, browser }) => {
+  // A test browser has no such bars. So say in the style sheet that they cover 100 px.
+  await page.route(/\.css/, async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replaceAll("100svh", "calc(100lvh - 100px)") });
+  });
+  await page.goto("/");
+  const screen = page.viewportSize()!.height;
+  for (const button of [page.getByRole("button", { name: "เลื่อนลง" }), page.locator(".stage .pause")]) {
+    const { y, height } = (await button.boundingBox())!;
+    expect(Math.abs(screen - 100 - 20 - (y + height))).toBeLessThan(2);
+  }
+  expect(await page.locator(".stage").evaluate((e) => e.clientHeight)).toBe(screen);
+  // The picture is the same as on a screen that is 100 px lower.
+  const ring = async (p: Page) => {
+    await scriptReady(p);
+    return p.locator(".ring").evaluate((e) => {
+      const { x, y, width } = e.getBoundingClientRect();
+      return [x, y, width].map(Math.round);
+    });
+  };
+  const lower = await browser.newContext({ viewport: { width: page.viewportSize()!.width, height: screen - 100 } });
+  const other = await lower.newPage();
+  await other.goto(page.url());
+  expect(await ring(page)).toEqual(await ring(other));
+  await lower.close();
+});
+
+test("the scroll changes only the circle, so that Safari keeps up", async ({ page }) => {
+  await page.goto("/");
+  await scriptReady(page);
+  // Each on its own layer: otherwise Safari draws the pencil lines again for every frame.
+  for (const part of [".layer.pencil", ".layer.colour", ".ring"]) await expect(page.locator(part)).toHaveCSS("will-change", "transform");
+  const styles = () => page.locator(".hero, .stage, .layer.pencil").evaluateAll((all) => all.map((e) => e.getAttribute("style")));
+  const before = await styles();
+  const circle = () => page.locator(".layer.colour").evaluate((e) => getComputedStyle(e).clipPath);
+  const first = await circle();
+  await page.evaluate(() => scrollTo(0, innerHeight));
+  await expect.poll(circle).not.toBe(first);
+  expect(await styles()).toEqual(before);
 });
 
 test("the button in the opening goes to the districts", async ({ page }) => {

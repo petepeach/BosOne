@@ -8,19 +8,24 @@ import { NearButton, useSharedNear } from "@/components/near";
 import { useReady } from "@/components/use-ready";
 import { DISTRICTS } from "@/lib/districts";
 import { COURTS_ID, focusCourtsTitle } from "./courts-section";
-import { scene } from "./scene";
+import { scene, SPARE } from "./scene";
 
 // Where the circle starts in each drawing: its centre, the drawing's size and the radius.
 const TALL = { x: 490, y: 1100, width: 800, height: 1500, radius: 242 };
 const WIDE = { x: 1180, y: 690, width: 1600, height: 900, radius: 250 };
 const WIDE_QUERY = "(min-aspect-ratio: 4/5)"; // the same as in home.css
+const COMPUTER = 1024; // from this width a new height is a new window size, not the bars of a phone
 
-/** The circle of colour grows with the scroll, until the whole pencil drawing has colour. */
-function paint(hero: HTMLElement, stage: HTMLElement) {
-  const { clientWidth: width, clientHeight: height } = stage;
+type Place = { art: typeof TALL; width: number; tall: number; scale: number; x: number; y: number; start: number; whole: number; travel: number };
+
+/** Where everything is on this screen. Only a new screen size changes it, not the scroll. */
+function measure(hero: HTMLElement, stage: HTMLElement, last?: Place) {
+  const width = stage.clientWidth;
+  const height = parseFloat(getComputedStyle(stage).minHeight) || stage.clientHeight; // the screen while the bars of a phone's browser show
   const art = window.matchMedia(WIDE_QUERY).matches ? WIDE : TALL;
-  const scrolled = -hero.getBoundingClientRect().top / Math.max(1, hero.offsetHeight - height);
-  const step = Math.min(1, Math.max(0, scrolled) / 0.86);
+  // The same width with a little more or less height: the bars of a phone's browser came or went, so nothing may move.
+  const sameScreen = last && last.art === art && last.width === width && width < COMPUTER;
+  if (sameScreen && Math.abs(height - last.tall) <= SPARE * last.scale) return last;
   const scale = Math.max(width / art.width, height / art.height);
   const middle = (width - art.width * scale) / 2;
   // The panda is on the right of the wide drawing. A narrow window shows more of that side, up to 1440.
@@ -28,10 +33,27 @@ function paint(hero: HTMLElement, stage: HTMLElement) {
   const x = left + art.x * scale;
   const y = height - (art.height - art.y) * scale;
   const whole = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + 8;
-  const start = art.radius * scale;
-  stage.style.setProperty("--x", `${x}px`);
-  stage.style.setProperty("--y", `${y}px`);
-  stage.style.setProperty("--r", `${start + (whole - start) * step * step * (3 - 2 * step)}px`);
+  hero.style.setProperty("--tall", `${height}px`);
+  // home.css has the same sums, and only a scrollbar makes them differ. Setting them without need draws the pencil lines again.
+  const now = getComputedStyle(stage);
+  for (const [name, value] of [["--x", x], ["--y", y]] as const) {
+    const off = Math.abs(parseFloat(now.getPropertyValue(name)) - value);
+    if (!(off < 0.5)) stage.style.setProperty(name, `${value}px`); // also when an old browser cannot tell
+  }
+  return { art, width, tall: height, scale, x, y, start: art.radius * scale, whole, travel: Math.max(1, hero.offsetHeight - stage.clientHeight) };
+}
+
+/**
+ * The circle of colour grows with the scroll, until the whole pencil drawing has colour.
+ * It sets the size on the two parts that change. A CSS variable on the stage would make Safari redo the styles of the whole drawing.
+ */
+function paint(hero: HTMLElement, stage: HTMLElement, { x, y, start, whole, travel }: Place) {
+  const scrolled = -hero.getBoundingClientRect().top / travel;
+  const step = Math.min(1, Math.max(0, scrolled) / 0.86);
+  const r = start + (whole - start) * step * step * (3 - 2 * step);
+  stage.querySelector<HTMLElement>(".layer.colour")!.style.clipPath = `circle(${r}px at ${x}px ${y}px)`;
+  const ring = stage.querySelector<HTMLElement>(".ring")!;
+  ring.style.width = ring.style.height = `${r * 2}px`;
   stage.dataset.moved = String(scrolled > 0.04);
   stage.dataset.done = String(step > 0.97);
 }
@@ -74,10 +96,13 @@ export function Opening() {
 
   useEffect(() => {
     let frame = 0;
+    let place: Place | undefined;
     const update = () => {
       frame ||= requestAnimationFrame(() => {
         frame = 0;
-        if (hero.current && stage.current) paint(hero.current, stage.current);
+        if (!hero.current || !stage.current) return;
+        place = measure(hero.current, stage.current, place);
+        paint(hero.current, stage.current, place);
       });
     };
     update();
