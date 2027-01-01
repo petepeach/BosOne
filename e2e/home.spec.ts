@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DISTRICTS } from "../lib/districts";
-import { HOME_TITLE, heading } from "./helpers";
+import { HOME_TITLE, heading, holdScripts } from "./helpers";
 
 const running = (page: Page) =>
   page.evaluate(() =>
@@ -116,6 +116,27 @@ test("the button in the opening goes to the districts", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /ค้นหาได้ครบ/ })).toBeInViewport();
   // A longer scroll passes the title too, so check that the page comes to rest at this section.
   await expect.poll(() => page.locator("#districts").evaluate((e) => Math.abs(Math.round(e.getBoundingClientRect().top)))).toBeLessThan(2);
+});
+
+test("before the page is ready, the pause button and the button down show that they are off", async ({ page }) => {
+  const open = await holdScripts(page);
+  await page.goto("/", { waitUntil: "commit" });
+  const pauses = page.getByRole("button", { name: "หยุดภาพเคลื่อนไหว" });
+  const down = page.getByRole("button", { name: "เลื่อนลง" });
+  for (const button of [pauses.first(), pauses.last(), down]) {
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveCSS("opacity", "0.5");
+  }
+  open();
+  for (const button of [pauses.first(), pauses.last(), down]) {
+    await expect(button).toBeEnabled();
+    await expect(button).toHaveCSS("opacity", "1");
+  }
+  // The first press works.
+  await pauses.first().click();
+  await expect(page.getByRole("button", { name: "เล่นภาพเคลื่อนไหว" })).toHaveCount(2);
+  await down.click();
+  await expect(page.locator("#districts")).toBeInViewport();
 });
 
 test("AC-CS-018-3: tablets get the phone layout, and computers start at 1024 px", async ({ page }) => {

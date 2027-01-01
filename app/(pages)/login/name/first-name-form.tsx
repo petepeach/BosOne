@@ -6,12 +6,14 @@ import { Note } from "@/components/account-page";
 import { Field } from "@/components/field";
 import { SubmitButton } from "@/components/submit-button";
 import { useAccountForm } from "@/components/use-account-form";
+import { useReady } from "@/components/use-ready";
 import { keepForm } from "@/lib/kept-form";
 import { NAME_FAILED } from "@/lib/signup-rules";
 
 export function FirstNameForm({ name, owner, next }: { name: string; owner: string; next?: string }) {
   const kept = { name: "first-name", owner };
   const { form, result, pending, onSubmit } = useAccountForm(saveFirstName, NAME_FAILED, kept);
+  const ready = useReady();
   return (
     <form ref={form} method="post" onSubmit={onSubmit} noValidate>
       {next && <input type="hidden" name="next" value={next} />}
@@ -23,6 +25,7 @@ export function FirstNameForm({ name, owner, next }: { name: string; owner: stri
         error={result.errors?.displayName}
         autoComplete="nickname"
         defaultValue={name}
+        disabled={!ready} // what is typed before could not be kept while the person reads the policy
       />
       <SubmitButton busy="กำลังบันทึก" pending={pending}>
         บันทึกและไปต่อ
