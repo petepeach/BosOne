@@ -1,8 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-
-const never = () => () => {};
+import { useReady } from "./use-ready";
 
 /**
  * The button of a form that our script sends. Until the script is ready the browser would send the form by itself,
@@ -21,7 +19,7 @@ export function SubmitButton({
   pending: boolean;
   className?: string;
 }) {
-  const ready = useSyncExternalStore(never, () => true, () => false);
+  const ready = useReady();
   return (
     <button className={className} disabled={!ready} aria-disabled={pending}>
       {pending ? busy : children}

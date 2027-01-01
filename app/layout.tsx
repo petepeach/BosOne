@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Anuphan } from "next/font/google";
 import type { ReactNode } from "react";
+import { BackBetweenDistricts } from "@/components/courts/back-between-districts";
 import { SiteShell } from "@/components/site-shell";
 import "./globals.css";
 
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="th" className={anuphan.variable}>
       <body>
+        <BackBetweenDistricts />
         <SiteShell>{children}</SiteShell>
       </body>
     </html>

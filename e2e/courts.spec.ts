@@ -128,6 +128,32 @@ test("the list follows the address when Back is pressed twice quickly", async ({
   }
 });
 
+test("a district chosen right after Back on a slow connection stays chosen", async ({ page }) => {
+  test.slow();
+  for (const name of ["บางนา", "จตุจักร", "ลาดพร้าว"]) await choose(page, name);
+  await expect(title(page, "พบ 1 สนามในเขตลาดพร้าว")).toBeVisible();
+  await page.reload();
+  await expect(title(page, "พบ 1 สนามในเขตลาดพร้าว")).toBeVisible();
+  // Without the fix the page asked the server again after each Back, and could then open the old address once more.
+  const asked: string[] = [];
+  await page.route(/\/courts(\?|$)/, async (route) => {
+    const request = route.request();
+    if (!request.headers()["next-router-prefetch"]) asked.push(request.resourceType());
+    await new Promise((done) => setTimeout(done, 1000));
+    await route.continue().catch(() => {}); // the page may have moved on
+  });
+  await page.goBack();
+  await page.goBack();
+  await expect(title(page, "พบ 1 สนามในเขตบางนา")).toBeVisible();
+  await choose(page, "บางกะปิ");
+  await page.waitForTimeout(2500); // enough for an answer that should not come
+  await expect(page).toHaveURL("/courts?district=" + encodeURIComponent("บางกะปิ"));
+  await expect(title(page, "พบ 3 สนามในเขตบางกะปิ")).toBeVisible();
+  await page.goBack();
+  await expect(title(page, "พบ 1 สนามในเขตบางนา")).toBeVisible();
+  expect(asked).toEqual([]);
+});
+
 test("an unknown district in the address shows every court", async ({ page }) => {
   for (const query of ["district=", "district=nowhere", "district=%00", "district=a&district=b", "district=%3Cscript%3E"]) {
     await page.goto(`/courts?${query}`);
