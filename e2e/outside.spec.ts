@@ -375,27 +375,68 @@ test("Facebook never brings an email, so it stays apart from a username account 
   expect(Object.keys(account.user_metadata).filter((key) => /email$|picture|avatar/.test(key))).toEqual([]);
 });
 
-test("an answer from Facebook that does not say who it is logs nobody in", async ({ page }) => {
-  await page.goto("/login");
-  await use(page, "Facebook", outsider({ sub: "no-id" }));
-  await expect(page.locator(".note")).toHaveText(FAILED);
-  expect((await page.context().cookies()).some((cookie) => cookie.name === "bos_session")).toBe(false);
-});
-
-test("the address that Supabase asks about people from Facebook tells nothing without a good key", async ({ request }) => {
-  const ask = (headers: Record<string, string>) => request.get("/login/facebook/person", { headers });
-  expect((await ask({})).status()).toBe(401);
-  expect((await ask({ authorization: "Basic eDp5" })).status()).toBe(401);
-  const wrong = await ask({ authorization: "Bearer made-up" });
-  expect(wrong.status()).toBe(502);
-  expect(await wrong.text()).toBe("");
-});
-
 let stopApp = (): unknown => undefined;
 test.afterEach(() => {
   stopApp();
   stopApp = () => undefined;
 });
+test("Facebook that does not answer well logs nobody in and makes no account", async ({ page }) => {
+  test.slow(); // one of them never answers
+  const failed = async () => {
+    await expect(page.locator(".note")).toHaveText(FAILED, { timeout: 15_000 });
+    expect((await page.context().cookies()).some((cookie) => cookie.name === "bos_session")).toBe(false);
+  };
+  for (const sub of ["no-id", "silent"]) {
+    await page.goto("/login");
+    await use(page, "Facebook", outsider({ sub }));
+    await failed();
+    expect(await made({ sub })).toEqual([]);
+  }
+  // A key that Facebook gave to another app
+  const who = outsider();
+  await page.goto("/login");
+  await way(page, "Facebook").click();
+  await page.locator("[name=app]").evaluate((input: HTMLInputElement) => (input.value = "Facebook of another app"));
+  await page.getByLabel("Account").fill(who.sub);
+  await page.getByRole("button", { name: "Allow" }).click();
+  await failed();
+  expect(await made(who)).toEqual([]);
+});
+
+test("the address that Supabase asks about people from Facebook only answers a good key of our own app", async () => {
+  const app = await startApp({});
+  stopApp = app.stop;
+  const ask = (authorization?: string) => fetch(`${app.url}/login/facebook/person`, { headers: authorization ? { authorization } : {} });
+  const key = (extra: object) => Buffer.from(JSON.stringify({ id: "person-9", name: "Secret Name", email: "secret@example.com", app: "Facebook", ...extra })).toString("base64url");
+  const keys = { good: key({}), expired: key({ expired: true }), other: key({ app: "Facebook of another app" }), silent: key({ id: "silent" }), wrong: "made-up-key" };
+
+  const good = await ask(`Bearer ${keys.good}`);
+  expect(good.status).toBe(200);
+  expect(await good.json()).toEqual({ sub: "person-9", name: "Secret Name" });
+  expect(good.headers.get("cache-control")).toBe("no-store");
+  for (const none of [undefined, "Basic eDp5", "Bearer", "Bearer a b"]) expect((await ask(none)).status, none).toBe(401);
+  for (const bad of [keys.expired, keys.other, keys.silent, keys.wrong]) {
+    const answer = await ask(`Bearer ${bad}`);
+    expect(answer.status).toBe(502);
+    expect(await answer.text()).toBe("");
+  }
+  expect(app.log()).toContain("Login with Facebook refused");
+  for (const secret of [...Object.values(keys), "Secret Name", "person-9", "pretend"]) expect(app.log()).not.toContain(secret);
+});
+
+test("without the settings of the Facebook app nobody gets in, also when Facebook cannot be reached", async () => {
+  for (const [name, value] of [["FACEBOOK_APP_ID", ""], ["FACEBOOK_APP_SECRET", ""], ["FACEBOOK_GRAPH_URL", "http://127.0.0.1:9"]]) {
+    const app = await startApp({ [name]: value });
+    stopApp = app.stop;
+    const key = Buffer.from(JSON.stringify({ id: "person-9", app: "Facebook" })).toString("base64url");
+    const answer = await fetch(`${app.url}/login/facebook/person`, { headers: { authorization: `Bearer ${key}` } });
+    expect(answer.status).toBe(502);
+    expect(await answer.text()).toBe("");
+    expect(app.log()).not.toContain(key);
+    app.stop();
+  }
+});
+
 test("while Facebook is not ready its button is hidden and every other way works", async ({ browser }) => {
   const app = await startApp({ LOGIN_WITH: "line,google" });
   stopApp = app.stop;

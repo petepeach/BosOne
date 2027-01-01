@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 const PORT = Number(process.env.PORT ?? 3177);
-const FACEBOOK_GRAPH_URL = `http://127.0.0.1:${PORT + 3}`;
+process.env.FACEBOOK_GRAPH_URL = `http://127.0.0.1:${PORT + 3}`;
 const phone = { viewport: { width: 360, height: 740 } };
 const computer = { viewport: { width: 1280, height: 800 } };
 
@@ -29,14 +29,14 @@ export default defineConfig({
       command: "npm run db:login",
       url: `https://localhost:${PORT + 2}`,
       ignoreHTTPSErrors: true,
-      env: { PORT: String(PORT), SITE_URL: `http://localhost:${PORT}`, FACEBOOK_GRAPH_URL },
+      env: { PORT: String(PORT), SITE_URL: `http://localhost:${PORT}` },
     },
     {
       command: `npm run build && npm run start -- -p ${PORT}`,
       url: `http://localhost:${PORT}`,
       timeout: 120_000,
       // A made-up key. The tests answer for Google themselves.
-      env: { SITE_URL: `http://localhost:${PORT}`, GOOGLE_MAPS_EMBED_KEY: "test-key", FACEBOOK_GRAPH_URL },
+      env: { SITE_URL: `http://localhost:${PORT}`, GOOGLE_MAPS_EMBED_KEY: "test-key" },
     },
     {
       // The same build with sign up closed, no working email and no key for the map. Started after the first one is ready.

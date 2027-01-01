@@ -23,20 +23,22 @@ async function freePort() {
   return port;
 }
 
-/** Runs a copy of the built app with other settings. Call `stop` when done. */
+/** Runs a copy of the built app with other settings. Call `stop` when done. `log` is what it has printed. */
 export async function startApp(settings: Record<string, string>) {
   const port = await freePort();
   const url = `http://localhost:${port}`;
   const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
     env: { ...process.env, SITE_URL: url, ...settings },
-    stdio: "ignore",
+    stdio: ["ignore", "pipe", "pipe"],
   });
+  let log = "";
+  for (const output of [app.stdout, app.stderr]) output.on("data", (text) => (log += text));
   const deadline = Date.now() + 20_000;
   while (!(await fetch(`${url}/panda.svg`).then((r) => r.ok, () => false))) {
     if (Date.now() > deadline || app.exitCode !== null) throw new Error(`The app did not start on port ${port}`);
     await new Promise((done) => setTimeout(done, 100));
   }
-  return { url, stop: () => app.kill() };
+  return { url, log: () => log, stop: () => app.kill() };
 }
 
 /** Runs a second copy of the built app on a pretend database that can be slow, broken or empty. One for each worker. */

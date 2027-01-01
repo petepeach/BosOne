@@ -81,6 +81,7 @@ On your computer: `docker exec -it supabase_db_bosone psql -U postgres`. Use `fa
 | `SMTP_URL`, `MAIL_FROM` | Mail server and sender |
 | `SIGNUP_WITH_DRAFT_POLICY` | `yes` opens sign up while the privacy policy is still a sample. Leave it out on the real site |
 | `LOGIN_WITH` | The other ways to log in that are ready: `line`, `google` and `facebook`, with commas between them. Only these get a button. Their buttons also wait until sign up is open |
+| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | The app at Meta, needed when `LOGIN_WITH` names `facebook`. With these our server refuses a key that Facebook gave to another app. Server only, never in a browser or in this repository |
 | `FACEBOOK_GRAPH_URL` | Only on your computer: where the pretend Facebook answers. Leave it out on a hosted site |
 | `TEST_PAGES` | `yes` opens `/demo-form`, a temporary form for testing what happens when login ends. Leave it out on the real site |
 | `GOOGLE_MAPS_EMBED_KEY` | Key of the Google Maps Embed API, for the map in a window on a court's page. Without it the map opens in a new tab. Visitors can see this key, so limit it in Google Cloud to this one API and to the address of the site. Never put it in this repository |
@@ -104,7 +105,7 @@ Facebook needs other values than LINE and Google. Its provider is an OAuth2 one 
 | Allow users without an email | on |
 | PKCE | off. Meta describes it only for its OpenID login, which Supabase cannot use |
 
-In the Facebook app, add the callback URL that Supabase shows as a valid OAuth redirect URI, and leave "Require App Secret" off. Put `facebook` in `LOGIN_WITH` only when Meta allows everyone to log in, not just the people with a role in the app. Before that, add Facebook's own logo to the button in `app/(pages)/login/page.tsx`: download it from Meta, because its rules do not allow drawing it again.
+In the Facebook app, add the callback URL that Supabase shows as a valid OAuth redirect URI, and leave "Require App Secret" off. Give the site the same app ID and secret as Supabase, see Settings. Put `facebook` in `LOGIN_WITH` only when Meta allows everyone to log in, not just the people with a role in the app. Before that, add Facebook's own logo to the button in `app/(pages)/login/page.tsx`: download it from Meta, because its rules do not allow drawing it again.
 
 ## Where things are
 

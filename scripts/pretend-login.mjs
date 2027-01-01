@@ -83,9 +83,10 @@ createServer({ key: readFileSync(KEY), cert: readFileSync(CERTIFICATE) }, async 
     const back = new URL(query.get("to"));
     back.searchParams.set("state", query.get("state"));
     // Facebook calls the account "id", and adds "#_=_" to the address it sends people back to.
-    const facebook = query.get("app") === "Facebook";
+    const facebook = query.get("app")?.startsWith("Facebook");
     if (facebook) back.hash = "_=_";
     const who = { [facebook ? "id" : "sub"]: query.get("sub"), name: query.get("name") || undefined };
+    if (facebook) who.app = query.get("app");
     if (query.get("email")) Object.assign(who, { email: query.get("email"), email_verified: true });
     if (query.get("do") === "no") back.searchParams.set("error", "access_denied");
     else back.searchParams.set("code", query.get("do") === "broken" ? "broken" : Buffer.from(JSON.stringify(who)).toString("base64url"));
@@ -94,17 +95,21 @@ createServer({ key: readFileSync(KEY), cert: readFileSync(CERTIFICATE) }, async 
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page(query));
 }).listen(PORT, () => console.log(`Pretend LINE, Google and Facebook: https://localhost:${PORT}`));
 
-// The part of Facebook that our server asks: only the fields in the question, and the id.
+// The part of Facebook that our server asks: whose key it is, and then only the fields in the question and the id.
+// Keys can be "expired". "silent" never gets an answer, and "no-id" gets one without an account.
 createPlainServer((request, response) => {
   const { pathname, searchParams: query } = new URL(request.url, GRAPH);
+  const json = (status, body) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
   let who;
   try {
-    who = pathname === "/me" && person(request);
+    who = JSON.parse(Buffer.from(query.get(pathname === "/me" ? "access_token" : "input_token"), "base64url").toString());
   } catch {}
-  if (!who) return response.writeHead(401, { "content-type": "application/json" }).end('{"error":{"code":190}}');
-  const { id, ...rest } = who;
-  const fields = (query.get("fields") ?? "name").split(",");
-  const answer = { ...Object.fromEntries(Object.entries(rest).filter(([field]) => fields.includes(field))), id };
-  // "no-id" is a person to test an answer without an account.
-  response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(id === "no-id" ? { name: rest.name } : answer));
+  if (who?.id === "silent") return;
+  if (pathname === "/debug_token") {
+    if (query.get("access_token") !== "Facebook|pretend") return json(400, { error: { code: 190 } });
+    return json(200, { data: who ? { app_id: who.app, is_valid: !who.expired, user_id: who.id } : { is_valid: false } });
+  }
+  if (pathname !== "/me" || !who || who.expired) return json(401, { error: { code: 190 } });
+  const fields = [...(query.get("fields") ?? "name").split(","), "id"];
+  json(200, Object.fromEntries(Object.entries(who).filter(([field, value]) => fields.includes(field) && value !== "no-id")));
 }).listen(Number(GRAPH.port), "127.0.0.1");
