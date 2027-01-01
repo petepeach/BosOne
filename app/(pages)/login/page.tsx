@@ -9,9 +9,9 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "เข้าสู่ระบบ" };
 
-type Params = Partial<Record<"confirmed" | "next" | "for", string | string[]>>;
+type Params = Partial<Record<"confirmed" | "reset" | "next" | "for", string | string[]>>;
 
-// The other ways to log in, and "forgot password", come in their own tickets.
+// The other ways to log in come in their own tickets.
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
   const next = safePath(params.next);
@@ -21,6 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <AccountPage title="เข้าสู่ระบบ" lead={reasonText(params.for)} back="/">
       {params.confirmed === "1" && <Note good>อีเมลนี้ยืนยันแล้ว เข้าสู่ระบบได้เลย</Note>}
+      {params.reset === "1" && <Note good>ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบด้วยรหัสใหม่ได้เลย</Note>}
       <LoginForm next={next} />
       <p className="center">
         ยังไม่มีบัญชี{" "}

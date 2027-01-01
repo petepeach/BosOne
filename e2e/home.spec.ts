@@ -134,13 +134,13 @@ test("AC-CS-018-3: tablets get the phone layout, and computers start at 1024 px"
 
 // Upright and sideways phones, tablets, and low or narrow computer windows.
 const SHAPES = [
-  [320, 568], [360, 640], [390, 664], [360, 480], [568, 320], [640, 360], [667, 375], [800, 360], [844, 340], [932, 430],
+  [320, 568], [360, 520], [412, 560], [414, 600], [480, 610], [360, 640], [390, 664], [360, 480], [568, 320], [640, 360], [667, 375], [800, 360], [844, 340], [932, 430],
   [600, 600], [500, 500], [768, 954], [768, 1024], [820, 800], [1023, 740], [1023, 1366], [1024, 768], [1024, 1366],
   [1280, 560], [1280, 621], [1366, 650], [1536, 730], [1920, 950],
 ];
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  test(`the title is clear of the panda and the menu on every screen shape, motion: ${reducedMotion}`, async ({ page }) => {
+  test(`the title and the button are clear of the panda and the menu on every screen shape, motion: ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
     await page.goto("/");
     for (const [width, height] of SHAPES) {
@@ -174,6 +174,12 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
               if (Math.hypot(dx, dy) < ring.width / 2 - 4) found.push("circle is on the title");
             }
           }
+          const button = visible(".stage-buttons button");
+          const free = (r: DOMRect | undefined) =>
+            !r || button.right <= r.left || button.left >= r.right || button.bottom <= r.top || button.top >= r.bottom;
+          if (button.left < 0 || button.right > stage.right || button.bottom > stage.bottom) found.push("button leaves the screen");
+          if (!parts.every(free)) found.push("button is on the panda");
+          if (!free(visible(".more")) || !free(visible(".stage .pause"))) found.push("button is on another button");
           if (panda.top < bar.bottom || panda.left < -4 || panda.right > stage.right + 4) found.push("panda is cut off");
           return found;
         });

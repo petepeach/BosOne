@@ -1,19 +1,28 @@
 "use server";
 
-import { checkSignup, type SignupErrors, type SignupField } from "@/lib/signup-rules";
-import { safePath, withNext } from "@/lib/return-to";
+import {
+  checkEmail, checkName, checkSignup, NAME_FAILED, passwordError, type SignupErrors, type SignupField,
+} from "@/lib/signup-rules";
+import { loginPath, safePath, withNext } from "@/lib/return-to";
+import { saveName } from "@/lib/server/account";
+import { getMember } from "@/lib/server/member";
+import * as reset from "@/lib/server/reset";
 import * as signup from "@/lib/server/signup";
 
 const TRY_AGAIN = "ลองอีกครั้ง";
 export type FormResult<Field extends string = SignupField> = {
   errors?: Partial<Record<Field, string>>;
   message?: string;
+  /** The form did its work and the page stays open. */
+  done?: boolean;
   /** The page to open next. */
   next?: string;
-  /** Load `next` as a new page in place of this one: who is logged in has changed. */
+  /** Load `next` as a new page in place of this one: who is logged in, or their name, has changed. */
   fresh?: boolean;
   /** Login ended while filling in the form: keep what was typed until the person is back. */
   keep?: boolean;
+  /** A question to answer before this can be saved. */
+  confirm?: string;
 };
 
 const log = (what: string, error: unknown) =>
@@ -57,6 +66,21 @@ export async function logIn(form: FormData): Promise<FormResult> {
   }
 }
 
+export async function changeName(form: FormData): Promise<FormResult<"displayName">> {
+  const { name, error } = checkName(form.get("displayName"));
+  try {
+    const member = await getMember();
+    if (!member) return { next: loginPath("/account/name", "account"), keep: true };
+    if (error) return { errors: { displayName: error } };
+    await saveName(member.id, name);
+    // As a new page, so that Back does not return to this form or to the old name.
+    return { next: "/account", fresh: true };
+  } catch (error) {
+    log("Saving a name failed:", error);
+    return { message: NAME_FAILED };
+  }
+}
+
 export async function resend(next?: string) {
   return signup.resendMail(safePath(next));
 }
@@ -67,4 +91,36 @@ export async function confirmLink(token: string) {
 
 export async function resendFromLink(token: string, next?: string) {
   return signup.resendFromLink(String(token), safePath(next));
+}
+
+/** Answers the same for every address, so it tells nothing about who has an account. */
+export async function askReset(form: FormData): Promise<FormResult<"email">> {
+  const { email, error } = checkEmail(form.get("email"));
+  if (error) return { errors: { email: error } };
+  try {
+    await reset.sendResetLink(email, safePath(form.get("next")));
+    return { done: true };
+  } catch (error) {
+    log("Asking for a new password failed:", error);
+    return { message: `ส่งลิงก์ไม่สำเร็จ ${TRY_AGAIN}` };
+  }
+}
+
+/** From a link that no longer works. False when we do not know whose link it was. */
+export async function askResetAgain(token: string, next?: string) {
+  return reset.sendResetLinkAgain(String(token), safePath(next));
+}
+
+/** `old` means the link stopped working while the page was open. */
+export async function resetPassword(form: FormData): Promise<FormResult<"password"> & { old?: boolean }> {
+  const password = String(form.get("password") ?? "");
+  const wrong = passwordError(password);
+  if (wrong) return { errors: { password: wrong } };
+  try {
+    if (!(await reset.setNewPassword(String(form.get("token") ?? ""), password))) return { old: true };
+    return { next: withNext("/login?reset=1", safePath(form.get("next"))) };
+  } catch (error) {
+    log("Saving a new password failed:", error);
+    return { message: `บันทึกรหัสผ่านไม่สำเร็จ ${TRY_AGAIN}` };
+  }
 }
