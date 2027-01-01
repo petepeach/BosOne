@@ -133,6 +133,10 @@ test("AC-GS-007-3 and AC-CS-013-4: a group stays when its court is hidden, witho
   await expect(page.locator("dl a")).toHaveCount(0);
   await page.goto(`/groups/${shown.id}`);
   await expect(page.locator("dl").getByRole("link", { name: "สนามแบดลูกขนไก่ทอง" })).toHaveAttribute("href", /^\/courts\/\d+$/);
+  await page.locator("dl").getByRole("link", { name: "สนามแบดลูกขนไก่ทอง" }).click();
+  await expect(heading(page, "สนามแบดลูกขนไก่ทอง")).toBeVisible();
+  await page.getByRole("link", { name: "กลับ", exact: true }).click(); // to the group, not to the list of courts
+  await expect(heading(page, shown.name)).toBeVisible();
 });
 
 test("AC-GS-007-4: a group that does not exist", async ({ page }) => {

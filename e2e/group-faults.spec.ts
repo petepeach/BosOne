@@ -21,10 +21,34 @@ test("AC-GS-006-4: no groups at all", async ({ page, app }) => {
   await expect(page).toHaveURL(/\/login\?for=create/);
 });
 
+test("the panda never covers the text at the top of the list, with and without groups", async ({ page, app }) => {
+  for (const groups of [[], [group(1, [1, 9])]]) {
+    app.database.groups = groups;
+    await page.goto("/groups");
+    await expect(page.locator(groups.length ? ".group-card" : ".no-groups")).toBeVisible();
+    for (const width of [360, 375, 390, 414, 430, 640, 820, 1023, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const covered = await page.locator(".groups-header").evaluate((header) => {
+        const panda = header.querySelector(".peek")!.getBoundingClientRect();
+        return [...header.querySelectorAll("h1, p")].filter((e) => {
+          const text = document.createRange();
+          text.selectNodeContents(e);
+          return [...text.getClientRects()].some(
+            (r) => r.right > panda.left && r.left < panda.right && r.bottom > panda.top && r.top < panda.bottom,
+          );
+        }).map((e) => e.textContent);
+      });
+      expect(covered, `${groups.length} groups at ${width}`).toEqual([]);
+    }
+  }
+});
+
 test("AC-CS-019-1: the home page shows two groups with room, and counts those with room only", async ({ page, app }) => {
   app.database.groups = [group(4, [1, 9]), group(1, [5, 5]), group(3, [3, 9]), group(2, [1, 4], { fee: 100 })];
   await page.goto("/");
   await expect(page.locator(".ticket h3")).toHaveText(["ก๊วนทดสอบ 2", "ก๊วนทดสอบ 3"]);
+  // The courts near you are on the same page
+  for (const name of ["สนามใกล้ฉัน", "ใช้ตำแหน่ง"]) await expect(page.getByRole("button", { name })).toBeVisible();
   await expect(page.locator(".ticket .places")).toHaveText(["19:00–24:00 น.ว่าง 3 ที่", "19:00–24:00 น.ว่าง 6 ที่"]);
   await expect(page.locator(".facts p")).toHaveText(["50 เขตในกรุงเทพฯ", "3 ก๊วนที่ยังมีที่ว่าง"]);
   await expect(page.locator(".ticket").first()).toHaveAttribute("href", "/groups/00000000-0000-4000-8000-000000000002");

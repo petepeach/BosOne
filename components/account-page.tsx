@@ -11,7 +11,7 @@ export function AccountPage({
   back,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   lead?: string;
   /** Where "back" goes when the page was opened directly. */
   back?: string;

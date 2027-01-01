@@ -38,7 +38,7 @@ describe("menu", () => {
     }
   });
 
-  it.each(["/login", "/forgot", "/forgot/link"])("marks the account button on %s", (path) => {
+  it.each(["/login", "/forgot", "/forgot/link", "/admin/courts", "/admin/courts/12", "/account/name"])("marks the account button on %s", (path) => {
     pathname = path;
     render(<SiteShell>page</SiteShell>);
     for (const nav of screen.getAllByRole("navigation")) {
