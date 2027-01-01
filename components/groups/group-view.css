@@ -99,16 +99,20 @@
 .group-page dd .text-link { margin-inline: 0; padding-inline: 0; }
 .group-page dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
-/* Names in each period */
+/* Names in each period, and the two lists of my groups */
 .period-tabs { display: flex; gap: 4px; margin-bottom: 12px; padding: 5px; border-radius: 22px; background: #dfe9f3; box-shadow: inset 0 1px 3px #12264a26; }
-.period-tabs button { flex: 1; min-width: 0; min-height: 48px; padding: 5px 2px; border-radius: 18px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.period-tabs button:focus-visible { border-radius: 18px; }
+.period-tabs :is(button, a) { flex: 1; display: grid; place-content: center; min-width: 0; min-height: 48px; padding: 5px 2px; border-radius: 18px; font-weight: 600; text-align: center; text-decoration: none; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.period-tabs :is(button, a):focus-visible { border-radius: 18px; }
 .period-tabs small { display: block; font-size: 14px; font-weight: 500; }
-.period-tabs [aria-selected="true"] { color: var(--blue); background: #fff; box-shadow: var(--rim), 0 1px 4px #12264a33; }
+.period-tabs :is([aria-selected="true"], [aria-current]) { color: var(--blue); background: #fff; box-shadow: var(--rim), 0 1px 4px #12264a33; }
 .people-search { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 0 14px; background: #fff; border: 1.5px solid #8499b3; border-radius: 14px; }
 .people-search:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
 .people-search input { flex: 1; min-width: 0; height: 48px; padding: 0; border: 0; outline: none; background: none; font: inherit; font-size: 17px; color: inherit; appearance: none; }
 .people-search input::placeholder { color: #64768e; opacity: 1; }
+/* Time, places and search of a long list, in sight while scrolling. It covers the padding of the card. */
+.people-top.pinned { position: sticky; z-index: 1; top: 0; margin: 0 -20px; padding: 10px 20px; background: #fff; border-bottom: 1px solid #d7e2ee; border-radius: 18px 18px 0 0; }
+.people-top.pinned .people-search { margin-bottom: 0; }
+.people-top + h2 { margin-top: 18px; }
 .people { margin: 0; padding: 0; list-style: none; }
 .people:focus { outline: none; }
 .people li { display: flex; align-items: center; gap: 13px; min-height: 60px; padding: 7px 0; border-top: 1px solid #d7e2ee; }
@@ -118,6 +122,39 @@
 .people li:nth-child(3n) i { background: #f4d8ca; }
 .people span { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .people small { display: block; font-size: 15px; font-weight: 400; line-height: 1.4; color: var(--soft); }
+
+/* My groups */
+.my-groups { width: min(760px, 100% - 40px); }
+.my-groups h2 { margin: 12px 0 10px; font-size: 22px; }
+.my-groups .no-groups h2 { margin: 0; }
+.my-group-cards { display: grid; gap: 14px; }
+.my-group {
+  display: grid; grid-template-columns: 84px minmax(0, 1fr); overflow: hidden; background: #fff; border: 1px solid var(--line);
+  border-radius: 18px; overflow-wrap: anywhere; text-decoration: none; transition: transform 0.35s var(--ease), border-color 0.2s;
+}
+.my-group:focus-visible { border-radius: 18px; }
+.my-group:active { transform: scale(0.985); }
+.my-group > div { padding: 14px 15px; }
+.my-group-day { align-content: center; padding: 10px 4px; text-align: center; line-height: 1.4; background: var(--sky); border-right: 1px solid var(--line); }
+.my-group-day b { display: block; font-size: 38px; font-weight: 600; line-height: 1.15; }
+.my-group h3 { font-size: 21px; font-weight: 600; line-height: 1.28; }
+.my-period { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-top: 8px; padding-top: 7px; border-top: 1px solid #d7e2ee; font-variant-numeric: tabular-nums; }
+.my-period b { font-weight: 600; color: #0f5a3c; }
+.my-period.over b { color: var(--soft); }
+
+/* The organizer's buttons, and copying the link */
+.group-tools { display: grid; gap: 10px; }
+.group-page .card > .copy-link { width: auto; }
+.confirm .field { margin: 6px 0 16px; }
+.confirm .field label { font-weight: 400; }
+.confirm .field + .button { width: 100%; border-color: var(--line); }
+/* Says that something worked, then leaves by itself. Presses go through it. */
+.short-message {
+  position: fixed; z-index: 30; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; padding: 12px 24px;
+  border-radius: 99px; background: var(--ink); color: #fff; font-weight: 600; white-space: nowrap; pointer-events: none;
+  animation: message 0.25s var(--ease);
+}
+@keyframes message { from { opacity: 0; transform: translateY(12px); } }
 
 @media (max-width: 1023px) {
   .join-bar {
@@ -129,8 +166,8 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .group-periods li:has(.choose):hover { border-color: var(--blue); }
-  .group-card:hover { border-color: var(--blue); }
-  .period-tabs button:not([aria-selected="true"]):hover { background: #ffffff80; }
+  :is(.group-card, .my-group):hover { border-color: var(--blue); }
+  .period-tabs :is(button, a):not([aria-selected="true"], [aria-current]):hover { background: #ffffff80; }
 }
 @media (min-width: 821px) {
   .group-days section { grid-template-columns: 150px minmax(0, 1fr); gap: 18px; padding: 26px 0; }
@@ -154,6 +191,10 @@
   .group-page { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 22px; align-items: start; }
   .group-page > div { gap: 20px; }
   .group-page .card { padding: 22px 24px; }
+  .people-top.pinned { margin-inline: -24px; padding-inline: 24px; }
+  .my-group { grid-template-columns: 120px minmax(0, 1fr); }
+  .my-group > div { padding: 18px 20px; }
+  .short-message { bottom: 32px; }
   .group-page .card h2 { font-size: 22px; }
   .join-bar { margin-top: 14px; }
   .confirm { width: min(460px, 100% - 40px); margin: auto; border: 1px solid var(--line); border-radius: 18px; animation-duration: 0.22s; }
@@ -165,6 +206,7 @@
 @media (prefers-reduced-motion: reduce) {
   .confirm[open] { animation-name: fade; }
   @keyframes fade { from { opacity: 0; } }
-  .group-card { transition: none; }
-  .group-card:active { transform: none; }
+  :is(.group-card, .my-group) { transition: none; }
+  :is(.group-card, .my-group):active { transform: none; }
+  .short-message { animation: none; }
 }

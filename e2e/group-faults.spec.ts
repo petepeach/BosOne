@@ -60,6 +60,19 @@ test("failed loading of the list and of a group can be tried again", async ({ pa
   }
 });
 
+test("failed loading of my groups can be tried again", async ({ page, app }) => {
+  app.database.rows = [{ id: "me", display_name: "มายด์", username: null }];
+  app.database.groups = [group(1, [1, 5], { organizerId: "me" })];
+  await page.context().addCookies([{ name: "bos_session", value: "x", url: app.url }]);
+  app.database.fails = true;
+  await page.goto("/my-groups?tab=organized");
+  await expect(heading(page, FAILED)).toBeVisible();
+  await expect(page.getByText("secret detail")).toHaveCount(0);
+  app.database.fails = false;
+  await page.getByRole("button", { name: "ลองอีกครั้ง" }).click();
+  await expect(page.getByRole("heading", { name: "ก๊วนทดสอบ 1" })).toBeVisible();
+});
+
 test("a slow list shows grey boxes first", async ({ page, app }) => {
   await page.goto("/courts");
   app.database.delay = 2500;

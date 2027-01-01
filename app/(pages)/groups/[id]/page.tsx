@@ -1,20 +1,17 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { joinGroupAction, leaveGroupAction } from "@/app/group-actions";
-import "@/components/account.css";
-import { BackButton } from "@/components/back-button";
+import { CopyLink } from "@/components/groups/copy-link";
+import { GroupTop } from "@/components/groups/group-top";
 import { JoinGroup } from "@/components/groups/join-group";
 import { PeopleList } from "@/components/groups/people-list";
 import { Icon } from "@/components/icons";
 import { ReloadOnReturn } from "@/components/reload-on-return";
-import { pictureOf } from "@/lib/courts";
 import { feeText } from "@/lib/group-view";
 import { chosenFrom } from "@/lib/join-rules";
 import { getGroupDetails } from "@/lib/server/group-views";
 import { getMember } from "@/lib/server/member";
-import { formatThaiDay } from "@/lib/thai-date";
 
 export const metadata: Metadata = {
   title: "รายละเอียดก๊วน",
@@ -37,20 +34,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   return (
     <>
       <ReloadOnReturn />
-      <div className="page-header group-top">
-        <div className="group-top-picture">
-          <Image src={pictureOf(group.court)} alt="" fill unoptimized loading="eager" />
-        </div>
-        <div className="wrap">
-          <BackButton fallback="/groups" />
-          <div>
-            <h1>{group.name}</h1>
-            <p>
-              {formatThaiDay(group.date)} <span className="keep">{group.time} น.</span>
-            </p>
-          </div>
-        </div>
-      </div>
+      <GroupTop group={group} back="/groups" />
       <div className="wrap content group-page">
         <div>
           <JoinGroup
@@ -115,6 +99,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
                 </div>
               )}
             </dl>
+            <CopyLink groupId={group.id} />
           </section>
           {!inside && (
             <p className="note group-locked">

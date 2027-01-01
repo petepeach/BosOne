@@ -15,7 +15,7 @@ test("AC-CS-019-1: a guest sees the districts, the four services and at most fiv
   await expect(heading(page, HOME_TITLE)).toBeVisible();
   await expect(page.locator(".belt a:not([aria-hidden])")).toHaveText([...DISTRICTS]);
   await expect(page.locator(".service h3")).toHaveText(["หาสนาม", "เข้าก๊วน", "จัดก๊วน", "ก๊วนของฉัน"]);
-  await expect(page.locator("a.service")).toHaveCount(3);
+  await expect(page.locator("a.service")).toHaveCount(4);
   await expect(page.locator(".panel")).toHaveCount(5);
   await expect(page.getByText("สนามเก่าสมมติ")).toHaveCount(0);
 });

@@ -15,22 +15,22 @@ const FOUR = [["สนาม", "/courts"], ["ก๊วน", "/groups"], ["ก๊
 describe("menu", () => {
   it("hides buttons of pages that are not finished", () => {
     pathname = "/courts";
-    render(<SiteShell>page</SiteShell>);
+    render(<SiteShell items={MENU.map((item) => ({ ...item, ready: item.href !== "/my-groups" }))}>page</SiteShell>);
     const [side, bottom] = screen.getAllByRole("navigation");
     expect(linksOf(side)).toEqual([["BOS", "/"], FOUR[0], FOUR[1], FOUR[3]]);
     expect(linksOf(bottom)).toEqual([FOUR[0], FOUR[1], FOUR[3]]);
   });
 
-  it("has the same four buttons on phone and computer once every page is finished", () => {
+  it("has the same four buttons on phone and computer", () => {
     pathname = "/courts";
-    render(<SiteShell items={allReady}>page</SiteShell>);
+    render(<SiteShell>page</SiteShell>);
     const [side, bottom] = screen.getAllByRole("navigation");
     expect(linksOf(side)).toEqual([["BOS", "/"], ...FOUR]);
     expect(linksOf(bottom)).toEqual(FOUR);
   });
 
-  it("marks only the open page", () => {
-    pathname = "/my-groups";
+  it.each(["/my-groups", "/groups/x/manage"])("marks only the open page, and the organizer's page belongs to my groups: %s", (path) => {
+    pathname = path;
     render(<SiteShell items={allReady}>page</SiteShell>);
     for (const nav of screen.getAllByRole("navigation")) {
       const current = within(nav).getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");

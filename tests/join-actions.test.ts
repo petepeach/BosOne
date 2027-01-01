@@ -18,7 +18,7 @@ beforeEach(() => {
 it("joins the person who is logged in, and shows the new numbers", async () => {
   expect(await joinGroupAction(G, [P], "1900")).toEqual({});
   expect(rpc).toHaveBeenCalledWith("join_group", { p_user: "me", p_group: G, p_periods: [P] });
-  expect(revalidatePath.mock.calls.flat()).toEqual([`/groups/${G}`, "/groups"]);
+  expect(revalidatePath.mock.calls.flat()).toEqual([`/groups/${G}`, "/groups", "/my-groups"]);
 });
 
 it("AC-GS-009-2, 027-11, AC-LG-011-2 and 012-2: a guest goes to login with the choice, and nothing is joined", async () => {
@@ -38,7 +38,7 @@ it("says why it did not work, and still shows the new numbers", async () => {
   rpc.mockResolvedValue({ data: "started", error: null });
   expect(await leaveGroupAction(G, null)).toEqual({ message: "เริ่มแล้ว จึงออกไม่ได้" });
   expect(rpc).toHaveBeenLastCalledWith("leave_group", { p_user: "me", p_group: G, p_period: null });
-  expect(revalidatePath).toHaveBeenCalledTimes(6);
+  expect(revalidatePath).toHaveBeenCalledTimes(9);
   rpc.mockResolvedValue({ data: "organizer", error: null });
   expect(await leaveGroupAction(G, P)).toEqual({ message: "ออกไม่สำเร็จ ลองอีกครั้ง" });
 });

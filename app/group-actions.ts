@@ -22,7 +22,9 @@ export async function createGroupAction(requestId: string, input: GroupInput): P
     if (!member) return { next: loginPath("/groups/new", "create"), keep: true };
     const made = await createGroup(member.id, requestId, input);
     if (!("id" in made)) return { errors: made.errors };
-    revalidatePath("/groups"); // or Back shows the list this browser kept, without the new group
+    // Or Back shows the lists this browser kept, without the new group
+    revalidatePath("/groups");
+    revalidatePath("/my-groups");
     return { next: `/groups/${made.id}/manage?created=${made.unchanged ? "before" : "1"}` };
   } catch (error) {
     console.error("Creating a group failed:", (error as Error).message);
@@ -33,10 +35,11 @@ export async function createGroupAction(requestId: string, input: GroupInput): P
 /** Nothing in it means that it worked. */
 export type JoinResult = { message?: string; next?: string };
 
-/** So that the page that is open, and the list behind it, show the new numbers */
+/** So that the page that is open, and the lists behind it, show the new numbers */
 function refresh(groupId: string) {
   revalidatePath(`/groups/${groupId}`);
   revalidatePath("/groups");
+  revalidatePath("/my-groups");
 }
 
 /**
