@@ -84,7 +84,7 @@ test("AC-GS-018-5 to 018-7 and 018-9: adds, takes out and adds back people", asy
   }
 });
 
-test("AC-GS-018-6, 018-8 and 018-9: edits, deletes a period and cancels", async ({ page }) => {
+test("AC-GS-018-6, 018-8 and 018-9: edits, deletes and adds a period, and cancels", async ({ page }) => {
   const [admin, organizer, mind, a] = await withAdmin("ต้น", "มายด์", "เอ");
   const { id } = await makeGroup(organizer, { periods: [{ ...early, people: [mind, a] }, { ...late, people: [mind] }] });
   await enter(page, admin);
@@ -105,12 +105,19 @@ test("AC-GS-018-6, 018-8 and 018-9: edits, deletes a period and cancels", async 
   await limit(1).fill("4");
   await page.getByLabel("ชื่อก๊วน").fill("ชื่อใหม่");
   await button(page, "ลบช่วงนี้ ช่วงที่ 2").click();
+  await button(page, "เพิ่มช่วงเวลา").click();
+  const added = page.getByRole("group", { name: "ช่วงที่ 2" });
+  await added.getByLabel("เวลาจบ").selectOption("21:00");
+  await added.getByLabel("จำนวนคอร์ท").fill("1");
+  await added.getByLabel("รับได้กี่คน").fill("6");
   await button(page, "บันทึก").click();
   await expect(dialog(page)).toHaveAccessibleName("ลบช่วง 20:00–22:00 น.?");
   await dialog(page).getByRole("button", { name: "ลบช่วง" }).click();
   await expect(page).toHaveURL(`/groups/${id}/manage?saved=1`);
   await expect(page.getByRole("heading", { level: 1, name: "ชื่อใหม่" })).toBeVisible();
   await expect(page.getByRole("tab", { name: /ถูกยกเลิก/ })).toBeVisible();
+  await page.getByRole("tab", { name: /20:00–21:00/ }).click();
+  await expect(names(page)).toHaveText([/ต้นคนจัดก๊วน/]); // the organizer is in the new period, not the Admin
 
   await button(page, "ยกเลิกก๊วน").click();
   await expect(dialog(page)).toHaveAccessibleName("ยกเลิกก๊วนของต้น?");

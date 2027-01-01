@@ -4,7 +4,7 @@ import { isWay } from "@/lib/outside-login";
 import { loginFailedPath, safePath } from "@/lib/return-to";
 import { leaveFor, loginWays } from "@/lib/server/outside";
 
-/** Leaves for LINE or Google. */
+/** Leaves for LINE, Google or Facebook. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ way: string }> }) {
   const { way } = await params;
   const next = safePath(request.nextUrl.searchParams.get("next"));

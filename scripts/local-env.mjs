@@ -18,7 +18,11 @@ SITE_URL=http://localhost:${process.env.PORT ?? 3000}
 SMTP_URL=smtp://127.0.0.1:${smtpPort}
 MAIL_FROM="BOS <no-reply@example.com>"
 SIGNUP_WITH_DRAFT_POLICY=yes
-LOGIN_WITH=line,google
+LOGIN_WITH=line,google,facebook
+# Only on this computer: asks the pretend Facebook of "npm run db:login" who someone is.
+FACEBOOK_GRAPH_URL=http://127.0.0.1:${Number(process.env.PORT ?? 3177) + 3}
+FACEBOOK_APP_ID=Facebook
+FACEBOOK_APP_SECRET=pretend
 # Only for tests: opens /demo-form.
 TEST_PAGES=yes
 # Only for tests: the page that shows every email sent on this computer.

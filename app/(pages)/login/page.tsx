@@ -22,7 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const justLoggedIn = (await headers()).has("next-action");
   if (!justLoggedIn) {
     if (await getMember()) redirect(next ?? "/");
-    // Logged in with LINE or Google, but left before choosing a name.
+    // Logged in with LINE, Google or Facebook, but left before choosing a name.
     if (await outsideAccount()) redirect(namePath(next));
   }
   const { ways, useBrowser } = await loginWays();
@@ -37,8 +37,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="ways">
           {ways.map((way) => (
             <WayLink key={way} href={withNext(`/login/with/${way}${reason}`, next)} className={`way ${way}`}>
-              {/* The logos and colours follow the rules of LINE and Google. */}
-              <Image src={`/login/${way}.png`} alt="" width={way === "line" ? 44 : 20} height={way === "line" ? 44 : 20} unoptimized loading="eager" />
+              {/* The logos and colours follow the rules of LINE and Google. Facebook's logo has to come from Meta, after accepting its terms. */}
+              {way !== "facebook" && (
+                <Image src={`/login/${way}.png`} alt="" width={way === "line" ? 44 : 20} height={way === "line" ? 44 : 20} unoptimized loading="eager" />
+              )}
               เข้าสู่ระบบด้วย {WAYS[way]}
             </WayLink>
           ))}
@@ -46,7 +48,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="or soft">หรือใช้ username</p>
         </div>
       )}
-      <LoginForm next={next} />
+      <LoginForm next={next} message={[params.confirmed, params.reset, params.failed].includes("1")} />
       <p className="center">
         ยังไม่มีบัญชี{" "}
         <Link href={withNext("/signup", next)} className="text-link">

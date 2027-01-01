@@ -1,6 +1,6 @@
 -- The organizer edits or cancels a group. People who join at the same moment are in e2e/edit-rules.spec.ts.
 begin;
-select plan(63);
+select plan(68);
 
 insert into public.usernames (username, email, signup_browser)
 select 'edit' || n, 'edit' || n || '@example.com', 'test' from generate_series(0, 4) n;
@@ -131,7 +131,14 @@ select pg_temp.put(1, pg_temp.p('c', 1)), pg_temp.put(1, pg_temp.p('c', 2));
 select is(public.remove_person(pg_temp.g('c'), (select id from public.group_people where period_id = pg_temp.p('c', 1) and user_id = pg_temp.who(1)), false), 'removed', 'taken out of the first');
 select is(pg_temp.edit('c', pg_temp.form('c') - 0), 'saved', 'whose period then goes away');
 select is(pg_temp.state('c') || ' ' || pg_temp.edit('c', pg_temp.form('c') || pg_temp.new('21:00', '22:00', 5)) || ' ' || pg_temp.join(1, 'c', pg_temp.p('c', 2)),
-  '18:00 1/9 x, 19:00 2/9 saved removed', 'still cannot join by themselves');
+  '18:00 1/9 x, 19:00 2/9 saved removed', 'AC-GS-030-16: still cannot join by themselves');
+insert into t values ('out', (select r.id from public.group_removed r where r.period_id in (select id from public.group_periods where group_id = pg_temp.g('c'))));
+select is(public.add_back(pg_temp.g('c'), pg_temp.g('out'), (select period_id from public.group_removed where id = pg_temp.g('out'))), 'cancelled', 'not back into the cancelled period');
+select is(public.add_back(pg_temp.g('c'), pg_temp.g('out'), pg_temp.p('c', 2)), 'added', 'AC-GS-030-16: but the organizer can add them back to another period');
+select is(pg_temp.edit('c', pg_temp.form('c') || pg_temp.new('22:00', '23:00', 5)) || ' ' || pg_temp.join(1, 'c', pg_temp.p('c', 3)), 'saved joined', 'and then they join by themselves again');
+select is(public.remove_person(pg_temp.g('c'), (select id from public.group_people where period_id = pg_temp.p('c', 2) and user_id = pg_temp.who(1)), false), 'removed', 'taken out of one, still in two');
+select is(pg_temp.edit('c', pg_temp.form('c') - 2 - 0, sure => array[pg_temp.p('c', 1), pg_temp.p('c', 3)]) || ' ' || pg_temp.state('c') || ' ' || pg_temp.join(1, 'c', pg_temp.p('c', 1)),
+  'saved 18:00 1/9 x, 19:00 2/9 x, 21:00 1/5, 22:00 2/5 x removed', 'AC-GS-030-13: and those two go, so they cannot join');
 
 -- After the first period has started
 select is(pg_temp.edit('half', pg_temp.form('half'), 'Other'), 'started', 'AC-GS-030-8: no other name');

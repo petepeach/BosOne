@@ -42,6 +42,8 @@
 .stage[data-moved="true"] .more { visibility: hidden; }
 .pause { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; }
 .pause:focus-visible { border-radius: 50%; }
+/* Off until the script of the page is ready */
+:is(.more, .pause):disabled { opacity: 0.5; transform: none; cursor: default; }
 .stage .pause { position: absolute; z-index: 3; right: 20px; bottom: 20px; }
 
 /* The same drawing as pencil lines. They stay still: redrawing the wobbly lines makes phones stutter (7 frames a second, not 60). */
@@ -177,8 +179,13 @@
   .scene-box.wide { display: block; position: absolute; left: var(--left); width: calc(1600 * var(--scale)); }
   .stage { --size: clamp(40px, min(6.4vw, 11svh), 88px); --top: clamp(96px, 16svh, 160px); }
 }
+/* A wide window: the two buttons reach down to the panda. Half of them is 140px, so the title and the buttons move left just enough to pass it. */
+@media (min-aspect-ratio: 161/100) {
+  .slogan, .stage-buttons { translate: min(0px, var(--x) - 250 * var(--scale) - 50vw - 140px) 0; }
+}
 /* A low screen has no room above the panda, so the title goes beside it. */
 @media (min-aspect-ratio: 5/4) and (max-height: 620px) {
+  .slogan, .stage-buttons { translate: none; }
   .stage { --size: clamp(28px, min(6.6vw, 13svh), 60px); --top: 88px; }
   .slogan, .stage-buttons { right: auto; left: 0; width: calc(var(--x) - 250 * var(--scale)); }
   .scene-box.wide .float { display: none; } /* the falling shuttle is where the title is now */
