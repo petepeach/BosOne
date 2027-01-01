@@ -10,6 +10,7 @@ So far it has:
 - log in with LINE, Google or Facebook, and choose a name the first time
 - a forgotten password replaced through a link in an email
 - pages for Admin to add, change, hide and show courts, at `/admin/courts`
+- creating a group session with one or more time periods, at `/groups/new`. The list of groups is not built yet
 - the shared base: menu, loading and error states, and the "page not found" page
 
 ## Run it
@@ -67,7 +68,7 @@ On your computer: `docker exec -it supabase_db_bosone psql -U postgres`. Use `fa
 
 - A page calls `await requireMember("/its-address")`. Guests go to login and come back. Add the page to `proxy.ts` as well, so that guests are sent on before the page starts loading.
 - A server action calls `getMember()` itself, because login can end while a page is open. It answers `{ next: loginPath("/its-address"), keep: true }` to guests.
-- A form gives `useAccountForm` a name as the third argument, so that what was typed is back after login. `app/(pages)/demo-form` shows all three. It keeps simple text fields and lists, never passwords.
+- A form gives `useAccountForm` a name and the id of the member as the third argument, so that what was typed is back after login, for that member only. `app/(pages)/demo-form` shows all three. It keeps simple text fields and lists, never passwords.
 
 ## Settings
 
@@ -125,9 +126,11 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `lib/signup-limits.ts` when an unconfirmed account is removed, and how many emails an address gets in a day
 - `lib/court-form.ts` the rules for what Admin types about a court, and the one form in which phone numbers and opening hours are kept. The database checks them again
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
+- `lib/opening-hours.ts` reads from its text when a court opens and closes. The group form and the server both use it
+- `lib/group-rules.ts` the rules for a group and its periods. The database checks them again
 - `lib/outside-login.ts` and `lib/server/outside.ts` log in with LINE, Google and Facebook. `scripts/pretend-login.mjs` plays them on your computer
 - `lib/server/reset.ts` the links for a new password. It answers the same for every email address
-- `lib/server/` code that uses the secret key: accounts, links and emails
+- `lib/server/` code that uses the secret key: accounts, login, groups, links and emails
 - `lib/server/member.ts` who is logged in, and for how long
 - `lib/server/own-site.ts` refuses orders that another site sends. Every route handler that changes something must ask it
 - `supabase/migrations/20270101030000_delete_account.sql` deletes an account with everything that names its owner. A new table with personal data must be emptied too: point it to `profiles` with `on delete cascade`, or change `delete_account`

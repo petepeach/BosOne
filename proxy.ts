@@ -12,6 +12,8 @@ import { SESSION_COOKIE, UNNAMED_COOKIE } from "@/lib/session-cookie";
 const reasons: [path: RegExp, reason?: LoginReason][] = [
   [/^\/account(\/|$)/, "account"],
   [/^\/admin(\/|$)/],
+  [/^\/groups\/new$/, "create"],
+  [/^\/groups\/[^/]+\/manage$/],
 ];
 
 export function proxy(request: NextRequest) {
@@ -24,4 +26,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/account/:path*", "/admin/:path*"] };
+export const config = { matcher: ["/account/:path*", "/admin/:path*", "/groups/new", "/groups/:id/manage"] };

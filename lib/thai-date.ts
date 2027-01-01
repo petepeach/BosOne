@@ -38,3 +38,15 @@ export function formatThaiTime(value: DateInput) {
   const date = toDate(value);
   return date ? timeFormat.format(date) : NO_DATA;
 }
+
+/** Moves a day such as 2027-01-09 forward. */
+export const addDays = (day: string, days: number) =>
+  new Date(Date.parse(day) + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+const weekdayFormat = new Intl.DateTimeFormat("th-TH", { weekday: "long", timeZone: "Asia/Bangkok" });
+
+/** เสาร์ 9 ม.ค. 2570 */
+export function formatThaiDay(value: DateInput) {
+  const date = toDate(value);
+  return date ? `${weekdayFormat.format(date).replace(/^วัน/, "").replace("พฤหัสบดี", "พฤหัส")} ${formatThaiDate(date)}` : NO_DATA;
+}

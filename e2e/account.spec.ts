@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
@@ -84,6 +85,36 @@ test("when login ends while changing the name, the new name is still there after
     await expect(field(page, NAME)).toHaveValue("พิมพ์ไว้แล้ว");
     expect(await nameOf(who.id)).toBe(who.name);
   }
+});
+
+test("a new name that was kept is never shown to another person in the same tab", async ({ page, context }) => {
+  const [who, other] = [await member(), await member()];
+  await open(page, who, "/account/name");
+  await field(page, NAME).fill("ชื่อของคนแรก");
+  await context.clearCookies();
+  await button(page, "บันทึก").click();
+  await expect(page).toHaveURL("/login?for=account&next=%2Faccount%2Fname");
+  await field(page, "Username").fill(other.username);
+  await field(page, "รหัสผ่าน").fill(other.password);
+  await button(page, "เข้าสู่ระบบ").click();
+  await expect(page).toHaveURL("/account/name");
+  await expect.poll(() => page.evaluate(() => sessionStorage.length)).toBe(0);
+  await expect(field(page, NAME)).toHaveValue(other.name);
+});
+
+test("an account with a group is not deleted", async ({ page }) => {
+  const who = await member();
+  const { data: court } = await db.from("courts").select("id").eq("is_hidden", false).limit(1).single().throwOnError();
+  await db.rpc("create_group", {
+    p_organizer: who.id, p_request: randomUUID(), p_name: "ก๊วนทดสอบ", p_court: court!.id, p_date: "2099-01-01",
+    p_skill: null, p_fee: null, p_contact: null, p_periods: [{ start: "19:00", end: "20:00", courts: 1, capacity: 4 }],
+  }).throwOnError();
+  await open(page, who, "/account/delete");
+  await field(page, CONFIRM).fill("ลบบัญชี");
+  await field(page, CONFIRM).press("Enter");
+  await expect(page.locator(".note")).toBeVisible();
+  expect(await nameOf(who.id)).toBe(who.name);
+  expect((await db.from("groups").select("id").eq("organizer_id", who.id).throwOnError()).data).toHaveLength(1);
 });
 
 test("AC-LG-014-1 and 2: deleting says what happens first and needs the right word", async ({ page }) => {

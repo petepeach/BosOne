@@ -24,7 +24,7 @@ export default async function EditCourtPage({ params }: PageProps<"/admin/courts
     <>
       <ReloadOnReturn />
       <AdminHeader title="แก้สนาม" lead={court.name} back={ADMIN_COURTS} />
-      <CourtForm id={number} court={court} today={thaiToday()} save={saveCourtAction} />
+      <CourtForm id={number} court={court} owner={member.id} today={thaiToday()} save={saveCourtAction} />
     </>
   );
 }

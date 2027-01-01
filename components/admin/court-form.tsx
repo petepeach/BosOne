@@ -17,13 +17,17 @@ type Props = {
   /** Left out when adding a court */
   id?: number;
   court?: CourtValues;
+  /** The id of the Admin who opened the page */
+  owner: string;
   /** The day it is now in Thailand */
   today: string;
   save: (form: FormData) => Promise<CourtResult>;
 };
 
-export function CourtForm({ id, court, today, save }: Props) {
-  const { form, result, pending, onSubmit } = useAccountForm(save, "บันทึกไม่สำเร็จ ลองอีกครั้ง", `court-${id ?? "new"}`);
+export function CourtForm({ id, court, owner, today, save }: Props) {
+  const { form, result, pending, onSubmit } = useAccountForm(save, "บันทึกไม่สำเร็จ ลองอีกครั้ง", {
+    name: `court-${id ?? "new"}`, owner,
+  });
   const sameNameOk = useRef<HTMLInputElement>(null);
   const [answered, setAnswered] = useState<unknown>();
   const { errors } = result;

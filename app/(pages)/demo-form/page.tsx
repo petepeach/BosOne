@@ -10,11 +10,11 @@ import { DemoForm } from "./demo-form";
 export default async function DemoFormPage() {
   await connection();
   if (process.env.TEST_PAGES !== "yes") notFound();
-  await requireMember("/demo-form");
+  const member = await requireMember("/demo-form");
   return (
     <AccountPage title="ฟอร์มทดสอบ">
       <ReloadOnReturn />
-      <DemoForm />
+      <DemoForm owner={member.id} />
     </AccountPage>
   );
 }

@@ -24,7 +24,7 @@ export default async function FirstNamePage({ searchParams }: { searchParams: Pr
   );
   return (
     <AccountPage title={title} lead={account?.given_name ? `เราใส่ชื่อจาก ${WAYS[account.way]} ไว้ให้ เปลี่ยนเป็นชื่อเล่นได้` : undefined}>
-      <FirstNameForm name={account?.given_name ?? ""} next={next} />
+      <FirstNameForm name={account?.given_name ?? ""} owner={account?.id ?? ""} next={next} />
     </AccountPage>
   );
 }
