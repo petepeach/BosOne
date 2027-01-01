@@ -70,12 +70,12 @@ select is(public.delete_account((select id from t where username = 'mind_01')), 
 
 select isnt(public.claim_username('mind_01', 'mind_01@example.com', 'z'), null, 'the username and email can be used again');
 
--- Accounts from LINE and Google have no username and no email.
-create temp table o as select gen_random_uuid() as id, n as name from unnest(array['line', 'google']) n;
+-- Accounts from LINE and Google have no username and no email. The names are unlike those of other people in the database.
+create temp table o as select gen_random_uuid() as id, n as name from unnest(array['zq_line', 'zq_google']) n;
 insert into auth.users (id, raw_app_meta_data, raw_user_meta_data)
-select id, jsonb_build_object('provider', 'custom:' || name), jsonb_build_object('name', 'Real ' || name, 'sub', 'sub-' || name) from o;
+select id, jsonb_build_object('provider', 'custom:' || substr(name, 4)), jsonb_build_object('name', 'Real ' || name, 'sub', 'sub-' || name) from o;
 insert into auth.identities (provider_id, user_id, identity_data, provider)
-select 'sub-' || name, id, jsonb_build_object('name', 'Real ' || name), 'custom:' || name from o;
+select 'sub-' || name, id, jsonb_build_object('name', 'Real ' || name), 'custom:' || substr(name, 4) from o;
 insert into public.profiles (id, display_name) select id, 'Chosen ' || name from o;
 insert into public.sessions (token_hash, user_id, expires_at)
 select name || d, id, now() + interval '1 day' from o, unnest(array['phone', 'computer']) d;
@@ -84,7 +84,7 @@ select '00000000-0000-0000-0000-000000000000', gen_random_uuid(),
   json_build_object('action', 'login', 'actor_id', id, 'actor_name', 'Real ' || name, 'actor_username', '') from o;
 -- A login that never came back from LINE or Google
 insert into auth.flow_state (id, user_id, provider_type, authentication_method, provider_access_token)
-select gen_random_uuid(), id, 'custom:' || name, 'oauth', 'key-' || name from o;
+select gen_random_uuid(), id, 'custom:' || substr(name, 4), 'oauth', 'key-' || name from o;
 create function pg_temp.outside_traces(who text) returns int language sql as $$
   select (select count(*) from auth.identities i where i::text like '%' || who || '%')::int
     + (select count(*) from auth.flow_state f where f::text like '%' || who || '%')::int
@@ -92,11 +92,11 @@ create function pg_temp.outside_traces(who text) returns int language sql as $$
 $$;
 create temp table outside_before as select name, pg_temp.outside_traces(name) as traces from o;
 select cmp_ok((select min(traces) from outside_before), '>=', 8, 'the test sees LINE and Google accounts in every table');
-select is(public.delete_account((select id from o where name = 'line')), 'deleted', 'a LINE account can be deleted');
-select is(pg_temp.outside_traces('line'), 0, 'and nothing of it is left, also not the name from LINE');
-select is(pg_temp.outside_traces('google'), (select traces from outside_before where name = 'google'), 'the Google account keeps everything');
-select is(public.delete_account((select id from o where name = 'google')), 'deleted', 'a Google account can be deleted');
-select is(pg_temp.outside_traces('google'), 0, 'and nothing of it is left either');
+select is(public.delete_account((select id from o where name = 'zq_line')), 'deleted', 'a LINE account can be deleted');
+select is(pg_temp.outside_traces('zq_line'), 0, 'and nothing of it is left, also not the name from LINE');
+select is(pg_temp.outside_traces('zq_google'), (select traces from outside_before where name = 'zq_google'), 'the Google account keeps everything');
+select is(public.delete_account((select id from o where name = 'zq_google')), 'deleted', 'a Google account can be deleted');
+select is(pg_temp.outside_traces('zq_google'), 0, 'and nothing of it is left either');
 
 select * from finish();
 rollback;
