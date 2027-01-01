@@ -20,7 +20,7 @@
 .auth-box form .button { margin-top: 20px; }
 .auth-box .forgot { justify-self: end; margin-top: 3px; }
 
-/* Log in with LINE or Google */
+/* Log in with LINE, Google or Facebook */
 .ways { display: grid; gap: 10px; }
 .ways .center { text-wrap: balance; }
 .way {
@@ -35,7 +35,7 @@
 .way.line img { left: 8px; }
 .way.line::before { content: ""; position: absolute; left: 58px; top: 0; bottom: 0; width: 1px; background: #00000014; }
 .way.line:active { background: #048b3b; }
-.way.google { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
+.way:is(.google, .facebook) { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
 .way.google img { left: 20px; }
 .or { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -63,6 +63,8 @@
 }
 .field :is(input, select):focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 14px; }
 .field :is(input, select)[aria-invalid="true"] { border-color: #a3262f; }
+/* Off until the script of the page is ready. A form that is switched off as a whole keeps its own look. */
+.field input[disabled] { background: var(--bone); cursor: default; }
 .field small { display: block; margin-top: 5px; font-size: 15px; line-height: 1.45; color: var(--soft); }
 .field .error { display: flex; gap: 8px; margin-top: 6px; font-weight: 600; color: #a3262f; }
 .field input::placeholder { color: #64768e; opacity: 1; }
@@ -136,7 +138,7 @@
 @media (hover: hover) and (pointer: fine) {
   .field :is(input, select):hover { border-color: var(--blue); }
   .way.line:hover:not(:active) { background: #05b34c; }
-  .way.google:hover { background: #f2f2f2; }
+  .way:is(.google, .facebook):hover { background: #f2f2f2; }
   .row:hover { border-color: var(--blue); }
   .rows .row:hover { color: var(--blue); }
   .text-link:hover { text-decoration-thickness: 2px; }

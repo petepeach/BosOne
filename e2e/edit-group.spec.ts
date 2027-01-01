@@ -108,6 +108,49 @@ test("AC-GS-030-3 to 030-7, 030-9, 030-12 and 030-14: deletes and adds periods",
   await theirs.context().close();
 });
 
+test("AC-GS-030-13: taken out of one period, and the other one is deleted", async ({ page }) => {
+  const [organizer, mind] = await members("ต้นลับ", "มายด์");
+  const { id } = await makeGroup(organizer, { contact: "LINE: ours", periods: [{ ...early, people: [mind] }, { ...late, people: [mind] }] });
+  await enter(page, organizer);
+  await page.goto(`/groups/${id}/manage`);
+  await page.getByRole("button", { name: "นำมายด์ออก" }).click();
+  await dialog(page).getByRole("button", { name: /^นำ.*ออก$/ }).click();
+  await expect(page.getByRole("list", { name: "นำออกแล้ว" })).toContainText("มายด์");
+  const theirs = await other(page, mind);
+  await theirs.goto(`/groups/${id}`);
+  await expect(theirs.getByText("LINE: ours")).toBeVisible(); // still in the second period
+  await page.goto(`/groups/${id}/edit`);
+  await button(page, "ลบช่วงนี้ ช่วงที่ 2").click();
+  await button(page, "บันทึก").click();
+  await dialog(page).getByRole("button", { name: "ลบช่วง" }).click();
+  await expect(page).toHaveURL(/saved=1$/);
+  await theirs.reload();
+  await expect(theirs.getByText("คุณถูกนำออกจากช่วง 19:00–20:00 น. จึงเข้าร่วมช่วงอื่นเองไม่ได้ ต้องให้คนจัดหรือผู้ดูแลระบบเพิ่มกลับ")).toBeVisible();
+  await expect(theirs.getByRole("button", { name: /เข้าร่วม/ })).toHaveCount(0);
+  const sent = (await (await theirs.request.get(`/groups/${id}`)).text()) + (await (await theirs.request.get(`/groups/${id}`, { headers: { RSC: "1" } })).text());
+  for (const secret of ["LINE: ours", "ต้นลับ"]) expect(sent).not.toContain(secret);
+  await theirs.context().close();
+});
+
+test("AC-GS-030-16: the only record of someone taken out stays, and they can be added back from it", async ({ page }) => {
+  const [organizer, mind] = await members("ต้น", "มายด์");
+  const { id } = await makeGroup(organizer, { periods: [{ ...early, people: [mind] }, late] });
+  await enter(page, organizer);
+  await page.goto(`/groups/${id}/manage`);
+  await page.getByRole("button", { name: "นำมายด์ออก" }).click();
+  await dialog(page).getByRole("button", { name: /^นำ.*ออก$/ }).click();
+  await expect(page.getByRole("list", { name: "นำออกแล้ว" })).toContainText("มายด์");
+  await page.goto(`/groups/${id}/edit`);
+  await button(page, "ลบช่วงนี้ ช่วงที่ 1").click();
+  await button(page, "บันทึก").click();
+  await expect(page).toHaveURL(/saved=1$/);
+  await page.getByRole("tab", { name: /ถูกยกเลิก/ }).click();
+  await button(page, "เพิ่มมายด์กลับ").click();
+  await dialog(page).getByRole("button", { name: "เพิ่มกลับ", exact: true }).click();
+  await page.getByRole("tab", { name: /20:00–22:00/ }).click();
+  await expect(page.getByRole("list", { name: "รายชื่อ" })).toContainText("มายด์");
+});
+
 test("AC-GS-030-6: a period with only the organizer goes away without a question", async ({ page }) => {
   const [organizer] = await members("ต้น");
   const { id } = await makeGroup(organizer, { periods: [early, late] });
@@ -157,7 +200,7 @@ test("AC-GS-020-1 to 020-4, 021-2, 021-3 and 019-6: cancels the whole group", as
   await theirs.context().close();
 });
 
-test("AC-GS-020-5, 021-1 and 030-8: once it has begun", async ({ page }) => {
+test("AC-GS-020-5, 021-1, 019-8 and 030-8: once it has begun", async ({ page }) => {
   const [organizer] = await members("ต้น");
   // From midnight until now is always over or running, and tomorrow never comes: one started period, one later, whatever the time is
   const hour = Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", hour12: false })) % 24;
@@ -171,9 +214,12 @@ test("AC-GS-020-5, 021-1 and 030-8: once it has begun", async ({ page }) => {
   await expect(period(page, 1).getByLabel("รับได้กี่คน")).toBeDisabled();
   await expect(page.getByText("ช่วงนี้เริ่มแล้ว แก้ไขไม่ได้")).toBeVisible();
   await period(page, 2).getByLabel("รับได้กี่คน").fill("7");
+  await page.getByLabel("ช่องทางติดต่อ").fill("LINE: new");
   await button(page, "บันทึก").click();
   await expect(page).toHaveURL(/saved=1$/);
   await expect(button(page, "ยกเลิกก๊วน")).toHaveCount(0);
+  await page.goto(`/groups/${id}`);
+  await expect(page.getByText("LINE: new")).toBeVisible();
 
   const past = await makeGroup(organizer, { date: yesterday() });
   await page.goto(`/groups/${past.id}/edit`);
@@ -181,7 +227,7 @@ test("AC-GS-020-5, 021-1 and 030-8: once it has begun", async ({ page }) => {
   await expect(page.getByText("ก๊วนนี้เริ่มแล้ว แก้ไขไม่ได้")).toBeVisible();
 });
 
-test("an old form does not write over a newer change", async ({ page }) => {
+test("AC-GS-019-7: an old form does not write over a newer change", async ({ page }) => {
   const [organizer] = await members("ต้น");
   const { id } = await makeGroup(organizer);
   await edit(page, organizer, id);

@@ -17,3 +17,14 @@ export const tooSmall = (page: Page) =>
     all.filter((e) => e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().width < 44).map((e) => e.textContent),
   );
 export const pageWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
+
+/** As on a very slow connection: the page is there, its scripts wait until the answer of this function is called. */
+export async function holdScripts(page: Page) {
+  let open = () => {};
+  const wait = new Promise<void>((done) => (open = done));
+  await page.route(/\.js(\?|$)/, async (route) => {
+    await wait;
+    await route.continue().catch(() => {}); // the page may have moved on
+  });
+  return open;
+}

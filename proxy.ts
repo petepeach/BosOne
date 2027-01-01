@@ -27,4 +27,6 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/account/:path*", "/admin/:path*", "/groups/new", "/groups/:id/manage", "/groups/:id/edit", "/my-groups"] };
+export const config = {
+  matcher: ["/account/:path*", "/admin/:path*", "/groups/new", "/groups/:id/manage", "/groups/:id/edit", "/my-groups"],
+};

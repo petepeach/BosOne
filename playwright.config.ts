@@ -4,6 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 const PORT = Number(process.env.PORT ?? 3177);
+process.env.FACEBOOK_GRAPH_URL = `http://127.0.0.1:${PORT + 3}`;
 const phone = { viewport: { width: 360, height: 740 } };
 const computer = { viewport: { width: 1280, height: 800 } };
 
@@ -24,11 +25,11 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // Plays LINE and Google. Port + 2.
+      // Plays LINE, Google and Facebook. Port + 2, and + 3 for what our server asks Facebook.
       command: "npm run db:login",
       url: `https://localhost:${PORT + 2}`,
       ignoreHTTPSErrors: true,
-      env: { PORT: String(PORT) },
+      env: { PORT: String(PORT), SITE_URL: `http://localhost:${PORT}` },
     },
     {
       command: `npm run build && npm run start -- -p ${PORT}`,
