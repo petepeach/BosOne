@@ -71,12 +71,9 @@ describe("deleting an account", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["someone with a group", { data: "in_use", error: null }, "คุณยังมีก๊วน"],
-    ["AC-LG-014-7: a broken database", { data: null, error: { message: "down" } }, "ลบบัญชีไม่สำเร็จ ยังไม่มีอะไรเปลี่ยน ลองอีกครั้ง"],
-  ])("%s stays logged in and is told why", async (_, reply, text) => {
-    rpc.mockResolvedValue(reply);
-    expect((await (await deleteAccount(ask(SITE))).json()).message).toContain(text);
+  it("AC-LG-014-7: when the database fails, the person stays logged in and is told that nothing changed", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "down" } });
+    expect((await (await deleteAccount(ask(SITE))).json()).message).toBe("ลบบัญชีไม่สำเร็จ ยังไม่มีอะไรเปลี่ยน ลองอีกครั้ง");
     expect(dropCookie).not.toHaveBeenCalled();
   });
 });

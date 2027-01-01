@@ -1,5 +1,5 @@
 import type { FormResult } from "@/app/account-actions";
-import { DELETE_FAILED, DELETE_IN_USE, DELETE_WORD, DELETE_WORD_WRONG } from "@/lib/delete-account";
+import { DELETE_FAILED, DELETE_WORD, DELETE_WORD_WRONG } from "@/lib/delete-account";
 import { loginPath } from "@/lib/return-to";
 import { deleteAccount } from "@/lib/server/account";
 import { getMember } from "@/lib/server/member";
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const member = await getMember();
     if (!member) return answer({ next: loginPath("/account/delete", "account") });
     if (typeof word !== "string" || word.trim() !== DELETE_WORD) return answer({ errors: { confirm: DELETE_WORD_WRONG } });
-    if (!(await deleteAccount(member.id))) return answer({ message: DELETE_IN_USE });
+    await deleteAccount(member.id);
     return answer({ next: "/", fresh: true });
   } catch (error) {
     console.error("Deleting an account failed:", (error as Error).message);

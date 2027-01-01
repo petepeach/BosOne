@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { EMAIL_WRONG, USERNAME_TAKEN, type SignupErrors, type checkSignup } from "@/lib/signup-rules";
+import { LOGIN_TRIES, LOGIN_WAIT_MINUTES } from "@/lib/login-limits";
 import { withNext } from "@/lib/return-to";
 import { MAILS_PER_DAY, UNCONFIRMED_HOURS } from "@/lib/signup-limits";
 import { alreadyMail, confirmMail, sendMail } from "./mail";
@@ -140,6 +141,28 @@ export async function resendFromLink(token: string, next?: string) {
 
 /** Logs in with a username. An account that still waits gets the "confirm your email" page instead. */
 export async function logInWithPassword(username: string, password: string) {
+  const db = adminClient();
+  // Before anything else, and the same for a username that nobody has
+  const limits = { p_username: username, p_tries: LOGIN_TRIES, p_minutes: LOGIN_WAIT_MINUTES };
+  if (!must(await db.rpc("take_login_try", limits))) return "wait";
+  try {
+    const result = await checkPassword(username, password);
+    if (result === "wrong") return result;
+    must(await db.rpc("forget_login_tries", { p_username: username }));
+    if ("userId" in result) {
+      await startSession(result.userId);
+      return "ok";
+    }
+    await showPending(result.unconfirmed);
+    return "unconfirmed";
+  } catch (error) {
+    await db.rpc("return_login_try", { p_username: username });
+    throw error;
+  }
+}
+
+/** Gives the account when the password is right, or the id of its username when its email is not confirmed yet. */
+async function checkPassword(username: string, password: string): Promise<"wrong" | { userId: string } | { unconfirmed: string }> {
   const row = must(
     await adminClient()
       .from("usernames")
@@ -154,12 +177,10 @@ export async function logInWithPassword(username: string, password: string) {
   if (!error) {
     // We keep our own session: Supabase cannot end one after 30 days on every plan.
     await visitor.auth.signOut({ scope: "local" });
-    await startSession(data.user.id);
-    return "ok";
+    return { userId: data.user.id };
   }
   if (error.code === "invalid_credentials") return "wrong";
   // Supabase says this only after the password was right.
   if (error.code !== "email_not_confirmed") throw error;
-  await showPending(row.id);
-  return "unconfirmed";
+  return { unconfirmed: row.id };
 }

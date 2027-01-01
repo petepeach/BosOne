@@ -3,6 +3,7 @@
 import {
   checkEmail, checkName, checkSignup, NAME_FAILED, passwordError, type SignupErrors, type SignupField,
 } from "@/lib/signup-rules";
+import { LOGIN_WAIT } from "@/lib/login-limits";
 import { loginPath, safePath, withNext } from "@/lib/return-to";
 import { saveName } from "@/lib/server/account";
 import { getMember } from "@/lib/server/member";
@@ -59,6 +60,7 @@ export async function logIn(form: FormData): Promise<FormResult> {
     const next = safePath(form.get("next"));
     const result = await signup.logInWithPassword(username, password);
     if (result === "unconfirmed") return { next: withNext("/verify", next) };
+    if (result === "wait") return { message: LOGIN_WAIT };
     if (result === "wrong") return { message: `username หรือรหัสผ่านไม่ถูกต้อง ${TRY_AGAIN}` };
     return { next: next ?? "/", fresh: true };
   } catch (error) {
