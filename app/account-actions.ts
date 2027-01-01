@@ -1,13 +1,16 @@
 "use server";
 
-import { checkSignup, type SignupErrors, type SignupField } from "@/lib/signup-rules";
+import { checkEmail, checkSignup, passwordError, type SignupErrors, type SignupField } from "@/lib/signup-rules";
 import { safePath, withNext } from "@/lib/return-to";
+import * as reset from "@/lib/server/reset";
 import * as signup from "@/lib/server/signup";
 
 const TRY_AGAIN = "ลองอีกครั้ง";
 export type FormResult<Field extends string = SignupField> = {
   errors?: Partial<Record<Field, string>>;
   message?: string;
+  /** The form did its work and the page stays open. */
+  done?: boolean;
   /** The page to open next. */
   next?: string;
   /** Load `next` as a new page in place of this one: who is logged in has changed. */
@@ -69,4 +72,36 @@ export async function confirmLink(token: string) {
 
 export async function resendFromLink(token: string, next?: string) {
   return signup.resendFromLink(String(token), safePath(next));
+}
+
+/** Answers the same for every address, so it tells nothing about who has an account. */
+export async function askReset(form: FormData): Promise<FormResult<"email">> {
+  const { email, error } = checkEmail(form.get("email"));
+  if (error) return { errors: { email: error } };
+  try {
+    await reset.sendResetLink(email, safePath(form.get("next")));
+    return { done: true };
+  } catch (error) {
+    log("Asking for a new password failed:", error);
+    return { message: `ส่งลิงก์ไม่สำเร็จ ${TRY_AGAIN}` };
+  }
+}
+
+/** From a link that no longer works. False when we do not know whose link it was. */
+export async function askResetAgain(token: string, next?: string) {
+  return reset.sendResetLinkAgain(String(token), safePath(next));
+}
+
+/** `old` means the link stopped working while the page was open. */
+export async function resetPassword(form: FormData): Promise<FormResult<"password"> & { old?: boolean }> {
+  const password = String(form.get("password") ?? "");
+  const wrong = passwordError(password);
+  if (wrong) return { errors: { password: wrong } };
+  try {
+    if (!(await reset.setNewPassword(String(form.get("token") ?? ""), password))) return { old: true };
+    return { next: withNext("/login?reset=1", safePath(form.get("next"))) };
+  } catch (error) {
+    log("Saving a new password failed:", error);
+    return { message: `บันทึกรหัสผ่านไม่สำเร็จ ${TRY_AGAIN}` };
+  }
 }

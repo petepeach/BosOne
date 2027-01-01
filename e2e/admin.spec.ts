@@ -117,6 +117,13 @@ test("AC-CS-012-1 and 5: a court with only the needed fields is added, shown to 
   await expect(page).toHaveURL("/admin/courts");
   await page.goto("/courts?district=พระนคร");
   await expect(card).toContainText("เปิด จ.-ศ. 10:00–23:00, ส.-อา. 09:00–24:00 น.");
+
+  // The page of this court shows the same, and its call button works with the kept number
+  await card.getByRole("link").click();
+  await expect(heading(page, name)).toBeVisible();
+  await expect(page.locator("dl")).toContainText("จ.-ศ. 10:00–23:00, ส.-อา. 09:00–24:00 น.");
+  await expect(page.locator("dl")).toContainText("180-220 บาทต่อชั่วโมง");
+  await expect(link(page, "โทร")).toHaveAttribute("href", "tel:020000009");
 });
 
 test("AC-CS-012-2 and 3: wrong fields are named, nothing is saved and nothing typed is lost", async ({ page }) => {
@@ -183,7 +190,7 @@ test("AC-CS-012-6: cancel goes back and changes nothing", async ({ page }) => {
 });
 
 test("AC-CS-013-1 to 3: hiding asks first, and showing again does not", async ({ page }) => {
-  await addCourt();
+  const id = await addCourt();
   await open(page);
   const hide = button(page, `ซ่อน ${name}`);
   await hide.click();
@@ -200,10 +207,14 @@ test("AC-CS-013-1 to 3: hiding asks first, and showing again does not", async ({
   await everyone.goto("/courts?district=พระนคร");
   await expect(heading(everyone, "ค้นหาสนาม")).toBeVisible();
   await expect(everyone.getByText(name)).toHaveCount(0);
+  await everyone.goto(`/courts/${id}`);
+  await expect(heading(everyone, "ไม่พบหน้านี้")).toBeVisible();
 
   await button(page, `แสดงอีกครั้ง ${name}`).click();
   await expect(row(page, name)).toContainText("แสดงอยู่");
   await everyone.reload();
+  await expect(heading(everyone, name)).toBeVisible();
+  await everyone.goto("/courts?district=พระนคร");
   await expect(everyone.getByText(name)).toBeVisible();
 });
 

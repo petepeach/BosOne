@@ -14,6 +14,26 @@ test("a slow page shows grey boxes, then the courts", async ({ page, app }) => {
   await expect(page.getByTestId("skeleton")).toBeHidden();
 });
 
+test("a slow court shows grey boxes at once, then its details", async ({ page, app }) => {
+  await page.goto("/courts");
+  await expect(page.getByText("สนามทดสอบ 1")).toBeVisible();
+  app.database.delay = 2500;
+  await page.getByRole("link", { name: "สนามทดสอบ 1" }).click();
+  await expect(page.getByTestId("skeleton")).toBeVisible({ timeout: 2000 });
+  await expect(heading(page, "สนามทดสอบ 1")).toBeVisible();
+  await expect(page.getByTestId("skeleton")).toBeHidden();
+});
+
+test("a court that fails to load can be tried again", async ({ page, app }) => {
+  app.database.fails = true;
+  await page.goto("/courts/1");
+  await expect(heading(page, FAILED)).toBeVisible();
+  await expect(page.getByText("secret detail")).toHaveCount(0);
+  app.database.fails = false;
+  await page.getByRole("button", { name: "ลองอีกครั้ง" }).click();
+  await expect(heading(page, "สนามทดสอบ 1")).toBeVisible();
+});
+
 test("failed loading can be tried again until it works", async ({ page, app }) => {
   app.database.fails = true;
   await page.goto("/courts");
@@ -108,7 +128,7 @@ test("more courts than the database sends at once are all shown", async ({ page,
 test("code or very long words in court details do no harm", async ({ page, app }) => {
   const bad = `<img src=x onerror="document.title='hacked'">`;
   app.database.rows = [row(1, { name: bad, address: "ก".repeat(200), price: "9".repeat(60) }), row(2, { name: "A".repeat(150) })];
-  for (const path of ["/courts", "/"]) {
+  for (const path of ["/courts", "/", "/courts/1"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: bad })).toBeVisible();
     expect(await page.title()).not.toBe("hacked");

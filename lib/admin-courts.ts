@@ -1,3 +1,5 @@
+import { courtId } from "./courts";
+
 /** A court in the list for Admin. */
 export type AdminCourt = {
   id: number;
@@ -25,4 +27,4 @@ export function searchByName<T extends { name: string }>(courts: T[], text: stri
 }
 
 /** The number in an address or a request, or null when it cannot be a court. */
-export const readCourtId = (value: unknown) => (/^[1-9]\d{0,14}$/.test(String(value)) ? Number(value) : null);
+export const readCourtId = (value: unknown) => courtId(String(value));
