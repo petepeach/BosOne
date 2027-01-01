@@ -1,6 +1,9 @@
 -- The organizer edits or cancels a group. People who join at the same moment are in e2e/edit-rules.spec.ts.
 begin;
-select plan(68);
+select plan(69);
+
+-- The index of the overlap rule leaves out cancelled periods, so it cannot find all periods of a group
+select has_index('public', 'group_periods', 'group_periods_group_id_idx', array['group_id'], 'the periods of a group are found without reading all periods');
 
 insert into public.usernames (username, email, signup_browser)
 select 'edit' || n, 'edit' || n || '@example.com', 'test' from generate_series(0, 4) n;
