@@ -1,4 +1,4 @@
-import { latestEnd } from "./opening-hours";
+import { CLOSED, latestEnd } from "./opening-hours";
 import { addDays, thaiToday } from "./thai-date";
 
 export const SKILLS = ["มือใหม่", "พอเล่นได้", "กลาง", "เก่ง", "ทุกระดับ"];
@@ -97,7 +97,10 @@ export function checkGroup(
   if (!/^[1-9]\d{0,14}$/.test(courtId)) errors.courtId = "เลือกสนาม";
 
   const date = text(form.date);
-  if (!isDate(date)) errors.date = "เลือกวันที่";
+  const dated = isDate(date);
+  const closes = dated ? latestEnd(openingHours, date) : null;
+  if (!dated) errors.date = "เลือกวันที่";
+  else if (closes === CLOSED) errors.date = "สนามปิดในวันที่เลือก เลือกวันอื่น";
 
   const skill = text(form.skill);
   if (skill && !SKILLS.includes(skill)) errors.skill = "เลือกระดับฝีมือจากรายการ";
@@ -116,14 +119,13 @@ export function checkGroup(
   });
   const several = periods.length > 1;
   const timed = (p: { start: string; end: string }) => TIME.test(p.start) && END.test(p.end) && p.start < p.end;
-  const closes = errors.date ? "24:00" : latestEnd(openingHours, date);
   const periodErrors = periods.map((p, i) => {
     const wrong: PeriodErrors = {};
     if (!TIME.test(p.start)) wrong.start = "เลือกเวลาเริ่ม";
-    else if (now && !errors.date && new Date(`${date}T${p.start}:00+07:00`) <= now) wrong.start = "เวลาเริ่มต้องยังไม่ผ่านไป";
+    else if (now && dated && new Date(`${date}T${p.start}:00+07:00`) <= now) wrong.start = "เวลาเริ่มต้องยังไม่ผ่านไป";
     if (!END.test(p.end)) wrong.end = "เลือกเวลาจบ";
     else if (TIME.test(p.start) && p.end <= p.start) wrong.end = "ต้องอยู่หลังเวลาเริ่ม";
-    else if (p.end > closes) wrong.end = `สนามปิด ${closes} น. เลือกเวลาจบไม่เกินเวลานี้`;
+    else if (closes && closes !== CLOSED && p.end > closes) wrong.end = `สนามปิด ${closes} น. เลือกเวลาจบไม่เกินเวลานี้`;
     const other = timed(p) && periods.slice(0, i).find((q) => timed(q) && p.start < q.end && q.start < p.end);
     if (other) wrong.overlap = `เวลาซ้อนกับช่วง ${other.start}–${other.end} น.`;
     if (p.courts < 1) wrong.courts = "ต้องมีอย่างน้อย 1 คอร์ท";

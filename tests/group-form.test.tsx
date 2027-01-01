@@ -10,7 +10,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 Element.prototype.scrollIntoView = vi.fn(); // jsdom has none
 const create = vi.fn<(id: string, input: GroupInput) => Promise<CreateResult>>();
-const courts = [{ id: 1, name: "สนามหนึ่ง", district: "บางนา", openingHours: "10:00–22:00" }, { id: 2, name: "สนามสอง", district: "สาทร", openingHours: null }];
+const courts = [{ id: 1, name: "สนามหนึ่ง", district: "บางนา", openingHours: "10:00–22:00" }, { id: 2, name: "สนามสอง", district: "สาทร", openingHours: null },
+  { id: 3, name: "สนามสาม", district: "สาทร", openingHours: "จ.-ศ. 10:00–23:00" }];
 const open = (courtId = "1", owner = "me") =>
   render(<GroupForm courts={courts} owner={owner} today="2027-01-05" start={emptyGroup(courtId, new Date("2027-01-05T12:00:00+07:00"))} create={create} />);
 
@@ -96,6 +97,19 @@ describe("one period", () => {
     expect(create.mock.calls[0][1].periods[0].end).toBe("24:00");
     expect(field("เวลาเริ่ม").querySelectorAll("option").length).toBe(49);
     expect(field("เวลาจบ").querySelectorAll("option").length).toBe(50);
+  });
+
+  it("AC-GS-003-11: says under the day that the court is closed", async () => {
+    open("3");
+    fillOne();
+    await press("สร้างก๊วน");
+    expect(create).not.toHaveBeenCalled();
+    expect(said("วันที่")).toBe("สนามปิดในวันที่เลือก เลือกวันอื่น");
+    expect(document.activeElement).toBe(field("วันที่"));
+    type("วันที่", "2027-01-08");
+    expect(said("วันที่")).toBe("");
+    await press("สร้างก๊วน");
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it("AC-GS-004-4 and 005-4: the levels, and who sees the contact", () => {

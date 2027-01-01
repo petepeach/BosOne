@@ -46,6 +46,12 @@ it("AC-GS-003-10: refuses an end after closing, whatever the browser sent", asyn
   expect(rpc).not.toHaveBeenCalled();
 });
 
+it("AC-GS-003-11: refuses a day on which the court is closed", async () => {
+  hours.mockResolvedValue({ data: { opening_hours: "จ.-ศ. 10:00–23:00" }, error: null });
+  expect(await createGroup("me", ID, input({ date: "2099-01-03" }))).toEqual({ errors: { date: "สนามปิดในวันที่เลือก เลือกวันอื่น" } }); // a Saturday
+  expect(rpc).not.toHaveBeenCalled();
+});
+
 it("saves nothing when the opening hours could not be read from the database", async () => {
   hours.mockResolvedValue({ data: null, error: { message: "down" } });
   await expect(createGroup("me", ID, input())).rejects.toThrow("down");

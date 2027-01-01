@@ -73,6 +73,13 @@ describe("the group form", () => {
     expect(endAt(hours, "23:00", "2027-01-08")).toEqual({});
   });
 
+  it("AC-GS-003-11: a day on which the court is closed", () => {
+    const onlyDate = { date: "สนามปิดในวันที่เลือก เลือกวันอื่น" };
+    expect(endAt("จ.-ศ. 10:00–23:00", "20:00", "2027-01-09")).toEqual(onlyDate);
+    expect(endAt("จ.-ศ. 10:00–23:00", "24:00", "2027-01-09")).toEqual(onlyDate); // no closing time to compare with
+    expect(endAt("จ.-ศ. 10:00–23:00", "20:00", "2027-01-08")).toEqual({});
+  });
+
   it("AC-GS-003-9: no limit without readable opening hours", () => {
     expect(endAt(null, "24:00")).toEqual({});
     expect(endAt("โทรสอบถาม", "24:00")).toEqual({});

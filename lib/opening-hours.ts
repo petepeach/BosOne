@@ -31,29 +31,34 @@ function daysIn(list: string) {
 }
 const clock = (time: string) => time.replace(".", ":").padStart(5, "0");
 
+/** The text is clear, and the court does not open on this day. */
+export const CLOSED = "closed";
+
 /**
  * When the court closes on a day such as 2027-01-09: "22:00", or "24:00" when it is open until midnight or later.
- * Null when that is not known: no text, text in another form, or nothing about this day.
+ * CLOSED when the text gives hours for other days only. Null when nothing is known: no text, or text in another form.
  */
-export function closingTime(openingHours: string | null | undefined, date: string): string | null {
+export function closingTime(openingHours: string | null | undefined, date: string): string | typeof CLOSED | null {
   const text = (openingHours ?? "").replace(/[–—−]/g, "-").trim();
   const weekday = new Date(date).getUTCDay();
   const everyDay: string[] = [];
   const thisDay: string[] = [];
+  let understood = false;
   PART.lastIndex = 0;
   while (PART.lastIndex < text.length) {
     const part = PART.exec(text);
     if (!part) return null; // Half understood is not understood
+    understood = true;
     const [, days, from, to] = part;
     const closes = clock(to) <= clock(from) ? "24:00" : clock(to);
     if (!days || days === "ทุกวัน") everyDay.push(closes);
     else if (daysIn(days).has(weekday)) thisDay.push(closes);
   }
-  return (thisDay.length ? thisDay : everyDay).sort().at(-1) ?? null;
+  return (thisDay.length ? thisDay : everyDay).sort().at(-1) ?? (understood ? CLOSED : null);
 }
 
 /**
- * The latest time a period may end at this court on this day.
- * A court whose closing time is not known has no limit of its own. To change that rule, change it here.
+ * The latest time a period may end at this court on this day, or CLOSED.
+ * A court whose hours are not known has no limit of its own. To change that rule, change it here.
  */
 export const latestEnd = (openingHours: string | null | undefined, date: string) => closingTime(openingHours, date) ?? "24:00";

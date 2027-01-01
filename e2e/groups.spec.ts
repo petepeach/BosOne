@@ -223,6 +223,41 @@ test("AC-GS-003-10: the system refuses an end after closing that was sent past t
   expect(await groupsOf(me)).toHaveLength(0);
 });
 
+test("AC-GS-003-11: a day on which the court is closed is refused on the screen and by the system", async ({ page }) => {
+  const me = await member();
+  await enter(page, me);
+  const { id } = (await db.from("courts").select("id").eq("opening_hours", "อ.-อา. 09:00–24:00").single().throwOnError()).data!;
+  await page.goto("/groups/new");
+  await fill(page);
+  await court(page).selectOption(String(id));
+  const day = page.getByLabel("วันที่");
+  const closed = page.getByText("สนามปิดในวันที่เลือก เลือกวันอื่น");
+  const saturday = await day.inputValue();
+  const monday = new Date(Date.parse(saturday) + 2 * 86400_000).toISOString().slice(0, 10);
+  await day.selectOption(monday);
+  await send(page);
+  await expect(closed).toBeVisible();
+  await expect(day).toBeFocused();
+  await day.selectOption(saturday);
+  await expect(closed).toHaveCount(0);
+  // The screen is right now, but Monday is sent
+  let changed = false;
+  await page.route("**/groups/new", async (route) => {
+    const sent = route.request().postData();
+    const wrong = sent?.replace(saturday, monday);
+    changed ||= wrong !== sent;
+    await route.continue({ postData: wrong });
+  });
+  await send(page);
+  await expect(closed).toBeVisible();
+  expect(changed).toBe(true);
+  expect(await groupsOf(me)).toHaveLength(0);
+  await page.unroute("**/groups/new");
+  await send(page);
+  await made(page);
+  expect((await groupsOf(me))[0].play_date).toBe(saturday);
+});
+
 test("another person who logs in in the same tab gets an empty form", async ({ page }) => {
   const me = await member();
   await enter(page, me);
