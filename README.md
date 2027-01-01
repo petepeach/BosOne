@@ -7,7 +7,8 @@ So far it has:
 - the home page, and the court list with a choice of 50 districts
 - sign up with a username, confirming the email, and a sample privacy policy
 - log in and out with a username, on several devices at once, and an account page
-- creating a group session with one or more time periods, at `/groups/new`. The list of groups is not built yet
+- creating a group session with one or more time periods, at `/groups/new`
+- the list of open groups at `/groups`, the page of one group, and the nearest groups on the home page. Joining is not built yet
 - the shared base: menu, loading and error states, and the "page not found" page
 
 ## Run it
@@ -41,7 +42,7 @@ npm run test:e2e
 
 The last two need the local database and `.env.local`. The browser tests also need the made-up courts, so run `npm run db:reset` first if you changed them or if the database is older than the newest file in `supabase/migrations/`.
 
-`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next one, where sign up is closed, email does not work and there are no test pages. Tests of slow, failed and empty court lists start their own copies of the app with a pretend database, from 100 ports higher. The app prints "Reading courts failed" during those tests. That is expected.
+`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next one, where sign up is closed, email does not work and there are no test pages. Tests of slow, failed and empty lists of courts and groups start their own copies of the app with a pretend database, from 100 ports higher. The app prints "Reading courts failed" during those tests. That is expected.
 
 ## Pages and forms that need login
 
@@ -81,5 +82,7 @@ A hosted Supabase project must also have public sign ups switched off, as in `su
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
 - `lib/opening-hours.ts` reads when a court closes from its text. The group form and the server both use it
 - `lib/group-rules.ts` the rules for a group and its periods. The database checks them again
+- `lib/group-view.ts` what a page shows of a group: places left, and whether a period is open, full, started or past
+- `lib/server/group-views.ts` reads groups for a page. `accessTo` is the one place that decides who sees a group, its names and its contact
 - `lib/server/` code that uses the secret key: accounts, login, groups, links and emails
 - `lib/server/member.ts` who is logged in, and for how long

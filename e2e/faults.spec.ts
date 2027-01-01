@@ -72,7 +72,7 @@ test("the home page works without its courts, and can load them again", async ({
   await expect(heading(page, HOME_TITLE)).toBeVisible();
   await expect(page.getByRole("heading", { name: "บริการของ BOS" })).toBeVisible();
   app.database.fails = false;
-  await page.getByRole("button", { name: "ลองอีกครั้ง" }).click();
+  await page.locator(".recommended").getByRole("button", { name: "ลองอีกครั้ง" }).click();
   await expect(page.getByRole("heading", { name: "สนามแนะนำในกรุงเทพฯ" })).toBeVisible();
   await expect(page.getByRole("heading", { name: FAILED })).toHaveCount(0);
 });

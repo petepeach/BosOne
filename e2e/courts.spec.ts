@@ -181,7 +181,7 @@ test("buttons for unfinished features are hidden, and the browser is never asked
   for (const path of ["/", "/courts"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    for (const name of [/ใกล้ฉัน/, /ใช้ตำแหน่ง/, /ดูก๊วน/, /สร้างก๊วน/, /เข้าสู่ระบบ/]) {
+    for (const name of [/ใกล้ฉัน/, /ใช้ตำแหน่ง/, /สร้างก๊วน/, /เข้าสู่ระบบ/]) {
       await expect(page.getByRole("button", { name }).or(page.getByRole("link", { name }))).toHaveCount(0);
     }
     expect(await page.title()).not.toBe("asked");

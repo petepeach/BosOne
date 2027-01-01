@@ -22,7 +22,7 @@ export default async function NewGroupPage({ searchParams }: PageProps<"/groups/
   return (
     <>
       <ReloadOnReturn />
-      <FormHeader title="สร้างก๊วน" back="/courts">
+      <FormHeader title="สร้างก๊วน" back="/groups">
         กำหนดช่วงเวลาและจำนวนคน แล้วเปิดรับสมาชิก
       </FormHeader>
       {courts.length ? (
