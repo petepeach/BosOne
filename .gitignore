@@ -9,6 +9,9 @@ test-results
 playwright-report
 .playwright
 .vercel
+.open-next
+.wrangler
+.dev.vars*
 .DS_Store
 supabase/.temp
 supabase/.branches
