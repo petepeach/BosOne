@@ -7,9 +7,9 @@ import { Note } from "@/components/account-page";
 import { Field } from "@/components/field";
 import { SubmitButton } from "@/components/submit-button";
 import { useAccountForm } from "@/components/use-account-form";
+import { readDraft, saveDraft } from "@/lib/signup-draft";
 import { USERNAME_RULE } from "@/lib/signup-rules";
 
-const DRAFT = "bos-signup";
 const KEPT = ["username", "displayName", "email"] as const;
 
 export function SignupForm({ next }: { next?: string }) {
@@ -17,23 +17,16 @@ export function SignupForm({ next }: { next?: string }) {
   const errors = result.errors ?? {};
 
   // Keeps what was typed, never the password, while the person reads the policy or fixes their email.
-  // It stays in this tab only.
   useEffect(() => {
-    try {
-      const draft = JSON.parse(sessionStorage.getItem(DRAFT) ?? "{}");
-      for (const name of KEPT) {
-        const input = form.current?.elements.namedItem(name) as HTMLInputElement | null;
-        if (input && !input.value && typeof draft[name] === "string") input.value = draft[name];
-      }
-    } catch {
-      // Storage can be switched off. The form works without it.
+    const draft = readDraft();
+    for (const name of KEPT) {
+      const input = form.current?.elements.namedItem(name) as HTMLInputElement | null;
+      if (input && !input.value && typeof draft[name] === "string") input.value = draft[name];
     }
   }, [form]);
   const save = () => {
     const data = new FormData(form.current!);
-    try {
-      sessionStorage.setItem(DRAFT, JSON.stringify(Object.fromEntries(KEPT.map((name) => [name, data.get(name)]))));
-    } catch {}
+    saveDraft(Object.fromEntries(KEPT.map((name) => [name, data.get(name)])));
   };
 
   return (

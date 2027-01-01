@@ -1,6 +1,6 @@
 -- Who may read and change courts. Run with: npm run test:db
 begin;
-select plan(17);
+select plan(19);
 
 select is((select count(*) from public.districts), 50::bigint, 'there are 50 districts');
 
@@ -21,6 +21,7 @@ select lives_ok($$insert into public.courts (name, district, address, checked_on
 set local role anon;
 select is((select count(*) from public.courts where name = 'test shown'), 1::bigint, 'a guest sees a shown court');
 select is((select count(*) from public.courts where name = 'test hidden' or is_hidden), 0::bigint, 'a guest never sees a hidden court');
+select lives_ok($$select phone, latitude, longitude from public.courts$$, 'a guest reads phone and position');
 select throws_ok($$insert into public.courts (name, district, address, checked_on) values ('x', 'พระนคร', 'x', '2026-01-01')$$,
   '42501', null, 'a guest cannot add a court');
 select throws_ok($$update public.courts set is_hidden = false$$, '42501', null, 'a guest cannot change a court');
@@ -31,6 +32,7 @@ select throws_ok($$insert into public.districts values ('x')$$, '42501', null, '
 set local role authenticated;
 select is((select count(*) from public.courts where name = 'test shown'), 1::bigint, 'a member sees a shown court');
 select is((select count(*) from public.courts where name = 'test hidden' or is_hidden), 0::bigint, 'a member never sees a hidden court');
+select lives_ok($$select phone, latitude, longitude from public.courts$$, 'a member reads phone and position');
 select throws_ok($$insert into public.courts (name, district, address, checked_on) values ('x', 'พระนคร', 'x', '2026-01-01')$$,
   '42501', null, 'a member cannot add a court');
 select throws_ok($$update public.courts set is_hidden = false$$, '42501', null, 'a member cannot change a court');

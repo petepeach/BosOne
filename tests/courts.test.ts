@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { countByDistrict, isShortPrice, pictureOf, recommend, sortByName, type Court } from "@/lib/courts";
+import {
+  callLink, countByDistrict, courtId, isShortPrice, mapEmbed, mapLink, pictureOf, recommend, sortByName, type Court, type CourtDetails,
+} from "@/lib/courts";
 
 let id = 0;
 const court = (name: string, extra: Partial<Court> = {}): Court => ({
-  id: ++id, name, district: "บางนา", address: "test", openingHours: "09:00–21:00", price: "150", checkedOn: "2026-12-01", ...extra,
+  id: ++id, name, district: "บางนา", address: "test", openingHours: "09:00–21:00", price: "150", checkedOn: "2026-12-01",
+  latitude: null, longitude: null, ...extra,
 });
 const names = (courts: Court[]) => courts.map((c) => c.name);
 
@@ -61,4 +64,42 @@ describe("recommended courts", () => {
   });
 
   it("gives nothing when there are no courts", () => expect(recommend([])).toEqual([]));
+});
+
+describe("one court", () => {
+  it.each([["1", 1], ["120", 120], ["0", null], ["-1", null], ["01", null], ["1.5", null], ["1e3", null], ["", null], ["1 or 1=1", null], ["9".repeat(16), null]])(
+    "address %s is court %s", (text, id) => expect(courtId(text)).toBe(id),
+  );
+
+  it.each([
+    ["02-000-0001", "tel:020000001"],
+    ["081 000 0001", "tel:0810000001"],
+    ["(02) 000-0001 ต่อ 12", "tel:020000001"],
+    ["02-000-0001-2", "tel:020000001"],
+    ["02-000-0001, 081-000-0001", "tel:020000001"],
+    ["2 สาขา: 081-000-0001", "tel:0810000001"],
+    ["+66 2 000 0001", "tel:+6620000001"],
+    ["1234", "tel:1234"],
+    ["ทักไลน์", null],
+    [null, null],
+  ])("phone %s calls %s", (phone, link) => expect(callLink(phone)).toBe(link));
+
+  const details = (extra: Partial<CourtDetails>): CourtDetails => ({ ...court("a"), phone: null, latitude: null, longitude: null, ...extra });
+  const query = (link: string) => new URL(link).searchParams.get("query");
+
+  it("opens the map at the position, also when a number is 0", () => {
+    expect(query(mapLink(details({ latitude: 13.77, longitude: 100.64 })))).toBe("13.77,100.64");
+    expect(query(mapLink(details({ latitude: 0, longitude: 0 })))).toBe("0,0");
+  });
+
+  it("searches the map for the address when there is no position", () => {
+    expect(query(mapLink(details({ address: "1/2 ซ.ก&ข #3" })))).toBe("1/2 ซ.ก&ข #3 เขตบางนา กรุงเทพฯ");
+  });
+
+  it("shows the same place in the window", () => {
+    const at = new URL(mapEmbed(details({ latitude: 0, longitude: 100.64 }), "a&b"));
+    expect([at.origin + at.pathname, at.searchParams.get("q"), at.searchParams.get("key")]).toEqual(["https://www.google.com/maps/embed/v1/place", "0,100.64", "a&b"]);
+    const search = new URL(mapEmbed(details({ address: "1/2 ซ.ก&ข #3" }), "k"));
+    expect([search.pathname, search.searchParams.get("q")]).toEqual(["/maps/embed/v1/search", "1/2 ซ.ก&ข #3 เขตบางนา กรุงเทพฯ"]);
+  });
 });

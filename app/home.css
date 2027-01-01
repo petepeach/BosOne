@@ -12,9 +12,14 @@
 .scene-box, .scene { width: 100%; height: 100%; }
 .scene { display: block; }
 .scene-box.wide { display: none; }
+/* The title and the button under it must end above the panda, which starts 598 units from the bottom of the upright drawing. */
+.stage {
+  --gap: 16px; --button: 52px; --top: clamp(78px, 16svh, 144px);
+  --room: calc(100svh - 598 * var(--scale) - var(--top) - var(--gap) - var(--button) - 16px);
+  --size: clamp(24px, min(12.4vw, 8svh, var(--room) / 2.68), 60px);
+}
 .slogan {
-  --size: clamp(36px, min(12.4vw, 8svh), 60px);
-  position: absolute; inset: clamp(84px, 16svh, 144px) 20px auto;
+  position: absolute; inset: var(--top) 20px auto;
   font-size: var(--size); font-weight: 600; line-height: 1.34; text-align: center;
   /* A glow in the background colour keeps the title clear of the lines behind it */
   text-shadow: 0 0 4px var(--glow), 0 0 4px var(--glow), 0 0 8px var(--glow), 0 0 8px var(--glow), 0 0 14px var(--glow);
@@ -22,6 +27,11 @@
 .pencil { --glow: var(--paper); }
 .colour { --glow: var(--sky); }
 .slogan span { display: block; }
+.stage-buttons {
+  position: absolute; z-index: 3; inset: calc(var(--top) + var(--size) * 2.68 + var(--gap)) 20px auto;
+  display: flex; justify-content: center; gap: 12px; pointer-events: none;
+}
+.stage-buttons > * { pointer-events: auto; min-height: var(--button); }
 .ring {
   position: absolute; z-index: 2; left: var(--x); top: var(--y); translate: -50% -50%;
   width: calc(var(--r) * 2); height: calc(var(--r) * 2);
@@ -32,6 +42,8 @@
 .stage[data-moved="true"] .more { visibility: hidden; }
 .pause { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; }
 .pause:focus-visible { border-radius: 50%; }
+/* Off until the script of the page is ready */
+:is(.more, .pause):disabled { opacity: 0.5; transform: none; cursor: default; }
 .stage .pause { position: absolute; z-index: 3; right: 20px; bottom: 20px; }
 
 /* The same drawing as pencil lines. They stay still: redrawing the wobbly lines makes phones stutter (7 frames a second, not 60). */
@@ -107,6 +119,12 @@
 .recommended { padding: 64px 0 72px; background: var(--sky); border-top: 1px solid var(--line); }
 .recommended h2 { font-size: clamp(32px, 4.6vw, 54px); }
 .recommended-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 20px 30px; margin-bottom: 28px; }
+.recommended { scroll-margin-top: 32px; } /* keeps the title clear of the floating menu */
+.recommended h2:focus { outline: none; }
+.recommended-head p { margin-top: 4px; }
+.recommended-buttons { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+.recommended-buttons .button { flex: 1; padding-inline: 10px; white-space: nowrap; }
+.panel-info .km { margin-left: 10px; }
 .recommended .picture-note { margin-top: 18px; font-size: 15px; }
 .recommended-failed { display: grid; justify-items: center; gap: 20px; text-align: center; }
 .bone-panels { height: 440px; margin-top: 28px; border-radius: 18px; }
@@ -133,10 +151,12 @@
 }
 .panel[data-open="true"] .panel-info {
   visibility: visible; opacity: 1; transform: none;
-  transition: opacity 0.4s 0.28s, transform 0.6s 0.28s var(--ease), visibility 0s 0.28s;
+  transition: opacity 0.4s 0.28s, transform 0.6s 0.28s var(--ease); /* visible at once, so the keyboard reaches its button */
 }
 .panel-info h3 { font-size: 20px; font-weight: 600; line-height: 1.28; }
 .panel-info p + p { display: flex; flex-wrap: wrap; gap: 0 18px; font-variant-numeric: tabular-nums; }
+
+.panel-info .button { min-height: 48px; margin-top: 10px; border-color: var(--line); }
 
 /* Parts that appear when they come into view */
 [data-reveal="waiting"] { opacity: 0; transform: translateY(26px); }
@@ -157,15 +177,22 @@
   }
   .scene-box.tall { display: none; }
   .scene-box.wide { display: block; position: absolute; left: var(--left); width: calc(1600 * var(--scale)); }
-  .slogan { --size: clamp(40px, min(6.4vw, 11svh), 88px); top: clamp(96px, 16svh, 160px); }
+  .stage { --size: clamp(40px, min(6.4vw, 11svh), 88px); --top: clamp(96px, 16svh, 160px); }
+}
+/* A wide window: the two buttons reach down to the panda. Half of them is 140px, so the title and the buttons move left just enough to pass it. */
+@media (min-aspect-ratio: 161/100) {
+  .slogan, .stage-buttons { translate: min(0px, var(--x) - 250 * var(--scale) - 50vw - 140px) 0; }
 }
 /* A low screen has no room above the panda, so the title goes beside it. */
 @media (min-aspect-ratio: 5/4) and (max-height: 620px) {
-  .slogan {
-    --size: clamp(28px, min(6.6vw, 13svh), 60px);
-    top: 88px; right: auto; left: 0; width: calc(var(--x) - 250 * var(--scale));
-  }
+  .slogan, .stage-buttons { translate: none; }
+  .stage { --size: clamp(28px, min(6.6vw, 13svh), 60px); --top: 88px; }
+  .slogan, .stage-buttons { right: auto; left: 0; width: calc(var(--x) - 250 * var(--scale)); }
   .scene-box.wide .float { display: none; } /* the falling shuttle is where the title is now */
+}
+@media (max-height: 550px) {
+  .stage { --gap: 8px; --button: 48px; }
+  .more { bottom: 12px; }
 }
 
 @media (min-width: 1024px) {
@@ -178,6 +205,8 @@
   .service:nth-child(odd) { border-right: 1px solid var(--line); }
   .service i { width: 270px; height: 270px; }
   .service img { width: 150px; bottom: 12px; }
+  .recommended-buttons { width: auto; }
+  .recommended-buttons .button { flex: none; padding-inline: 26px; }
   .recommended { padding: 92px 0 100px; }
   .panels { flex-direction: row; gap: 12px; height: 460px; }
   .panel { flex-grow: 0.8; border-radius: 18px; }

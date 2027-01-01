@@ -1,9 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
+import { NearButton, useSharedNear } from "@/components/near";
+import { useReady } from "@/components/use-ready";
 import { DISTRICTS } from "@/lib/districts";
+import { COURTS_ID, focusCourtsTitle } from "./courts-section";
 import { scene } from "./scene";
 
 // Where the circle starts in each drawing: its centre, the drawing's size and the radius.
@@ -44,11 +48,13 @@ function Scenes() {
 }
 
 function PauseButton({ still, onPress }: { still: boolean; onPress: () => void }) {
+  const ready = useReady();
   return (
     <button
       type="button"
       className="pause glass"
       aria-label={still ? "เล่นภาพเคลื่อนไหว" : "หยุดภาพเคลื่อนไหว"}
+      disabled={!ready}
       onClick={onPress}
     >
       <Icon name={still ? "play" : "pause"} />
@@ -61,6 +67,9 @@ export function Opening() {
   const hero = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [still, setStill] = useState(false);
+  const ready = useReady();
+  const near = useSharedNear();
+  const router = useRouter();
   const toggle = () => setStill(!still);
 
   useEffect(() => {
@@ -81,9 +90,15 @@ export function Opening() {
     };
   }, []);
 
-  const goDown = () => {
+  const goTo = (section: Element | null) => {
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("districts")?.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+    section?.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+  };
+  const showNear = async () => {
+    const section = document.getElementById(COURTS_ID);
+    if (!section) return router.push("/courts"); // no courts yet, and that page says so
+    goTo(section);
+    if (await near.find()) focusCourtsTitle();
   };
 
   return (
@@ -111,7 +126,13 @@ export function Opening() {
             </p>
           </div>
           <div className="ring" />
-          <button type="button" className="more button" onClick={goDown}>
+          <div className="stage-buttons">
+            <NearButton primary label="สนามใกล้ฉัน" finding={near.finding} onPress={showNear} />
+            <Link href="/groups" className="button">
+              ดูก๊วน
+            </Link>
+          </div>
+          <button type="button" className="more button" disabled={!ready} onClick={() => goTo(document.getElementById("districts"))}>
             เลื่อนลง
             <Icon name="down" />
           </button>

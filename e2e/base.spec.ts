@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { HOME_TITLE, controls, heading, isComputer, menu, pageWidth, tooSmall } from "./helpers";
 
-const PAGES = ["/", "/courts", "/no-such-page"];
+const PAGES = ["/", "/courts", "/courts/1", "/courts/6", "/no-such-page"];
 
 test("a wrong link shows the missing page and leads back home", async ({ page }) => {
   const response = await page.goto("/no-such-page");
@@ -71,6 +71,8 @@ for (const path of PAGES) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     if (path === "/") await expect(page.locator(".panel").first()).toBeVisible();
+    // The groups arrive a little after the page, above its last buttons. A template holds their place until then.
+    await expect(page.locator("main template")).toHaveCount(0);
     // Taken before the first press: a button may hide once the page has scrolled past it.
     const all = await controls(page).elementHandles();
     expect(all.length).toBeGreaterThan(0);
@@ -94,7 +96,7 @@ test("pages load without browser errors", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
-  for (const path of ["/", "/courts"]) {
+  for (const path of ["/", "/courts", "/courts/1"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }

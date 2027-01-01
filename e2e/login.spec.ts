@@ -15,6 +15,28 @@ const sessions = async (id: string) => (await db.from("sessions").select("token_
 const expire = (id: string) =>
   db.from("sessions").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("user_id", id).throwOnError();
 
+test("with a message on the page, the menu does not cover the login button on a phone", async ({ page }) => {
+  test.slow(); // 18 pages
+  // BROKEN has sign up closed, so it has no LINE, Google or Facebook buttons and the login button is higher up.
+  for (const site of ["", BROKEN]) {
+    for (const message of ["reset", "confirmed", "failed"]) {
+      for (const height of [740, 640, 844]) {
+        await page.setViewportSize({ width: 360, height });
+        await page.goto(`${site}/login?${message}=1`);
+        const at = `${site || "all ways"}, ${message}, ${height} px`;
+        await expect(button(page, "เข้าสู่ระบบ"), at).toBeEnabled();
+        const gap = () => page.evaluate(() => {
+          const press = document.querySelector("form .button.primary")!.getBoundingClientRect();
+          const bar = document.querySelector(".bottom-menu")!.getBoundingClientRect();
+          return Math.max(bar.top - press.bottom, press.top - bar.bottom);
+        });
+        await expect.poll(gap, { message: at }).toBeGreaterThan(0);
+        await expect(page.locator(".note"), at).toBeInViewport({ ratio: 1 });
+      }
+    }
+  }
+});
+
 test("the account page asks to log in, returns there, and shows who it is", async ({ page }) => {
   const who = await member();
   await page.goto("/courts");
