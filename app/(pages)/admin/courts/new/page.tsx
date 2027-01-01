@@ -17,7 +17,7 @@ export default async function NewCourtPage() {
     <>
       <ReloadOnReturn />
       <AdminHeader title="เพิ่มสนาม" back={ADMIN_COURTS} />
-      <CourtForm today={thaiToday()} save={saveCourtAction} />
+      <CourtForm owner={member.id} today={thaiToday()} save={saveCourtAction} />
     </>
   );
 }

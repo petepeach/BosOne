@@ -15,7 +15,7 @@ export default async function NamePage() {
       <FormHeader title="แก้ชื่อที่แสดง" />
       <div className="wrap">
         <div className="content account">
-          <NameForm name={member.display_name} />
+          <NameForm name={member.display_name} owner={member.id} />
         </div>
       </div>
     </>

@@ -9,10 +9,9 @@ import { useAccountForm } from "@/components/use-account-form";
 import { keepForm } from "@/lib/kept-form";
 import { NAME_FAILED } from "@/lib/signup-rules";
 
-const KEPT_AS = "first-name";
-
-export function FirstNameForm({ name, next }: { name: string; next?: string }) {
-  const { form, result, pending, onSubmit } = useAccountForm(saveFirstName, NAME_FAILED, KEPT_AS);
+export function FirstNameForm({ name, owner, next }: { name: string; owner: string; next?: string }) {
+  const kept = { name: "first-name", owner };
+  const { form, result, pending, onSubmit } = useAccountForm(saveFirstName, NAME_FAILED, kept);
   return (
     <form ref={form} method="post" onSubmit={onSubmit} noValidate>
       {next && <input type="hidden" name="next" value={next} />}
@@ -30,7 +29,7 @@ export function FirstNameForm({ name, next }: { name: string; next?: string }) {
       </SubmitButton>
       <p className="center soft" style={{ marginTop: 14 }}>
         อ่าน{" "}
-        <Link href="/privacy" className="text-link" onClick={() => keepForm(KEPT_AS, form.current!)}>
+        <Link href="/privacy" className="text-link" onClick={() => keepForm(kept, form.current!)}>
           นโยบายความเป็นส่วนตัว
         </Link>
       </p>

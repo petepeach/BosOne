@@ -7,8 +7,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { useAccountForm } from "@/components/use-account-form";
 import { NAME_FAILED } from "@/lib/signup-rules";
 
-export function NameForm({ name }: { name: string }) {
-  const { form, result, pending, onSubmit } = useAccountForm(changeName, NAME_FAILED, "name");
+export function NameForm({ name, owner }: { name: string; owner: string }) {
+  const { form, result, pending, onSubmit } = useAccountForm(changeName, NAME_FAILED, { name: "name", owner });
   return (
     <form ref={form} method="post" onSubmit={onSubmit} noValidate className="card">
       {result.message && <Note>{result.message}</Note>}

@@ -295,6 +295,80 @@ test("login that ended brings the filled in form back, and a lost connection kee
   expect(await find(name)).toHaveLength(1);
 });
 
+test("a court form that was kept is never shown to another person in the same tab", async ({ page, context }) => {
+  const other = await member();
+  await db.from("profiles").update({ is_admin: true }).eq("id", other.id).throwOnError();
+  const id = await addCourt();
+  await open(page, `/admin/courts/${id}`);
+  // The second person types the second time
+  for (const [path, before, next] of [[`/admin/courts/${id}`, name, other], ["/admin/courts/new", "", admin]] as const) {
+    await page.goto(path);
+    await field(page, "ชื่อสนาม").fill("พิมพ์โดยคนก่อน");
+    await context.clearCookies();
+    await button(page, "บันทึก").click();
+    await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
+    await field(page, "Username").fill(next.username);
+    await field(page, "รหัสผ่าน").fill(next.password);
+    await button(page, "เข้าสู่ระบบ").click();
+    await expect(page).toHaveURL(path);
+    await expect.poll(() => page.evaluate(() => sessionStorage.length)).toBe(0);
+    await expect(field(page, "ชื่อสนาม")).toHaveValue(before);
+  }
+});
+
+test("AC-GS-003-7, 8, 11 and 12: a group follows the opening hours that Admin saved on the page", async ({ page }) => {
+  await open(page, "/admin/courts/new");
+  await fillNeeded(page);
+  await field(page, "เวลาเปิด").fill("จันทร์-ศุกร์ 10.00-23.00 น., เสาร์ 9:00-22:00"); // closed on Sundays
+  await button(page, "บันทึก").click();
+  await expect(page).toHaveURL("/admin/courts");
+  const [court] = await find(name);
+  await page.goto(`/groups/new?court=${court.id}`);
+  await field(page, "ชื่อก๊วน").fill("ก๊วนทดสอบ");
+  await field(page, "จำนวนคอร์ท").fill("1");
+  await field(page, "รับได้กี่คน").fill("4");
+  const saturday = await field(page, "วันที่").inputValue();
+  const after = (days: number) => new Date(Date.parse(saturday) + days * 86400_000).toISOString().slice(0, 10);
+  const day = field(page, "วันที่"), end = field(page, "เวลาจบ");
+  const tooLate = (time: string) => page.getByText(`สนามปิด ${time} น. เลือกเวลาจบไม่เกินเวลานี้`);
+  const closed = page.getByText("สนามปิดในวันที่เลือก เลือกวันอื่น");
+
+  await end.selectOption("22:30");
+  await button(page, "สร้างก๊วน").click();
+  await expect(tooLate("22:00")).toBeVisible();
+  await day.selectOption(after(1)); // Sunday
+  await expect(closed).toBeVisible();
+  await day.selectOption(after(2)); // Monday
+  await expect(closed).toHaveCount(0);
+  await expect(tooLate("22:00")).toHaveCount(0);
+  await end.selectOption("23:30");
+  await expect(tooLate("23:00")).toBeVisible();
+
+  const start = field(page, "เวลาเริ่ม");
+  await start.selectOption("09:30"); // opens at 10:00 on Mondays, at 9:00 on Saturdays
+  const notOpen = page.getByText("สนามเปิด 10:00 น. เลือกเวลาเริ่มตั้งแต่เวลานี้");
+  await expect(notOpen).toBeVisible();
+  await day.selectOption(saturday);
+  await expect(notOpen).toHaveCount(0);
+  await day.selectOption(after(2));
+  await start.selectOption("19:00");
+
+  // Admin changes the hours while the form is open: the system uses the new ones
+  await end.selectOption("23:00");
+  const second = await page.context().newPage();
+  await second.goto(`/admin/courts/${court.id}`);
+  await field(second, "เวลาเปิด").fill("10:00-21:00");
+  await button(second, "บันทึก").click();
+  await expect(second).toHaveURL("/admin/courts");
+  await button(page, "สร้างก๊วน").click();
+  await expect(tooLate("21:00")).toBeVisible();
+  expect((await db.from("groups").select("id").eq("organizer_id", admin.id).throwOnError()).data).toEqual([]);
+
+  await end.selectOption("21:00");
+  await button(page, "สร้างก๊วน").click();
+  await expect(page.getByText("สร้างก๊วนแล้ว")).toBeVisible();
+});
+
 test("AC-CS-016-3: the save button says it is saving and sends once", async ({ page }) => {
   await open(page, "/admin/courts/new");
   await fillNeeded(page);

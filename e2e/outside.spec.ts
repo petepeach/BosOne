@@ -206,6 +206,31 @@ test("whoever leaves before choosing a name is asked again, and is nobody until 
   await expect(page).toHaveURL("/");
 });
 
+test("a first name that was kept is never shown to another person in the same tab", async ({ page }) => {
+  // Once after reading the policy, once because login ended
+  for (const leave of ["policy", "ended"]) {
+    const [who, other] = [outsider(), outsider({ name: "Someone Else" })];
+    await page.goto("/login?next=/account");
+    await use(page, "LINE", who);
+    await field(page, "ชื่อที่แสดง").fill("ชื่อของคนแรก");
+    if (leave === "policy") {
+      await page.getByRole("link", { name: "นโยบายความเป็นส่วนตัว" }).click();
+      await expect(heading(page, "นโยบายความเป็นส่วนตัว")).toBeVisible();
+      await page.context().clearCookies();
+      await page.goto("/login?next=/account");
+    } else {
+      await page.context().clearCookies();
+      await save(page);
+    }
+    await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
+    await use(page, "LINE", other);
+    await expect(heading(page, NAME_PAGE)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => sessionStorage.length)).toBe(0);
+    await expect(field(page, "ชื่อที่แสดง")).toHaveValue("Someone Else");
+    await page.context().clearCookies();
+  }
+});
+
 test("a name chosen in another browser counts here too", async ({ page, browser }) => {
   test.slow(); // five browsers, and a wait in each to see that the page stays
   const who = outsider();
