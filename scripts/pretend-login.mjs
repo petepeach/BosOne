@@ -1,4 +1,4 @@
-// A pretend LINE, Google and Facebook for development and tests, next to the local database. Nothing here is used by a hosted site.
+// A pretend LINE, Google, Facebook and Resend for development and tests, next to the local database. Nothing here is used by a hosted site.
 // Each person is made up on its page, and nothing is remembered: the "code" it sends back is the person.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -95,11 +95,32 @@ createServer({ key: readFileSync(KEY), cert: readFileSync(CERTIFICATE) }, async 
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page(query));
 }).listen(PORT, () => console.log(`Pretend LINE, Google and Facebook: https://localhost:${PORT}`));
 
+// The part of Resend that our server asks. Its key may only send. Emails go to the mailbox of this computer.
+async function resend(request, pathname, json) {
+  const refuse = (status, name, message) => json(status, { statusCode: status, name, message });
+  if (!request.headers["user-agent"]) return refuse(403, "forbidden", "1010");
+  if (request.headers.authorization === "Bearer re_inactive") return refuse(403, "restricted_api_key", "API key is not active");
+  if (request.headers.authorization !== "Bearer re_pretend") return refuse(401, "validation_error", "API key is invalid");
+  if (pathname === "/domains") return refuse(401, "restricted_api_key", "This API key is restricted to only send emails");
+  if (request.method !== "POST") return refuse(405, "method_not_allowed", "Method is not allowed");
+  let body = "";
+  for await (const part of request) body += part;
+  const { from, to, subject, text, html } = JSON.parse(body);
+  const [, name, sender] = from?.match(/^(.+) <(\S+@\S+)>$/) ?? [];
+  if (!sender || !to?.length || !subject || !text || !html) return refuse(422, "missing_required_field", "A field is missing");
+  const kept = await fetch(new URL("/api/v1/send", process.env.MAILBOX_URL), {
+    method: "POST",
+    body: JSON.stringify({ From: { Name: name, Email: sender }, To: to.map((Email) => ({ Email })), Subject: subject, Text: text, HTML: html }),
+  }).catch(() => null);
+  return kept?.ok ? json(200, { id: crypto.randomUUID() }) : refuse(500, "application_error", "The mailbox did not take it");
+}
+
 // The part of Facebook that our server asks: whose key it is, and then only the fields in the question and the id.
 // Keys can be "expired". "silent" never gets an answer, and "no-id" gets one without an account.
-createPlainServer((request, response) => {
+createPlainServer(async (request, response) => {
   const { pathname, searchParams: query } = new URL(request.url, GRAPH);
   const json = (status, body) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+  if (pathname === "/domains" || pathname === "/emails") return resend(request, pathname, json);
   let who;
   try {
     who = JSON.parse(Buffer.from(query.get(pathname === "/me" ? "access_token" : "input_token"), "base64url").toString());
