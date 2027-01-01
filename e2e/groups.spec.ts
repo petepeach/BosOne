@@ -148,6 +148,9 @@ test("AC-GS-003-3: a start that has passed", async ({ page }) => {
   await enter(page, me);
   await page.goto("/groups/new");
   await fill(page);
+  // A court without opening hours, so only the clock can refuse
+  const { id } = (await db.from("courts").select("id").is("opening_hours", null).eq("is_hidden", false).limit(1).single().throwOnError()).data!;
+  await court(page).selectOption(String(id));
   await page.getByLabel("วันที่").selectOption({ index: 0 });
   await page.getByLabel("เวลาเริ่ม").selectOption("00:00");
   await send(page);
@@ -227,6 +230,39 @@ test("AC-GS-003-10: the system refuses an end after closing that was sent past t
   await expect(page.getByText("สนามปิด 22:00 น. เลือกเวลาจบไม่เกินเวลานี้")).toBeVisible();
   expect(changed).toBe(true);
   expect(await groupsOf(me)).toHaveLength(0);
+});
+
+test("AC-GS-003-12: a start before the court opens is refused on the screen and by the system", async ({ page }) => {
+  const me = await member();
+  await enter(page, me);
+  const { id } = (await db.from("courts").select("id").eq("opening_hours", "10:00–22:00").eq("is_hidden", false).limit(1).single().throwOnError()).data!;
+  await page.goto("/groups/new");
+  await fill(page);
+  await court(page).selectOption(String(id));
+  const start = page.getByLabel("เวลาเริ่ม");
+  const notOpen = page.getByText("สนามเปิด 10:00 น. เลือกเวลาเริ่มตั้งแต่เวลานี้");
+  await start.selectOption("09:30");
+  await send(page);
+  await expect(notOpen).toBeVisible();
+  await expect(start).toBeFocused();
+  await start.selectOption("10:00");
+  await expect(notOpen).toHaveCount(0);
+  // The screen is right now, but 09:30 is sent
+  let changed = false;
+  await page.route("**/groups/new", async (route) => {
+    const sent = route.request().postData();
+    const wrong = sent?.replace('"start":"10:00"', '"start":"09:30"');
+    changed ||= wrong !== sent;
+    await route.continue({ postData: wrong });
+  });
+  await send(page);
+  await expect(notOpen).toBeVisible();
+  expect(changed).toBe(true);
+  expect(await groupsOf(me)).toHaveLength(0);
+  await page.unroute("**/groups/new");
+  await send(page);
+  await made(page);
+  expect((await groupsOf(me))[0].periods[0].starts).toBe("10:00:00");
 });
 
 test("AC-GS-003-11: a day on which the court is closed is refused on the screen and by the system", async ({ page }) => {

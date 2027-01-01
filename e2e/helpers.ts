@@ -5,8 +5,11 @@ export const HOME_TITLE = /^ค้นหาสนาม\s*แบดมินต�
 export const heading = (page: Page, name: string | RegExp) => page.getByRole("heading", { level: 1, name });
 export const menu = (page: Page) => page.getByRole("navigation", { name: "เมนูหลัก" });
 export const isComputer = (page: Page) => page.viewportSize()!.width >= 1024;
-/** Everything a person can press now. The second copy of the moving districts is left out. */
-export const controls = (page: Page) => page.locator(':is(a, button, input):visible:not([tabindex="-1"])');
+/**
+ * Everything the Tab key reaches. The second copy of the moving districts is left out. On the home page the button of
+ * a closed court is included: it shows as soon as the keyboard reaches that court.
+ */
+export const controls = (page: Page) => page.locator(':is(a, button, input):visible:not([tabindex="-1"]), .panel-info a');
 
 /** Links and buttons that are smaller than a finger. */
 export const tooSmall = (page: Page) =>

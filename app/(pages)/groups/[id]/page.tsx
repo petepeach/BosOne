@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { joinGroupAction, leaveGroupAction } from "@/app/group-actions";
 import "@/components/account.css";
 import { BackButton } from "@/components/back-button";
+import { CourtLink } from "@/components/courts/court-link";
 import { JoinGroup } from "@/components/groups/join-group";
 import { PeopleList } from "@/components/groups/people-list";
 import { Icon } from "@/components/icons";
@@ -30,9 +31,9 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
 
   const { group, inside, mine, canManage } = details;
   const court = (
-    <Link href={`/courts/${group.court.id}`} prefetch={false} className="text-link">
+    <CourtLink id={group.court.id} className="text-link">
       {group.court.name}
-    </Link>
+    </CourtLink>
   );
   return (
     <>

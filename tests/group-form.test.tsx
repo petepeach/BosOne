@@ -99,6 +99,26 @@ describe("one period", () => {
     expect(field("เวลาจบ").querySelectorAll("option").length).toBe(50);
   });
 
+  it("AC-GS-003-13: days from today to 60 days ahead, and times every 30 minutes", () => {
+    open();
+    const days = [...field("วันที่").querySelectorAll("option")].map((o) => o.value).filter(Boolean);
+    expect([days.length, days[0], days.at(-1)]).toEqual([61, "2027-01-05", "2027-03-06"]);
+    const times = [...field("เวลาเริ่ม").querySelectorAll("option")].map((o) => o.textContent);
+    expect(times.slice(1, 4)).toEqual(["00:00", "00:30", "01:00"]);
+  });
+
+  it("AC-GS-003-12: shows under the start when the court opens", async () => {
+    open();
+    fillOne();
+    type("เวลาเริ่ม", "09:30");
+    await press("สร้างก๊วน");
+    expect(create).not.toHaveBeenCalled();
+    expect(said("เวลาเริ่ม")).toBe("สนามเปิด 10:00 น. เลือกเวลาเริ่มตั้งแต่เวลานี้");
+    expect(document.activeElement).toBe(field("เวลาเริ่ม"));
+    type("เวลาเริ่ม", "10:00");
+    expect(said("เวลาเริ่ม")).toBe("");
+  });
+
   it("AC-GS-003-11: says under the day that the court is closed", async () => {
     open("3");
     fillOne();

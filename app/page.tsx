@@ -3,11 +3,12 @@ import { Opening } from "@/components/home/opening";
 import { OpenGroups } from "@/components/home/open-groups";
 import { Recommended, RecommendedLoading } from "@/components/home/recommended";
 import { Services } from "@/components/home/services";
+import { NearProvider } from "@/components/near";
 import "./home.css";
 
 export default function HomePage() {
   return (
-    <>
+    <NearProvider>
       <Opening />
       <Services />
       <Suspense fallback={<RecommendedLoading />}>
@@ -17,6 +18,6 @@ export default function HomePage() {
       <Suspense>
         <OpenGroups />
       </Suspense>
-    </>
+    </NearProvider>
   );
 }

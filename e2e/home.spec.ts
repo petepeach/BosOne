@@ -10,6 +10,9 @@ const running = (page: Page) =>
     }).length,
   );
 
+/** A press before the script of the page is ready does nothing. The script sets data-moved when it starts. */
+const scriptReady = (page: Page) => expect(page.locator(".stage")).toHaveAttribute("data-moved", "false");
+
 test("AC-CS-019-1: a guest sees the districts, the four services and at most five courts", async ({ page }) => {
   await page.goto("/");
   await expect(heading(page, HOME_TITLE)).toBeVisible();
@@ -60,17 +63,14 @@ test("pressing a court opens it and closes the others", async ({ page }) => {
 
 test("AC-CS-019-5: the pause button stops every moving picture, and starts it again", async ({ page }) => {
   await page.goto("/");
+  await scriptReady(page);
   await expect.poll(() => running(page)).toBeGreaterThan(5);
   await page.getByRole("button", { name: "หยุดภาพเคลื่อนไหว" }).first().click();
   await expect.poll(() => running(page)).toBe(0);
   const place = () => page.locator(".belt > div").evaluate((e) => e.getBoundingClientRect().x);
-  // A busy computer may draw one more step after the press, so wait until the row stands still, then check it stays there.
-  let before = await place();
-  await expect.poll(async () => {
-    const last = before;
-    before = await place();
-    return before === last;
-  }, { intervals: [200] }).toBe(true);
+  // Safari says "paused" before the pause takes effect, and the row takes its last step in between. `ready` is when it has taken effect.
+  await page.locator(".belt > div").evaluate((e) => Promise.all(e.getAnimations().map((a) => a.ready)));
+  const before = await place();
   await page.waitForTimeout(500);
   expect(await place()).toBe(before);
   await expect(page.getByRole("button", { name: "เล่นภาพเคลื่อนไหว" })).toHaveCount(2);
@@ -111,8 +111,11 @@ test("the drawing gets its colour while scrolling, and starts in the right place
 
 test("the button in the opening goes to the districts", async ({ page }) => {
   await page.goto("/");
+  await scriptReady(page);
   await page.getByRole("button", { name: "เลื่อนลง" }).click();
   await expect(page.getByRole("heading", { name: /ค้นหาได้ครบ/ })).toBeInViewport();
+  // A longer scroll passes the title too, so check that the page comes to rest at this section.
+  await expect.poll(() => page.locator("#districts").evaluate((e) => Math.abs(Math.round(e.getBoundingClientRect().top)))).toBeLessThan(2);
 });
 
 test("AC-CS-018-3: tablets get the phone layout, and computers start at 1024 px", async ({ page }) => {
@@ -134,13 +137,13 @@ test("AC-CS-018-3: tablets get the phone layout, and computers start at 1024 px"
 
 // Upright and sideways phones, tablets, and low or narrow computer windows.
 const SHAPES = [
-  [320, 568], [360, 640], [390, 664], [360, 480], [568, 320], [640, 360], [667, 375], [800, 360], [844, 340], [932, 430],
+  [320, 568], [360, 520], [412, 560], [414, 600], [480, 610], [360, 640], [390, 664], [360, 480], [568, 320], [640, 360], [667, 375], [800, 360], [844, 340], [932, 430],
   [600, 600], [500, 500], [768, 954], [768, 1024], [820, 800], [1023, 740], [1023, 1366], [1024, 768], [1024, 1366],
   [1280, 560], [1280, 621], [1366, 650], [1536, 730], [1920, 950],
 ];
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  test(`the title is clear of the panda and the menu on every screen shape, motion: ${reducedMotion}`, async ({ page }) => {
+  test(`the title and the button are clear of the panda and the menu on every screen shape, motion: ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
     await page.goto("/");
     for (const [width, height] of SHAPES) {
@@ -174,6 +177,12 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
               if (Math.hypot(dx, dy) < ring.width / 2 - 4) found.push("circle is on the title");
             }
           }
+          const button = visible(".stage-buttons button");
+          const free = (r: DOMRect | undefined) =>
+            !r || button.right <= r.left || button.left >= r.right || button.bottom <= r.top || button.top >= r.bottom;
+          if (button.left < 0 || button.right > stage.right || button.bottom > stage.bottom) found.push("button leaves the screen");
+          if (!parts.every(free)) found.push("button is on the panda");
+          if (!free(visible(".more")) || !free(visible(".stage .pause"))) found.push("button is on another button");
           if (panda.top < bar.bottom || panda.left < -4 || panda.right > stage.right + 4) found.push("panda is cut off");
           return found;
         });

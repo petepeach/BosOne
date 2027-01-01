@@ -15,6 +15,10 @@
 .groups-header p { margin-top: 4px; }
 .groups-header .button { position: relative; z-index: 1; margin-top: 16px; gap: 9px; }
 .groups-header .peek { right: -6px; bottom: -24px; width: 138px; }
+/* Without the button, the drawing needs its own room below the text */
+@media (max-width: 1023px) {
+  .groups-header.bare .wrap { padding-bottom: 92px; }
+}
 .group-days { padding: 24px 0 40px; }
 .group-days section { display: grid; gap: 10px; padding: 20px 0; border-top: 1px solid var(--line); }
 .group-days section:first-child { padding-top: 0; border-top: 0; }

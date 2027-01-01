@@ -58,7 +58,7 @@ select throws_ok($$select pg_temp.sign_up(gen_random_uuid(), 'z@example.com')$$,
   'no account without a reserved username');
 select lives_ok($$update auth.users set raw_app_meta_data = raw_app_meta_data || '{"other":1}' where email = 'right@example.com'$$,
   'changing other app data later is fine');
-select lives_ok($$insert into auth.users (id, email) values (gen_random_uuid(), 'other@example.com')$$,
+select lives_ok($$insert into auth.users (id, raw_app_meta_data) values (gen_random_uuid(), '{"provider":"custom:line"}')$$,
   'accounts made in another way are left alone');
 select is(array[public.take_mail_slot('m@example.com', 10), public.take_mail_slot('m@example.com', 10)], array[true, false],
   'one email a minute for each address');
