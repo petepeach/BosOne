@@ -97,6 +97,14 @@ test("the home page works without its courts, and can load them again", async ({
   await expect(page.getByRole("heading", { name: FAILED })).toHaveCount(0);
 });
 
+test("LINE cannot be reached because the login service is down", async ({ page, app }) => {
+  app.database.fails = true;
+  await page.goto("/login?next=/account");
+  await page.getByRole("link", { name: "เข้าสู่ระบบด้วย LINE" }).click();
+  await expect(page.locator(".note")).toHaveText("เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้งหรือใช้วิธีอื่น");
+  await expect(page).toHaveURL("/login?failed=1&next=%2Faccount");
+});
+
 test("no courts at all", async ({ page, app }) => {
   app.database.rows = [];
   await page.goto("/courts");

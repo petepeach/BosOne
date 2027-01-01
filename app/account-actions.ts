@@ -6,6 +6,7 @@ import {
 import { loginPath, safePath, withNext } from "@/lib/return-to";
 import { saveName } from "@/lib/server/account";
 import { getMember } from "@/lib/server/member";
+import { chooseName } from "@/lib/server/outside";
 import * as reset from "@/lib/server/reset";
 import * as signup from "@/lib/server/signup";
 
@@ -63,6 +64,20 @@ export async function logIn(form: FormData): Promise<FormResult> {
   } catch (error) {
     log("Login failed:", error);
     return { message: `เข้าสู่ระบบไม่สำเร็จ ${TRY_AGAIN}` };
+  }
+}
+
+/** The name that people who log in with LINE or Google choose the first time. */
+export async function saveFirstName(form: FormData): Promise<FormResult<"displayName">> {
+  const { name, error } = checkName(form.get("displayName"));
+  if (error) return { errors: { displayName: error } };
+  const next = safePath(form.get("next"));
+  try {
+    if (!(await chooseName(name))) return { next: withNext("/login", next), keep: true };
+    return { next: next ?? "/", fresh: true };
+  } catch (error) {
+    log("Saving a first name failed:", error);
+    return { message: NAME_FAILED };
   }
 }
 

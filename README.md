@@ -7,6 +7,7 @@ So far it has:
 - the home page, the court list with a choice of 50 districts or the courts nearest to you, and the page of each court with call and map buttons
 - sign up with a username, confirming the email, and a sample privacy policy
 - log in and out with a username, on several devices at once, and an account page to change your name or delete your account
+- log in with LINE or Google, and choose a name the first time
 - a forgotten password replaced through a link in an email
 - pages for Admin to add, change, hide and show courts, at `/admin/courts`
 - the shared base: menu, loading and error states, and the "page not found" page
@@ -24,6 +25,8 @@ npm start
 ```
 
 Open http://localhost:3000. Emails never leave your computer: read them at the mailbox address that `npm run db:env` prints. While changing code, use `npm run dev` instead of the last two commands. Stop the database with `npm run db:stop`.
+
+To try LINE and Google, also run `npm run db:login` in a second window. It plays both of them on your computer: you make up a person, and can cancel or let it break down. Your browser warns once about its home-made certificate. Run it again after `npm run db:start`. It needs `openssl`.
 
 To use another port, set it both times: `PORT=3180 npm run db:env`, then `PORT=3180 npm start`. The links in emails use the port from `db:env`.
 
@@ -45,7 +48,7 @@ npm run test:e2e:admin                           # not at the same time as the o
 
 The last three need the local database and `.env.local`. The browser tests also need the made-up courts, so run `npm run db:reset` first if you changed them or if the database is older than the newest file in `supabase/migrations/`.
 
-`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next one, where sign up is closed, email does not work, and there are no test pages and no key for the map. The map uses a made-up key, and the tests never call Google. Tests of slow, failed and empty court lists start their own copies of the app with a pretend database, on ports that are free. The app prints "Reading courts failed" during those tests. That is expected.
+`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next two: one where sign up is closed, email does not work, and there are no test pages and no key for the map, and one for the pretend LINE and Google. If `.env.local` is older than this, run `npm run db:env` again. The map uses a made-up key, and the tests never call Google. Tests of slow, failed and empty court lists start their own copies of the app with a pretend database, on ports that are free. The app prints "Reading courts failed" during those tests. That is expected.
 
 `npm run test:e2e:admin` tests the Admin pages. It adds courts that everyone sees for a moment, so it would disturb the tests that count the courts. Afterwards its courts stay in the database, hidden.
 
@@ -77,10 +80,17 @@ On your computer: `docker exec -it supabase_db_bosone psql -U postgres`. Use `fa
 | `SITE_URL` | Address of the site, used for the links in emails |
 | `SMTP_URL`, `MAIL_FROM` | Mail server and sender |
 | `SIGNUP_WITH_DRAFT_POLICY` | `yes` opens sign up while the privacy policy is still a sample. Leave it out on the real site |
+| `LOGIN_WITH` | The other ways to log in that are ready: `line`, `google` or `line,google`. Their buttons also wait until sign up is open |
 | `TEST_PAGES` | `yes` opens `/demo-form`, a temporary form for testing what happens when login ends. Leave it out on the real site |
 | `GOOGLE_MAPS_EMBED_KEY` | Key of the Google Maps Embed API, for the map in a window on a court's page. Without it the map opens in a new tab. Visitors can see this key, so limit it in Google Cloud to this one API and to the address of the site. Never put it in this repository |
 
-A hosted Supabase project must also have public sign ups switched off, as in `supabase/config.jsonc`, so that accounts are only created through our form.
+### LINE and Google on a hosted site
+
+Set this up in the Supabase project, after its migrations have run:
+
+1. Add custom providers named exactly `custom:line` and `custom:google`, with the scopes `openid profile` and "allow users without an email". **Never ask for `email`, and do not use the built-in Google provider:** Supabase joins accounts that have the same email, and here each way to log in is its own account. The database refuses a login that brings an email.
+2. Set the site URL to `<SITE_URL>/login/back`, and allow the same address as a redirect URL.
+3. Switch public sign ups on. LINE and Google need it. The database refuses every account that is not made through our form, LINE or Google, so do this only after the migrations.
 
 ## Where things are
 
@@ -100,6 +110,7 @@ A hosted Supabase project must also have public sign ups switched off, as in `su
 - `lib/signup-limits.ts` when an unconfirmed account is removed, and how many emails an address gets in a day
 - `lib/court-form.ts` the rules for what Admin types about a court, and the one form in which phone numbers and opening hours are kept. The database checks them again
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
+- `lib/outside-login.ts` and `lib/server/outside.ts` log in with LINE and Google. `scripts/pretend-login.mjs` plays them on your computer
 - `lib/server/reset.ts` the links for a new password. It answers the same for every email address
 - `lib/server/` code that uses the secret key: accounts, links and emails
 - `lib/server/member.ts` who is logged in, and for how long

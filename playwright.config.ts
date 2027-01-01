@@ -12,7 +12,7 @@ export default defineConfig({
   testIgnore: "admin.spec.ts", // has its own settings, see playwright.admin.config.ts
   fullyParallel: true,
   workers: 4,
-  use: { baseURL: `http://localhost:${PORT}` },
+  use: { baseURL: `http://localhost:${PORT}`, ignoreHTTPSErrors: true },
   // Safari is tested with its engine, WebKit. Edge uses the same engine as Chrome.
   projects: [
     { name: "chrome-phone", use: { ...devices["Desktop Chrome"], ...phone, hasTouch: true } },
@@ -23,6 +23,13 @@ export default defineConfig({
     { name: "firefox-computer", use: { ...devices["Desktop Firefox"], ...computer } },
   ],
   webServer: [
+    {
+      // Plays LINE and Google. Port + 2.
+      command: "npm run db:login",
+      url: `https://localhost:${PORT + 2}`,
+      ignoreHTTPSErrors: true,
+      env: { PORT: String(PORT) },
+    },
     {
       command: `npm run build && npm run start -- -p ${PORT}`,
       url: `http://localhost:${PORT}`,
