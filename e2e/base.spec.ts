@@ -71,6 +71,8 @@ for (const path of PAGES) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     if (path === "/") await expect(page.locator(".panel").first()).toBeVisible();
+    // The groups arrive a little after the page, above its last buttons. A template holds their place until then.
+    await expect(page.locator("main template")).toHaveCount(0);
     // Taken before the first press: a button may hide once the page has scrolled past it.
     const all = await controls(page).elementHandles();
     expect(all.length).toBeGreaterThan(0);

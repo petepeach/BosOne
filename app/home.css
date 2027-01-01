@@ -178,7 +178,7 @@
   .stage { --size: clamp(40px, min(6.4vw, 11svh), 88px); --top: clamp(96px, 16svh, 160px); }
 }
 /* A wide window: the two buttons reach down to the panda. Half of them is 140px, so the title and the buttons move left just enough to pass it. */
-@media (min-aspect-ratio: 81/50) {
+@media (min-aspect-ratio: 161/100) {
   .slogan, .stage-buttons { translate: min(0px, var(--x) - 250 * var(--scale) - 50vw - 140px) 0; }
 }
 /* A low screen has no room above the panda, so the title goes beside it. */
