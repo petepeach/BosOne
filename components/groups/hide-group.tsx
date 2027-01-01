@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { JoinResult } from "@/app/group-actions";
 import { Note } from "@/components/account-page";
+import { useReady } from "@/components/use-ready";
 import { HIDDEN, HIDE_FAILED, hideQuestion, SHOW_FAILED, SHOWN_NOW, WHO_SEES } from "@/lib/hide-rules";
 import { AskButton } from "./ask-button";
 import "./hide-group.css";
 
-const never = () => () => {};
 type SetHidden = (groupId: string, hidden: boolean) => Promise<JoinResult>;
 
 /** For an Admin: the button that hides a group, with its question. */
@@ -30,7 +30,7 @@ export function HideGroup({ groupId, managedFor, hidden, setHidden }: {
 export function HiddenBox({ groupId, hidden, setHidden }: { groupId: string; hidden: boolean; setHidden?: SetHidden }) {
   const router = useRouter();
   // Presses before the page's script runs would be lost
-  const ready = useSyncExternalStore(never, () => true, () => false);
+  const ready = useReady();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string>();
   const [shown, setShown] = useState(false);
