@@ -3,7 +3,7 @@ import type { MenuIcon } from "@/lib/menu";
 
 type IconName =
   | MenuIcon
-  | "menu" | "close" | "back" | "down" | "search" | "clock" | "pause" | "play" | "mail" | "eye" | "warn" | "next" | "plus"
+  | "menu" | "close" | "back" | "down" | "search" | "clock" | "pause" | "play" | "near" | "mail" | "eye" | "warn" | "phone" | "map" | "next" | "plus"
   | "court" | "lock" | "chat" | "check";
 
 const paths: Record<IconName, ReactNode> = {
@@ -46,7 +46,18 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M12 7.5V12l3 2" />
     </>
   ),
+  near: (
+    <>
+      <circle cx="12" cy="12" r="6.5" />
+      <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22" />
+      <circle cx="12" cy="12" r="1.5" />
+    </>
+  ),
   pause: <path d="M9 6v12M15 6v12" />,
+  phone: (
+    <path d="M6 3.5h3.5l1.5 4.5-2.3 1.6a12 12 0 0 0 5.7 5.7L16 13l4.5 1.5V18c0 1.5-1 2.5-2.5 2.5C10.5 20 4 13.5 3.5 6c0-1.5 1-2.5 2.5-2.5Z" />
+  ),
+  map: <path d="M9 4.5L3.5 7v12.5L9 17l6 2.5 5.5-2.5V4.5L15 7 9 4.5ZM9 4.5V17M15 7v12.5" />,
   play: <path d="M8 5.5v13l10.5-6.5z" />,
   back: <path d="M14.5 5.5L8 12l6.5 6.5" />,
   next: <path d="M9.5 5.5L16 12l-6.5 6.5" />,
