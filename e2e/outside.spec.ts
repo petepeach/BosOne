@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { startApp } from "./faulty-app";
 import { makeGroup, members } from "./group-data";
-import { menu, pageWidth, tooSmall } from "./helpers";
+import { holdScripts, menu, pageWidth, tooSmall } from "./helpers";
 import { BROKEN, accounts, db, field, heading, invalid, links, logIn, member, otherBrowser, person, signUp } from "./people";
 
 const FAILED = "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้งหรือใช้วิธีอื่น";
@@ -255,6 +255,27 @@ test("whoever leaves before choosing a name is asked again, and is nobody until 
   // Done: the page does not come back.
   await page.goto("/login/name");
   await expect(page).toHaveURL("/");
+});
+
+test("a name typed on a slow connection is still there after reading the policy", async ({ page }) => {
+  await page.goto("/login");
+  await use(page, "LINE", outsider());
+  await expect(heading(page, NAME_PAGE)).toBeVisible();
+  const open = await holdScripts(page);
+  await page.goto("/login/name", { waitUntil: "commit" });
+  // Until the page can keep the name, nothing can be typed. Safari may show the loading page instead.
+  const name = field(page, "ชื่อที่แสดง");
+  await expect(page.getByText("กำลังโหลด").or(name).first()).toBeAttached();
+  for (let i = 0; i < 10; i++) {
+    expect(await page.locator("form input:enabled").count()).toBe(0);
+    await page.waitForTimeout(100);
+  }
+  open();
+  await name.fill("พิมพ์ตอนเน็ตช้า"); // waits until the field is on
+  await page.getByRole("link", { name: "นโยบายความเป็นส่วนตัว" }).click();
+  await expect(heading(page, "นโยบายความเป็นส่วนตัว")).toBeVisible();
+  await page.goBack();
+  await expect(name).toHaveValue("พิมพ์ตอนเน็ตช้า");
 });
 
 test("a first name that was kept is never shown to another person in the same tab", async ({ page }) => {

@@ -48,7 +48,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="or soft">หรือใช้ username</p>
         </div>
       )}
-      <LoginForm next={next} />
+      <LoginForm next={next} message={[params.confirmed, params.reset, params.failed].includes("1")} />
       <p className="center">
         ยังไม่มีบัญชี{" "}
         <Link href={withNext("/signup", next)} className="text-link">

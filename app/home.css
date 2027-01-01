@@ -42,6 +42,8 @@
 .stage[data-moved="true"] .more { visibility: hidden; }
 .pause { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; }
 .pause:focus-visible { border-radius: 50%; }
+/* Off until the script of the page is ready */
+:is(.more, .pause):disabled { opacity: 0.5; transform: none; cursor: default; }
 .stage .pause { position: absolute; z-index: 3; right: 20px; bottom: 20px; }
 
 /* The same drawing as pencil lines. They stay still: redrawing the wobbly lines makes phones stutter (7 frames a second, not 60). */

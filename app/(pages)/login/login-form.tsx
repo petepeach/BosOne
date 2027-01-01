@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { logIn } from "@/app/account-actions";
 import { Note } from "@/components/account-page";
 import { Field } from "@/components/field";
@@ -16,9 +17,18 @@ async function logInAndTidy(form: FormData) {
   return result;
 }
 
-export function LoginForm({ next }: { next?: string }) {
+/** `message`: the page opened with a message above the form, which moves the button down. */
+export function LoginForm({ next, message }: { next?: string; message?: boolean }) {
   const { form, result, pending, onSubmit } = useAccountForm(logInAndTidy, "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง");
   const errors = result.errors ?? {};
+
+  // On a phone the button can then start under the menu at the bottom. `scroll-padding` in globals.css keeps the menu
+  // free. A button further down stays there, because the message would leave the screen.
+  useEffect(() => {
+    const button = message && form.current?.querySelector(".button.primary");
+    if (button && button.getBoundingClientRect().top < window.innerHeight) button.scrollIntoView({ block: "nearest" });
+  }, [form, message]);
+
   return (
     <form ref={form} method="post" onSubmit={onSubmit} noValidate>
       {next && <input type="hidden" name="next" value={next} />}

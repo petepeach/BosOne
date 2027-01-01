@@ -33,7 +33,8 @@ test("AC-GS-006-1, 026-1 and 004-1: a guest sees groups by day, with the numbers
   for (const text of ["19:00–22:00 น.", "สนามแบดลูกขนไก่ทอง เขตบางกะปิ", "กลาง · ประมาณ 150 บาทต่อคน"]) {
     await expect(card(page, evening.name)).toContainText(text);
   }
-  await expect(card(page, evening.name)).not.toContainText("57"); // never one sum of both periods
+  // Never one sum of both periods. The made-up name is left out, because it can have these digits by chance.
+  expect((await card(page, evening.name).innerText()).replace(evening.name, "")).not.toContain("57");
   const order = (await page.locator(".group-card h3").allTextContents()).filter((n) => [later, evening, morning].some((g) => g.name === n));
   expect(order).toEqual([morning.name, evening.name, later.name]);
   await expect(page.locator(".group-days section", { hasText: later.name }).getByRole("heading", { level: 2 }))
