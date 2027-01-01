@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { addDays, thaiToday } from "../lib/thai-date";
 import { enter, makeGroup, members } from "./group-data";
 import { isComputer, menu, pageWidth, tooSmall } from "./helpers";
-import { db, otherBrowser } from "./people";
+import { db, field, otherBrowser } from "./people";
 
 const SECRET = "LINE: secret-contact";
 const button = (page: Page, name: string) => page.locator(".group-page").getByRole("button", { name, exact: true });
@@ -411,5 +411,47 @@ test("periods that were made again while the page was open: a message, and the n
   await expect(row(page, "18:00–19:00")).toBeVisible();
   await button(page, "เข้าร่วมก๊วน").click();
   await expect(page.locator(".note.good")).toBeVisible();
+  expect(await counts(group)).toEqual([1]);
+});
+
+test("AC-LG-014-14: an account with a place in someone else's group is deleted only after leaving", async ({ page }) => {
+  const [organizer, me] = await members("ต้น", "มายด์");
+  const group = await makeGroup(organizer, two({ people: [me] }, { people: [me] }));
+  const remove = async () => {
+    await page.goto("/account/delete");
+    await field(page, 'พิมพ์ "ลบบัญชี" เพื่อยืนยัน').fill("ลบบัญชี");
+    await page.getByRole("button", { name: "ลบบัญชีของฉัน" }).click();
+  };
+  await enter(page, me);
+  await remove();
+  await expect(page.getByText("ยังลบบัญชีไม่ได้ เพราะคุณยังมีก๊วนที่จัดหรือลงชื่อไว้ ตอนนี้ยังไม่มีอะไรเปลี่ยน")).toBeVisible();
+  expect(await counts(group)).toEqual([2, 2]);
+
+  await page.goto(`/groups/${group.id}`); // still logged in, and still in the group
+  await expect(page.locator(".note.good")).toBeVisible();
+  for (const [time, left] of [["19:00–20:00", [1, 2]], ["20:00–22:00", [1, 1]]] as const) {
+    await button(page, `ออกจากช่วงนี้ ${time} น.`).click();
+    await question(page).getByRole("button", { name: "ออกจากช่วงนี้" }).click();
+    await expect.poll(() => counts(group)).toEqual(left);
+    await expect(question(page)).toBeHidden();
+  }
+  await remove();
+  await expect(page).toHaveURL("/");
+  expect((await db.from("profiles").select("id").eq("id", me.id).throwOnError()).data).toHaveLength(0);
+  expect(await counts(group)).toEqual([1, 1]);
+});
+
+test("AC-GS-009-6: an Admin joins and leaves like everyone else", async ({ page }) => {
+  const [organizer, admin] = await members("ต้น", "แอดมิน");
+  await db.from("profiles").update({ is_admin: true }).eq("id", admin.id).throwOnError();
+  const group = await makeGroup(organizer, { contact: SECRET });
+  await enter(page, admin);
+  await page.goto(`/groups/${group.id}`);
+  await button(page, "เข้าร่วมก๊วน").click();
+  await expect(row(page, "19:00")).toContainText("2 จาก 10 คน");
+  await expect(names(page)).toHaveCount(2);
+  await button(page, "ยกเลิกการเข้าร่วม").click();
+  await question(page).getByRole("button", { name: "ยกเลิกการเข้าร่วม", exact: true }).click();
+  await expect(row(page, "19:00")).toContainText("1 จาก 10 คน");
   expect(await counts(group)).toEqual([1]);
 });

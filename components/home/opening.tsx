@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
+import { NearButton, useSharedNear } from "@/components/near";
 import { DISTRICTS } from "@/lib/districts";
+import { COURTS_ID, focusCourtsTitle } from "./courts-section";
 import { scene } from "./scene";
 
 // Where the circle starts in each drawing: its centre, the drawing's size and the radius.
@@ -61,6 +64,8 @@ export function Opening() {
   const hero = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [still, setStill] = useState(false);
+  const near = useSharedNear();
+  const router = useRouter();
   const toggle = () => setStill(!still);
 
   useEffect(() => {
@@ -81,9 +86,15 @@ export function Opening() {
     };
   }, []);
 
-  const goDown = () => {
+  const goTo = (section: Element | null) => {
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("districts")?.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+    section?.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+  };
+  const showNear = async () => {
+    const section = document.getElementById(COURTS_ID);
+    if (!section) return router.push("/courts"); // no courts yet, and that page says so
+    goTo(section);
+    if (await near.find()) focusCourtsTitle();
   };
 
   return (
@@ -111,7 +122,13 @@ export function Opening() {
             </p>
           </div>
           <div className="ring" />
-          <button type="button" className="more button" onClick={goDown}>
+          <div className="stage-buttons">
+            <NearButton primary label="สนามใกล้ฉัน" finding={near.finding} onPress={showNear} />
+            <Link href="/groups" className="button">
+              ดูก๊วน
+            </Link>
+          </div>
+          <button type="button" className="more button" onClick={() => goTo(document.getElementById("districts"))}>
             เลื่อนลง
             <Icon name="down" />
           </button>

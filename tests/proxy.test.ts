@@ -18,3 +18,8 @@ it("leaves members, other pages and what an open form sends alone", () => {
   // The server action answers this itself, and keeps what was typed.
   expect(ask("/groups/new", { method: "POST" })).toBeNull();
 });
+
+it("sends a LINE or Google account without a name to choose one first", () => {
+  expect(ask("/groups/new?court=3", { headers: { cookie: "bos_session=x; bos_unnamed=1" } }))
+    .toBe(`http://localhost/login/name?next=${encodeURIComponent("/groups/new?court=3")}`);
+});

@@ -4,8 +4,11 @@
   "api": { "port": 54321, "auto_expose_new_tables": false },
   "db": { "port": 54322, "shadow_port": 54320, "major_version": 17 },
   "auth": {
-    // Accounts are created by our server only, so nobody can skip the sign up rules.
-    "enable_signup": false,
+    // On, because LINE and Google need it. The database itself refuses accounts made around our sign up form.
+    "enable_signup": true,
+    // Where people return from LINE and Google, also when Supabase no longer knows what they were doing.
+    "site_url": "http://localhost:3000/login/back",
+    "additional_redirect_urls": ["http://localhost:*/login/back"],
     "minimum_password_length": 8,
     "email": { "enable_confirmations": true }
   },

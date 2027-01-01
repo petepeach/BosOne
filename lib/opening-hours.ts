@@ -34,15 +34,18 @@ const clock = (time: string) => time.replace(".", ":").padStart(5, "0");
 /** The text is clear, and the court does not open on this day. */
 export const CLOSED = "closed";
 
+/** Such as "09:00" and "22:00". A court that stays open past midnight closes at "24:00". */
+type Hours = { opens: string; closes: string };
+
 /**
- * When the court closes on a day such as 2027-01-09: "22:00", or "24:00" when it is open until midnight or later.
+ * When the court is open on a day such as 2027-01-09. With a break in the middle, from the first opening to the last closing.
  * CLOSED when the text gives hours for other days only. Null when nothing is known: no text, or text in another form.
  */
-export function closingTime(openingHours: string | null | undefined, date: string): string | typeof CLOSED | null {
+export function hoursOn(openingHours: string | null | undefined, date: string): Hours | typeof CLOSED | null {
   const text = (openingHours ?? "").replace(/[–—−]/g, "-").trim();
   const weekday = new Date(date).getUTCDay();
-  const everyDay: string[] = [];
-  const thisDay: string[] = [];
+  const everyDay: Hours[] = [];
+  const thisDay: Hours[] = [];
   let understood = false;
   PART.lastIndex = 0;
   while (PART.lastIndex < text.length) {
@@ -50,15 +53,19 @@ export function closingTime(openingHours: string | null | undefined, date: strin
     if (!part) return null; // Half understood is not understood
     understood = true;
     const [, days, from, to] = part;
-    const closes = clock(to) <= clock(from) ? "24:00" : clock(to);
-    if (!days || days === "ทุกวัน") everyDay.push(closes);
-    else if (daysIn(days).has(weekday)) thisDay.push(closes);
+    const opens = clock(from);
+    const hours = { opens, closes: clock(to) <= opens ? "24:00" : clock(to) };
+    if (!days || days === "ทุกวัน") everyDay.push(hours);
+    else if (daysIn(days).has(weekday)) thisDay.push(hours);
   }
-  return (thisDay.length ? thisDay : everyDay).sort().at(-1) ?? (understood ? CLOSED : null);
+  const all = thisDay.length ? thisDay : everyDay;
+  if (!all.length) return understood ? CLOSED : null;
+  return { opens: all.map((h) => h.opens).sort()[0], closes: all.map((h) => h.closes).sort().at(-1)! };
 }
 
 /**
- * The latest time a period may end at this court on this day, or CLOSED.
+ * The earliest start and the latest end of a period at this court on this day, or CLOSED.
  * A court whose hours are not known has no limit of its own. To change that rule, change it here.
  */
-export const latestEnd = (openingHours: string | null | undefined, date: string) => closingTime(openingHours, date) ?? "24:00";
+export const playTimes = (openingHours: string | null | undefined, date: string) =>
+  hoursOn(openingHours, date) ?? { opens: "00:00", closes: "24:00" };

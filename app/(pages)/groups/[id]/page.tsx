@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { joinGroupAction, leaveGroupAction } from "@/app/group-actions";
+import { CourtLink } from "@/components/courts/court-link";
 import { CopyLink } from "@/components/groups/copy-link";
 import { GroupTop } from "@/components/groups/group-top";
 import { JoinGroup } from "@/components/groups/join-group";
@@ -27,9 +27,9 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
 
   const { group, inside, mine, removedFrom, canManage } = details;
   const court = (
-    <Link href={`/courts/${group.court.id}`} prefetch={false} className="text-link">
+    <CourtLink id={group.court.id} className="text-link">
       {group.court.name}
-    </Link>
+    </CourtLink>
   );
   return (
     <>
