@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { loginFailedPath } from "@/lib/return-to";
 import { arrive, takeTrip } from "@/lib/server/outside";
 
-/** Where LINE and Google send people back to, with a code or with an error. */
+/** Where LINE, Google and Facebook send people back to, with a code or with an error. */
 export async function GET(request: NextRequest) {
   const trip = await takeTrip();
   const code = request.nextUrl.searchParams.get("code");
@@ -16,5 +16,6 @@ export async function GET(request: NextRequest) {
       console.error("Outside login failed:", (error as Error).message);
     }
   }
-  redirect(page);
+  // Facebook adds "#_=_" to the address, and browsers take that along to the next page unless it has its own "#".
+  redirect(trip?.way === "facebook" && !page.includes("#") ? `${page}#` : page);
 }
