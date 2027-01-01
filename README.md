@@ -7,6 +7,7 @@ So far it has:
 - the home page, and the court list with a choice of 50 districts
 - sign up with a username, confirming the email, and a sample privacy policy
 - log in and out with a username, on several devices at once, and an account page
+- a forgotten password replaced through a link in an email
 - the shared base: menu, loading and error states, and the "page not found" page
 
 ## Run it
@@ -74,9 +75,10 @@ A hosted Supabase project must also have public sign ups switched off, as in `su
 - `components/site-shell.tsx` the menu around every page
 - `lib/menu.ts` the menu buttons. Set `ready: true` when a page is finished to show its button
 - `lib/thai-date.ts` dates with the Buddhist year and Thai time. Use it for every date and time
-- `signup`, `verify`, `login`, `account` and `privacy` in `app/(pages)/` the account pages, and `app/account-actions.ts` what their forms call
+- `signup`, `verify`, `login`, `forgot`, `account` and `privacy` in `app/(pages)/` the account pages, and `app/account-actions.ts` what their forms call
 - `lib/signup-rules.ts` the rules for each field
 - `lib/signup-limits.ts` when an unconfirmed account is removed, and how many emails an address gets in a day
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
+- `lib/server/reset.ts` the links for a new password. It answers the same for every email address
 - `lib/server/` code that uses the secret key: accounts, links and emails
 - `lib/server/member.ts` who is logged in, and for how long

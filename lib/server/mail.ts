@@ -29,8 +29,24 @@ export const alreadyMail = (username: string | null, href: string): Mail => ({
   href,
 });
 
+export const resetMail = (username: string, href: string): Mail => ({
+  subject: "ตั้งรหัสผ่านใหม่ของ BOS",
+  lines: [
+    `มีการขอตั้งรหัสผ่านใหม่ของบัญชี BOS ที่ใช้ username "${username}"`,
+    "ถ้าเป็นคุณ กดปุ่มด้านล่างเพื่อตั้งรหัสผ่านใหม่ ลิงก์ใช้ได้ 1 ชั่วโมง และใช้ได้ครั้งเดียว",
+    "ถ้าไม่ใช่คุณ ไม่ต้องทำอะไร รหัสผ่านของคุณไม่เปลี่ยน",
+  ],
+  button: "ตั้งรหัสผ่านใหม่",
+  href,
+});
+
+const mailServer = () => createTransport(setting("SMTP_URL"), { from: setting("MAIL_FROM") });
+
+/** Fails when the mail server cannot be reached. Sends nothing. */
+export const checkMailServer = () => mailServer().verify();
+
 export async function sendMail(to: string, { subject, lines, button, href }: Mail) {
-  const transport = createTransport(setting("SMTP_URL"), { from: setting("MAIL_FROM") });
+  const transport = mailServer();
   await transport.sendMail({
     to: { name: "", address: to },
     subject,

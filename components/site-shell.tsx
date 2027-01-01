@@ -15,8 +15,8 @@ function MenuLinks({ items, pathname }: MenuProps) {
       key={item.href}
       href={item.href}
       className="tab"
-      // Login stands in for the account page
-      aria-current={(pathname === "/login" ? "/account" : pathname) === item.href ? "page" : undefined}
+      // Login and "forgot password" stand in for the account page
+      aria-current={(/^\/(login|forgot)(\/|$)/.test(pathname) ? "/account" : pathname) === item.href ? "page" : undefined}
     >
       <Icon name={item.icon} />
       <span>{item.label}</span>
