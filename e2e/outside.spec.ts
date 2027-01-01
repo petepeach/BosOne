@@ -303,7 +303,7 @@ test("what was typed to sign up is gone after a login with LINE", async ({ page 
 test("inside the LINE app only the LINE button works", async ({ browser }) => {
   const context = await browser.newContext({ userAgent: LINE_APP, ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  for (const path of ["/", "/courts"]) {
+  for (const path of ["/", "/courts", "/courts/1"]) {
     await page.goto(path);
     await expect(page).toHaveURL(path);
   }
