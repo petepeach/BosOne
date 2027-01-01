@@ -1,6 +1,6 @@
 // Too many wrong passwords for one username: wait 15 minutes.
 import { expect, test, type Page } from "@playwright/test";
-import { db, field, logIn, member, person } from "./people";
+import { db, field, logIn, member, person, resetLinks } from "./people";
 
 const WRONG = "username หรือรหัสผ่านไม่ถูกต้อง ลองอีกครั้ง";
 const WAIT = "ลองผิดหลายครั้งเกินไป รอ 15 นาทีแล้วลองใหม่";
@@ -36,6 +36,28 @@ test("AC-LG-004-5: a right password starts the count again", async ({ page }) =>
   await expect(page).toHaveURL("/");
   for (let n = 0; n < 10; n++) expect(await take(who.username)).toBe(true);
   expect(await take(who.username)).toBe(false);
+});
+
+test("AC-LG-004-8: a new password does not end the wait, and works after it", async ({ page }) => {
+  const who = await member();
+  for (let n = 0; n < 10; n++) await take(who.username);
+  await page.goto("/forgot");
+  await field(page, "อีเมล").fill(who.email);
+  await page.getByRole("button", { name: "ส่งลิงก์", exact: true }).click();
+  await expect.poll(async () => (await resetLinks(who.email)).length).toBe(1);
+  await page.goto((await resetLinks(who.email))[0]);
+  await field(page, "รหัสผ่านใหม่").fill("a-new-password");
+  await page.getByRole("button", { name: "บันทึกรหัสผ่านใหม่", exact: true }).click();
+  await expect(page).toHaveURL("/login?reset=1");
+  await field(page, "Username").fill(who.username);
+  await press(page, "a-new-password");
+  await expect(note(page).filter({ hasText: WAIT })).toBeVisible();
+  await expect(page).toHaveURL(/\/login/);
+
+  // As if the 15 minutes are over. The clock itself is tested in supabase/tests/login_tries.sql.
+  await db.rpc("take_login_try", { p_username: who.username, p_tries: 10, p_minutes: 0 }).throwOnError();
+  await press(page, "a-new-password");
+  await expect(page).toHaveURL("/");
 });
 
 test("AC-LG-004-5: of many sent at the same moment, only ten are looked at", async ({}, info) => {

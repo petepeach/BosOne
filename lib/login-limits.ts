@@ -1,4 +1,4 @@
-// The owner agreed to the numbers. How they are counted and the words may still change.
+// The owner agreed to the numbers and the words.
 
 /** After this many wrong passwords for one username, nobody logs in with it for a while. */
 export const LOGIN_TRIES = 10;

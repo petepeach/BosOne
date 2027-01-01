@@ -102,8 +102,9 @@ test("someone joins another group, and is taken out or added back, at the moment
   }
 });
 
-test("the organizer's own change and their deletion meet: the group always ends cancelled", async () => {
-  const [player] = await members("มายด์");
+test("a change by the organizer or Admin and the deletion meet: the group always ends cancelled", async () => {
+  const [player, admin] = await members("มายด์", "แอดมิน");
+  await db.from("profiles").update({ is_admin: true }).eq("id", admin.id).throwOnError();
   for (let round = 0; round < ROUNDS; round++) {
     const [organizer] = await members("ต้น");
     const { id } = await makeGroup(organizer, { periods: [{ starts: "19:00", ends: "20:00", people: [player] }, { starts: "20:00", ends: "21:00", people: [player] }] });
@@ -111,7 +112,7 @@ test("the organizer's own change and their deletion meet: the group always ends 
     const [deleted] = await together(round, [
       () => remove(organizer),
       async () => JSON.stringify(await call("edit_group", {
-        p_user: organizerOf(id), p_group: id, p_seen: null, p_name: group.name, p_court: group.court_id, p_date: tomorrow(), p_skill: null, p_fee: null,
+        p_user: round % 2 ? admin.id : organizerOf(id), p_group: id, p_seen: null, p_name: group.name, p_court: group.court_id, p_date: tomorrow(), p_skill: null, p_fee: null,
         p_contact: "new contact", p_confirmed: [], p_periods: [
           { id: first.id, start: "19:00", end: "20:00", courts: 2, capacity: 5 }, { id: (await periodsOf(id))[1].id, start: "20:00", end: "21:00", courts: 2, capacity: 10 },
           { start: "21:00", end: "22:00", courts: 1, capacity: 4 },
