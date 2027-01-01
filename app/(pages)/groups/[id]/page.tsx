@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { joinGroupAction, leaveGroupAction } from "@/app/group-actions";
 import "@/components/account.css";

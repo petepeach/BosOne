@@ -2,7 +2,7 @@
 begin;
 select plan(35);
 
-insert into auth.users (id, email) select ('00000000-0000-0000-0000-0000000000c' || n)::uuid, 'join' || n || '@example.com' from generate_series(0, 4) n;
+insert into auth.users (id, raw_app_meta_data) select ('00000000-0000-0000-0000-0000000000c' || n)::uuid, '{"provider":"custom:line"}' from generate_series(0, 4) n;
 insert into public.profiles (id, display_name) select ('00000000-0000-0000-0000-0000000000c' || n)::uuid, 'Test' from generate_series(0, 4) n;
 insert into public.courts (name, district, address, checked_on) values ('test join', 'พระนคร', 'test', '2026-01-01');
 
