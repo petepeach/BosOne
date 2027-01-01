@@ -5,13 +5,14 @@ import { useEffect } from "react";
 import { signUp } from "@/app/account-actions";
 import { Note } from "@/components/account-page";
 import { Field } from "@/components/field";
+import { SubmitButton } from "@/components/submit-button";
 import { useAccountForm } from "@/components/use-account-form";
 import { USERNAME_RULE } from "@/lib/signup-rules";
 
 const DRAFT = "bos-signup";
 const KEPT = ["username", "displayName", "email"] as const;
 
-export function SignupForm() {
+export function SignupForm({ next }: { next?: string }) {
   const { form, result, pending, onSubmit } = useAccountForm(signUp, "สมัครไม่สำเร็จ ลองอีกครั้ง");
   const errors = result.errors ?? {};
 
@@ -36,7 +37,8 @@ export function SignupForm() {
   };
 
   return (
-    <form ref={form} onSubmit={onSubmit} onInput={save} noValidate>
+    <form ref={form} method="post" onSubmit={onSubmit} onInput={save} noValidate>
+      {next && <input type="hidden" name="next" value={next} />}
       {result.message && <Note>{result.message}</Note>}
       <Field name="username" label="Username" hint={USERNAME_RULE} error={errors.username} autoComplete="username" />
       <Field
@@ -70,9 +72,9 @@ export function SignupForm() {
         </Link>{" "}
         ก่อนสมัคร
       </p>
-      <button className="button primary" aria-disabled={pending}>
-        {pending ? "กำลังบันทึก" : "สมัคร"}
-      </button>
+      <SubmitButton busy="กำลังบันทึก" pending={pending}>
+        สมัคร
+      </SubmitButton>
     </form>
   );
 }

@@ -21,7 +21,7 @@ select is(
 select ok(not has_function_privilege(r, f, 'execute'), r || ' cannot run ' || f)
 from unnest(array['anon', 'authenticated']) r,
   unnest(array['public.claim_username(text,text,text)', 'public.pending_sign_up(text)', 'public.account_by_email(text)',
-    'public.link_state(text)', 'public.take_mail_slot(text)', 'public.attach_username()']) f;
+    'public.link_state(text)', 'public.take_mail_slot(text,int)', 'public.attach_username()']) f;
 
 -- Reserving a username
 create temp table t (name text primary key, id uuid);
@@ -60,7 +60,7 @@ select lives_ok($$update auth.users set raw_app_meta_data = raw_app_meta_data ||
   'changing other app data later is fine');
 select lives_ok($$insert into auth.users (id, email) values (gen_random_uuid(), 'other@example.com')$$,
   'accounts made in another way are left alone');
-select is(array[public.take_mail_slot('m@example.com'), public.take_mail_slot('m@example.com')], array[true, false],
+select is(array[public.take_mail_slot('m@example.com', 10), public.take_mail_slot('m@example.com', 10)], array[true, false],
   'one email a minute for each address');
 
 select * from finish();

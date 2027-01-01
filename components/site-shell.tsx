@@ -9,13 +9,17 @@ import { Icon } from "./icons";
 
 type MenuProps = { items: MenuItem[]; pathname: string };
 
+/** A court's page belongs to the court list. Login stands in for the account page. */
+const belongsTo = (href: string, pathname: string) =>
+  pathname === href || pathname.startsWith(`${href}/`) || (href === "/account" && pathname === "/login");
+
 function MenuLinks({ items, pathname }: MenuProps) {
   return items.map((item) => (
     <Link
       key={item.href}
       href={item.href}
       className="tab"
-      aria-current={pathname === item.href || pathname.startsWith(`${item.href}/`) ? "page" : undefined}
+      aria-current={belongsTo(item.href, pathname) ? "page" : undefined}
     >
       <Icon name={item.icon} />
       <span>{item.label}</span>

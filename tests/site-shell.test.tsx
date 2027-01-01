@@ -17,8 +17,8 @@ describe("menu", () => {
     pathname = "/courts";
     render(<SiteShell>page</SiteShell>);
     const [side, bottom] = screen.getAllByRole("navigation");
-    expect(linksOf(side)).toEqual([["BOS", "/"], FOUR[0]]);
-    expect(linksOf(bottom)).toEqual([FOUR[0]]);
+    expect(linksOf(side)).toEqual([["BOS", "/"], FOUR[0], FOUR[3]]);
+    expect(linksOf(bottom)).toEqual([FOUR[0], FOUR[3]]);
   });
 
   it("has the same four buttons on phone and computer once every page is finished", () => {
@@ -35,6 +35,14 @@ describe("menu", () => {
     for (const nav of screen.getAllByRole("navigation")) {
       const current = within(nav).getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
       expect(current.map((a) => a.textContent)).toEqual(["ก๊วนของฉัน"]);
+    }
+  });
+
+  it("marks the account button on the login page", () => {
+    pathname = "/login";
+    render(<SiteShell>page</SiteShell>);
+    for (const nav of screen.getAllByRole("navigation")) {
+      expect(within(nav).getByRole("link", { current: "page" }).textContent).toBe("บัญชี");
     }
   });
 

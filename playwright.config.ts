@@ -32,7 +32,7 @@ export default defineConfig({
       // The same build with sign up closed and no working email. Started after the first one is ready.
       command: `npm run start -- -p ${PORT + 1}`,
       url: `http://localhost:${PORT + 1}`,
-      env: { SITE_URL: `http://localhost:${PORT}`, SIGNUP_WITH_DRAFT_POLICY: "", SMTP_URL: "smtp://127.0.0.1:9" },
+      env: { SITE_URL: `http://localhost:${PORT}`, SIGNUP_WITH_DRAFT_POLICY: "", TEST_PAGES: "", SMTP_URL: "smtp://127.0.0.1:9" },
     },
   ],
 });

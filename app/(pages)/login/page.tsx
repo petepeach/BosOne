@@ -1,21 +1,30 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { AccountPage, Note } from "@/components/account-page";
+import { reasonText, safePath, withNext } from "@/lib/return-to";
+import { getMember } from "@/lib/server/member";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "เข้าสู่ระบบ" };
 
-// Temporary: checks the password and sends unconfirmed accounts to confirm their email.
-// Staying logged in, and the other ways to log in, come in their own tickets.
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ confirmed?: string }> }) {
-  const { confirmed } = await searchParams;
+type Params = Partial<Record<"confirmed" | "next" | "for", string | string[]>>;
+
+// The other ways to log in, and "forgot password", come in their own tickets.
+export default async function LoginPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const params = await searchParams;
+  const next = safePath(params.next);
+  // Right after a login this page is drawn once more, while the form already opens the next page. Leave that to the form.
+  const justLoggedIn = (await headers()).has("next-action");
+  if (!justLoggedIn && (await getMember())) redirect(next ?? "/");
   return (
-    <AccountPage title="เข้าสู่ระบบ" back="/">
-      {confirmed === "1" && <Note good>อีเมลนี้ยืนยันแล้ว เข้าสู่ระบบได้เลย</Note>}
-      <LoginForm />
+    <AccountPage title="เข้าสู่ระบบ" lead={reasonText(params.for)} back="/">
+      {params.confirmed === "1" && <Note good>อีเมลนี้ยืนยันแล้ว เข้าสู่ระบบได้เลย</Note>}
+      <LoginForm next={next} />
       <p className="center">
         ยังไม่มีบัญชี{" "}
-        <Link href="/signup" className="text-link">
+        <Link href={withNext("/signup", next)} className="text-link">
           สมัครด้วย username
         </Link>
       </p>
