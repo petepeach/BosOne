@@ -20,9 +20,10 @@
 .pencil, .colour, .ring { will-change: transform; }
 .layer.colour { background: var(--sky); clip-path: circle(var(--r) at var(--x) var(--y)); }
 /* The drawing ends at --tall. Under it is the spare floor, SPARE in scene.ts. */
-.scene-box { width: 100%; height: calc(var(--tall) + 300 * var(--scale)); }
-.scene { width: 100%; height: 100%; }
-.scene { display: block; }
+.scene-box { position: relative; height: calc(var(--tall) + 300 * var(--scale)); }
+/* The upright drawing is as wide as the page without its scrollbar, which vw does not know but % does: 300 / 800 of the width, or 300 / 1500 of the height. */
+.scene-box.tall { box-sizing: content-box; height: var(--tall); padding-bottom: max(37.5%, 0.2 * var(--tall)); }
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 .scene-box.wide { display: none; }
 /* The title and the button under it must end above the panda, which starts 598 units from the bottom of the upright drawing. */
 .stage {
