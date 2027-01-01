@@ -51,11 +51,11 @@ export function reasonWhy(reason: Reason, several: boolean) {
   return reason === "gone" ? "รายชื่อเปลี่ยนไปแล้ว ดูรายชื่อล่าสุดก่อน" : SAVE_FAILED;
 }
 
-/** The question before taking someone out. */
-export function removeQuestion({ name, guest }: Pick<Person, "name" | "guest">, several: boolean) {
+/** The question before taking someone out. `byAdmin`: an Admin asks, not the organizer. */
+export function removeQuestion({ name, guest }: Pick<Person, "name" | "guest">, several: boolean, byAdmin = false) {
   return {
     title: several ? `นำ${name}ออกจากช่วงไหน?` : `นำ${name}ออกจากก๊วน?`,
-    detail: guest ? "คุณเพิ่มกลับได้ภายหลัง" : `${name}จะเข้าร่วม${several ? "ก๊วนนี้" : ""}เองอีกไม่ได้ จนกว่าคุณจะเพิ่มกลับ`,
+    detail: guest ? "คุณเพิ่มกลับได้ภายหลัง" : `${name}จะเข้าร่วม${several ? "ก๊วนนี้" : ""}เองอีกไม่ได้ จนกว่า${byAdmin ? "คนจัดหรือผู้ดูแลระบบ" : "คุณ"}จะเพิ่มกลับ`,
   };
 }
 

@@ -53,7 +53,7 @@ function List({ groups, kind }: { groups: MyGroup[]; kind: Kind }) {
 export default async function MyGroupsPage({ searchParams }: PageProps<"/my-groups">) {
   const { tab } = await searchParams;
   const member = await requireMember(tab === "organized" ? "/my-groups?tab=organized" : "/my-groups", "mine");
-  const { joined, organized } = await getMyGroups(member.id);
+  const { joined, organized } = await getMyGroups(member);
   return (
     <>
       <ReloadOnReturn />

@@ -21,11 +21,11 @@ it("sends each change, and shows the new numbers", async () => {
   rpc.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: "removed" }).mockResolvedValueOnce({ data: "added" });
   for (const change of all) expect(await change()).toEqual({});
   expect(rpc.mock.calls).toEqual([
-    ["add_guest", { p_group: G, p_guest: X, p_name: "ก้อง", p_periods: [P] }],
-    ["remove_person", { p_group: G, p_place: X, p_all: false }],
-    ["add_back", { p_group: G, p_removed: X, p_period: P }],
+    ["add_guest", { p_user: "me", p_group: G, p_guest: X, p_name: "ก้อง", p_periods: [P] }],
+    ["remove_person", { p_user: "me", p_group: G, p_place: X, p_all: false }],
+    ["add_back", { p_user: "me", p_group: G, p_removed: X, p_period: P }],
   ]);
-  expect(mayManage).toHaveBeenCalledWith(G, "me");
+  expect(mayManage).toHaveBeenCalledWith(G, { id: "me" });
   expect(revalidatePath).toHaveBeenCalledWith(`/groups/${G}/manage`);
 });
 
@@ -35,6 +35,19 @@ it("AC-GS-018-3: refuses a guest and anyone who may not manage the group", async
   getMember.mockResolvedValue(null);
   for (const change of all) expect(await change()).toEqual({ next: `/login?next=${encodeURIComponent(`/groups/${G}/manage`)}` });
   expect(rpc).not.toHaveBeenCalled();
+});
+
+it("shows that the page may not be opened any more when the rights of an Admin ended", async () => {
+  const gone = async () => {
+    for (const change of all) expect(await change()).toEqual({ reason: "failed" });
+    expect(revalidatePath).toHaveBeenCalledWith(`/groups/${G}/manage`);
+    revalidatePath.mockClear();
+  };
+  mayManage.mockResolvedValue(false);
+  await gone();
+  mayManage.mockResolvedValue(true); // and a moment later the database refuses
+  rpc.mockResolvedValue({ data: null, error: { message: "not_allowed" } });
+  await gone();
 });
 
 it("AC-GS-014-2, 014-4 and 029-2: checks the name and the periods again", async () => {

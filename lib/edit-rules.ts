@@ -16,13 +16,13 @@ export type EditResult = {
 };
 
 export const EDIT_FAILED = "บันทึกไม่สำเร็จ ลองอีกครั้ง";
-export const NO_MESSAGES = "BOS ยังไม่ส่งแจ้งเตือน กรุณาบอกคนในก๊วนเอง";
+export const noMessages = (byAdmin?: boolean) => `BOS ยังไม่ส่งแจ้งเตือน กรุณาบอก${byAdmin ? "คนจัดและ" : ""}คนในก๊วนเอง`;
 export const MAIN_FIXED = "ช่วงแรกเริ่มแล้ว แก้ชื่อก๊วน สนาม และวันที่ไม่ได้";
 export const STALE = "ก๊วนนี้ถูกแก้ไปแล้วหลังจากคุณเปิดหน้านี้ ข้อมูลของคุณจึงยังไม่ถูกบันทึก";
 export const JUST_STARTED = "มีช่วงที่เริ่มไปแล้วระหว่างที่คุณแก้ ข้อมูลของคุณจึงยังไม่ถูกบันทึก";
 export const CANCEL_FAILED = "ยกเลิกก๊วนไม่สำเร็จ ลองอีกครั้ง";
 export const CANCEL_STARTED = "ช่วงแรกเริ่มแล้ว ยกเลิกทั้งก๊วนไม่ได้";
-export const CANCELLED_NOW = "ยกเลิกก๊วนแล้ว อย่าลืมบอกคนในก๊วน";
+export const cancelledNow = (byAdmin: boolean) => `ยกเลิกก๊วนแล้ว อย่าลืมบอก${byAdmin ? "คนจัดและ" : ""}คนในก๊วน`;
 
 export const canEdit = (group: Pick<GroupView, "periods">) => waiting(group).length > 0;
 const begun = (period: PeriodView) => period.state === "started" || period.state === "past";
@@ -46,7 +46,8 @@ export function editForm(group: GroupView, contact: string | null): GroupInput {
   };
 }
 
-export const savedGroup = (group: GroupView): SavedGroup => ({
+export const savedGroup = (group: GroupView, byAdmin = false): SavedGroup => ({
+  byAdmin,
   courtId: String(group.court.id),
   date: group.date,
   periods: editForm(group, null).periods.map(({ id, start, end }) => ({

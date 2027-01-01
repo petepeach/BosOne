@@ -9,8 +9,10 @@ import { CANCEL_FAILED } from "@/lib/edit-rules";
 const never = () => () => {};
 
 /** The button that cancels a whole group, with its question. `possible` ends when the first period starts; what went wrong stays in sight. */
-export function CancelGroup({ groupId, possible, cancel }: {
+export function CancelGroup({ groupId, managedFor, possible, cancel }: {
   groupId: string;
+  /** The name of the organizer, when an Admin does this for them */
+  managedFor: string | null;
   possible: boolean;
   cancel: (groupId: string) => Promise<JoinResult>;
 }) {
@@ -64,7 +66,7 @@ export function CancelGroup({ groupId, possible, cancel }: {
         onClick={(event) => event.target === event.currentTarget && !pending && event.currentTarget.close()}
       >
         <div>
-          <h2 id="cancel-title">ยกเลิกก๊วนนี้?</h2>
+          <h2 id="cancel-title">{managedFor === null ? "ยกเลิกก๊วนนี้?" : `ยกเลิกก๊วนของ${managedFor}?`}</h2>
           <p id="cancel-detail">เปิดกลับไม่ได้ และ BOS ยังไม่ส่งแจ้งเตือน</p>
           <div className="confirm-buttons">
             <button type="button" className="button danger" aria-disabled={pending} onClick={onYes}>

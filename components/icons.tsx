@@ -4,7 +4,7 @@ import type { MenuIcon } from "@/lib/menu";
 type IconName =
   | MenuIcon
   | "menu" | "close" | "back" | "down" | "search" | "clock" | "pause" | "play" | "near" | "mail" | "eye" | "warn" | "phone" | "map" | "next" | "plus"
-  | "court" | "lock" | "chat" | "check";
+  | "court" | "lock" | "shield" | "chat" | "check";
 
 const paths: Record<IconName, ReactNode> = {
   pin: (
@@ -68,6 +68,12 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <rect x="3" y="5" width="18" height="14" rx="1.5" />
       <path d="M12 5v14M3 12h18" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3l7 2.5V11c0 4.6-2.9 8.1-7 10-4.1-1.9-7-5.4-7-10V5.5z" />
+      <path d="M9 11.8l2.2 2.2 3.9-4.2" />
     </>
   ),
   lock: (

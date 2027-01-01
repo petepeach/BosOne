@@ -21,6 +21,7 @@ it("AC-GS-014-3: the same name, whatever the spaces and capitals", () => {
 it("AC-GS-015-1, 015-6 and 029-4: the question", () => {
   expect(removeQuestion({ name: "มายด์", guest: false }, false)).toEqual({ title: "นำมายด์ออกจากก๊วน?", detail: "มายด์จะเข้าร่วมเองอีกไม่ได้ จนกว่าคุณจะเพิ่มกลับ" });
   expect(removeQuestion({ name: "มายด์", guest: false }, true)).toEqual({ title: "นำมายด์ออกจากช่วงไหน?", detail: "มายด์จะเข้าร่วมก๊วนนี้เองอีกไม่ได้ จนกว่าคุณจะเพิ่มกลับ" });
+  expect(removeQuestion({ name: "มายด์", guest: false }, false, true).detail).toBe("มายด์จะเข้าร่วมเองอีกไม่ได้ จนกว่าคนจัดหรือผู้ดูแลระบบจะเพิ่มกลับ");
   for (const several of [false, true]) expect(removeQuestion({ name: "มายด์", guest: true }, several).detail).toBe("คุณเพิ่มกลับได้ภายหลัง");
 });
 

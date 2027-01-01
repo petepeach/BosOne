@@ -1,6 +1,6 @@
 // The organizer edits or cancels while others join. Each call has its own connection, so the database really gets them together.
 import { expect, test } from "@playwright/test";
-import { makeGroup, members, tomorrow } from "./group-data";
+import { makeGroup, members, organizerOf, tomorrow } from "./group-data";
 import { db } from "./people";
 
 test.beforeEach(({}, info) => test.skip(info.project.name !== "chrome-computer", "no browser in here, so once is enough"));
@@ -16,14 +16,14 @@ const tryJoin = async (who: { id: string }, group: string, period: string) => {
   const { data, error } = await db.rpc("join_group", { p_user: who.id, p_group: group, p_periods: [period] });
   return error ? error.message : data.length ? "refused" : "joined";
 };
-const cancel = async (group: string) => (await db.rpc("cancel_group", { p_group: group }).throwOnError()).data as string;
+const cancel = async (group: string) => (await db.rpc("cancel_group", { p_user: organizerOf(group), p_group: group }).throwOnError()).data as string;
 const groupOf = async (id: string) => (await db.from("groups").select("name, court_id, edited_at, cancelled_at").eq("id", id).single().throwOnError()).data!;
 /** Saves these periods. Reads the group first, like the form does. */
 async function editor(id: string) {
   const group = await groupOf(id);
   return async (periods: (Pick<Period, "id" | "starts" | "ends" | "courts" | "capacity">)[], confirmed: string[] = []) =>
     ((await db.rpc("edit_group", {
-      p_group: id, p_seen: group.edited_at, p_name: group.name, p_court: group.court_id, p_date: tomorrow(),
+      p_user: organizerOf(id), p_group: id, p_seen: group.edited_at, p_name: group.name, p_court: group.court_id, p_date: tomorrow(),
       p_skill: null, p_fee: null, p_contact: null, p_confirmed: confirmed,
       p_periods: periods.map((p) => ({ id: p.id, start: p.starts.slice(0, 5), end: p.ends.slice(0, 5), courts: p.courts, capacity: p.capacity })),
     }).throwOnError()).data as { answer: string }).answer;

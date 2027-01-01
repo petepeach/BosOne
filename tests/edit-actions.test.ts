@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   getMember.mockResolvedValue({ id: "me" });
   mayManage.mockResolvedValue(true);
-  getGroupDetails.mockResolvedValue({ group: view(), canManage: true });
+  getGroupDetails.mockResolvedValue({ group: view(), canManage: true, managedFor: null });
   hours.mockResolvedValue({ data: { opening_hours: "10:00–22:00" }, error: null });
 });
 
@@ -42,9 +42,16 @@ it("AC-GS-019-1: saves with the ids, what was seen and what was confirmed", asyn
   answers("saved");
   expect(await save([P])).toEqual({ next: `/groups/${G}/manage?saved=1` });
   expect(rpc).toHaveBeenCalledWith("edit_group", expect.objectContaining({
-    p_group: G, p_seen: SEEN, p_contact: "LINE: x", p_confirmed: [P],
+    p_user: "me", p_group: G, p_seen: SEEN, p_contact: "LINE: x", p_confirmed: [P],
     p_periods: [{ id: P, start: "19:00", end: "20:00", courts: 1, capacity: 10 }, { id: Q, start: "20:00", end: "21:00", courts: 1, capacity: 10 }],
   }));
+});
+
+it("AC-GS-018-9: an Admin reads about the organizer, not about themselves", async () => {
+  const sent = { ...input, periods: [{ ...input.periods[0], capacity: "1" }, input.periods[1]] };
+  expect((await save([], sent)).errors?.periods?.[0].capacity).toBe("ต้องรับอย่างน้อย 2 คน รวมคุณ");
+  getGroupDetails.mockResolvedValueOnce({ group: view(), canManage: true, managedFor: "ต้น" });
+  expect((await save([], sent)).errors?.periods?.[0].capacity).toBe("ต้องรับอย่างน้อย 2 คน รวมคนจัด");
 });
 
 it("explains every answer of the database", async () => {
