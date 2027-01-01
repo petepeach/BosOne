@@ -117,8 +117,8 @@ describe("the group form", () => {
     expect(errorsOf({ name: "ก".repeat(60) + " " }).name).toBe("ชื่อก๊วนยาวได้ไม่เกิน 60 ตัว");
   });
 
-  it.each([["", true], ["0", true], ["150", true], ["99.50", true], ["-1", false], ["abc", false], ["1e3", false], ["1000000", false]])(
-    "AC-GS-004-2 and 3: a fee of %j", (fee, fine) => {
+  it.each([["", true], ["0", true], ["150", true], ["99.50", true], ["-1", false], ["abc", false], ["1e3", false], ["999999", true], ["1000000", false]])(
+    "AC-GS-004-2, 3 and 5: a fee of %j", (fee, fine) => {
       expect(errorsOf({ fee }).fee).toBe(fine ? undefined : "ใส่เป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป");
     });
 
