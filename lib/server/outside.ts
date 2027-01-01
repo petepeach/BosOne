@@ -7,7 +7,7 @@ import { newSecret, outsideAccount, startSession } from "./member";
 import { signupOpen } from "./signup";
 import { adminClient, must, setting } from "./supabase";
 
-// What this browser needs to remember while the person is at LINE or Google.
+// What this browser needs to remember while the person is at LINE, Google or Facebook.
 const COOKIE = "bos_outside";
 const MINUTES = 15;
 type Trip = { verifier: string; way: Way; next?: string; reason?: LoginReason };
@@ -16,13 +16,14 @@ type Trip = { verifier: string; way: Way; next?: string; reason?: LoginReason };
 export async function loginWays() {
   const on = signupOpen() ? waysFrom(process.env.LOGIN_WITH) : [];
   const lineApp = inLineApp((await headers()).get("user-agent"));
-  return { ways: on.filter((way) => !(lineApp && way === "google")), useBrowser: lineApp && on.includes("google") };
+  const ways = lineApp ? on.filter((way) => way === "line") : on;
+  return { ways, useBrowser: ways.length < on.length };
 }
 
 const authAddress = (path: string, query: Record<string, string>) =>
   `${setting("SUPABASE_URL")}/auth/v1/${path}?${new URLSearchParams(query)}`;
 
-/** The page of LINE or Google to open. We ask for it here, so that an error never shows in the browser as code. */
+/** The page of LINE, Google or Facebook to open. We ask for it here, so that an error never shows in the browser as code. */
 export async function leaveFor(way: Way, next?: string, reason?: string) {
   const verifier = newSecret();
   const answer = await fetch(
@@ -62,7 +63,7 @@ export async function takeTrip(): Promise<Trip | null> {
   }
 }
 
-/** Logs in with what LINE or Google sent back, and returns the page to open next. The code only works together with the secret of this browser. */
+/** Logs in with what LINE, Google or Facebook sent back, and returns the page to open next. The code only works together with the secret of this browser. */
 export async function arrive(code: string, trip: Trip) {
   const answer = await fetch(authAddress("token", { grant_type: "pkce" }), {
     method: "POST",
