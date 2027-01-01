@@ -116,6 +116,7 @@ test("AC-GS-001-1, 024-1 and 005-2: two periods, and nobody else sees the page",
   await send(page);
   await made(page);
   await expect(page.getByText("1 จาก 20 คน")).toBeVisible();
+  await page.getByRole("tab", { name: "20:00–22:00" }).click();
   await expect(page.getByText("1 จาก 40 คน")).toBeVisible();
   const [g] = await groupsOf(me);
   expect(g).toMatchObject({ skill_level: "กลาง", fee: 150, contact: "LINE: secret-contact" });
@@ -208,7 +209,7 @@ test("AC-GS-003-7: a period ends when the court closes at the latest, also at 24
   await page.getByLabel("เวลาจบ").selectOption("24:00");
   await send(page);
   await made(page);
-  await expect(page.getByText("19:00–24:00")).toBeVisible();
+  await expect(page.locator(".group-page").getByText("19:00–24:00 น.")).toBeVisible();
   expect((await groupsOf(me))[0].periods[0].ends).toBe("24:00:00");
 });
 

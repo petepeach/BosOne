@@ -1,50 +1,49 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Note } from "@/components/account-page";
 import { CannotOpen } from "@/components/cannot-open";
-import { FormHeader } from "@/components/groups/form-header";
+import { CopyLink } from "@/components/groups/copy-link";
+import { GroupTop } from "@/components/groups/group-top";
+import { ManagePeople } from "@/components/groups/people-list";
 import { ReloadOnReturn } from "@/components/reload-on-return";
-import { getGroup, isId } from "@/lib/server/groups";
+import { waiting } from "@/lib/group-view";
+import { getGroupDetails } from "@/lib/server/group-views";
 import { requireMember } from "@/lib/server/member";
-import { formatThaiDay } from "@/lib/thai-date";
 
 export const metadata: Metadata = { title: "จัดการก๊วน" };
 
-/** Shows the new group to its organizer. The list of people and the buttons come in their own tickets. */
+/** The people in a group, for its organizer. Once every period has started there is nothing left to do, only to read. */
 export default async function ManageGroupPage({ params, searchParams }: PageProps<"/groups/[id]/manage">) {
   const { id } = await params;
   const member = await requireMember(`/groups/${encodeURIComponent(id)}/manage`);
-  const group = isId(id) ? await getGroup(id) : null;
-  if (!group) return <CannotOpen reason="not-found" />;
-  if (group.organizerId !== member.id) return <CannotOpen reason="organizer-only" groupHref={`/groups/${id}`} />;
+  const details = await getGroupDetails(id, member.id);
+  if (!details) return <CannotOpen reason="not-found" />;
+  if (!details.canManage || !details.inside) return <CannotOpen reason="organizer-only" groupHref={`/groups/${id}`} />;
+  const { group, inside } = details;
   const { created } = await searchParams;
   return (
     <>
       <ReloadOnReturn />
-      <FormHeader title="จัดการก๊วน" back={`/groups/${id}`}>
-        {group.name}
-      </FormHeader>
-      <div className="wrap content group-made">
-        {created === "1" && <Note good>สร้างก๊วนแล้ว</Note>}
-        {created === "before" && <Note>ก๊วนนี้สร้างไปแล้วก่อนที่คุณแก้ข้อมูล และมีคนเข้าร่วมแล้ว ข้อมูลที่แก้จึงยังไม่ถูกบันทึก</Note>}
-        <div className="card">
-          <h2>{formatThaiDay(group.date)}</h2>
-          <p>
-            {group.court.name} เขต{group.court.district}
-          </p>
-          <ul>
-            {group.periods.map((p) => (
-              <li key={p.id}>
-                <b>
-                  {p.starts.slice(0, 5)}–{p.ends.slice(0, 5)} น.
-                </b>
-                <span>{p.courts} คอร์ท</span>
-                <span>
-                  {p.people[0].count} จาก {p.capacity} คน
-                </span>
-              </li>
-            ))}
-          </ul>
+      <GroupTop group={group} back="/my-groups?tab=organized" court />
+      <div className="wrap content group-page">
+        <div>
+          {created === "1" && <Note good>สร้างก๊วนแล้ว</Note>}
+          {created === "before" && <Note>ก๊วนนี้สร้างไปแล้วก่อนที่คุณแก้ข้อมูล และมีคนเข้าร่วมแล้ว ข้อมูลที่แก้จึงยังไม่ถูกบันทึก</Note>}
+          <ManagePeople periods={group.periods} people={inside.people} />
         </div>
+        {waiting(group).length > 0 && (
+          <div>
+            <section className="card">
+              <h2>ดูแลก๊วน</h2>
+              <div className="group-tools">
+                <Link href={`/groups/${id}`} prefetch={false} className="button">
+                  ดูหน้าก๊วน
+                </Link>
+                <CopyLink groupId={id} />
+              </div>
+            </section>
+          </div>
+        )}
       </div>
     </>
   );
