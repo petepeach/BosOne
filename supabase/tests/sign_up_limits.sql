@@ -18,14 +18,16 @@ select pg_temp.sign_up(name) from t;
 update auth.users u set email_confirmed_at = now() from t where t.confirmed and u.email = t.name || '@example.com';
 update public.usernames n set created_at = now() - t.hours * interval '1 hour' from t where n.username = t.name;
 -- Someone who came another way, long ago, and has no confirmed email
-insert into auth.users (id, email, created_at) values (gen_random_uuid(), 'other@example.com', now() - interval '1 year');
+insert into auth.users (id, raw_app_meta_data, raw_user_meta_data, created_at)
+values (gen_random_uuid(), '{"provider":"custom:line"}', '{"name":"other"}', now() - interval '1 year');
 
 select public.delete_unconfirmed(24);
 select results_eq($$select username from public.usernames where username in (select name from t) order by 1$$,
   $$values ('confirmed_old'), ('waiting_new')$$, 'only the old account that never confirmed is removed');
 select results_eq(
-  $$select email::text from auth.users where email in (select name || '@example.com' from t) or email = 'other@example.com' order by 1$$,
-  $$values ('confirmed_old@example.com'), ('other@example.com'), ('waiting_new@example.com')$$,
+  $$select coalesce(email, raw_user_meta_data ->> 'name')::text from auth.users
+    where email in (select name || '@example.com' from t) or raw_user_meta_data ->> 'name' = 'other' order by 1$$,
+  $$values ('confirmed_old@example.com'), ('other'), ('waiting_new@example.com')$$,
   'confirmed accounts and accounts made in another way stay');
 select is((select count(*)::int from public.profiles p join auth.users u on u.id = p.id where u.email = 'confirmed_old@example.com'), 1,
   'the confirmed account keeps its profile');

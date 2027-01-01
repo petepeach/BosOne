@@ -20,6 +20,26 @@
 .auth-box form .button { margin-top: 20px; }
 .auth-box .forgot { justify-self: end; margin-top: 3px; }
 
+/* Log in with LINE or Google */
+.ways { display: grid; gap: 10px; }
+.ways .center { text-wrap: balance; }
+.way {
+  position: relative; display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 8px 60px;
+  border-radius: 99px; font-weight: 600; text-decoration: none; text-align: center; user-select: none;
+  transition: transform 0.35s var(--ease);
+}
+.way:focus-visible { border-radius: 99px; }
+.way:active { transform: scale(0.96); }
+.way img { position: absolute; top: 50%; translate: 0 -50%; }
+.way.line { background: #06c755; color: #fff; }
+.way.line img { left: 8px; }
+.way.line::before { content: ""; position: absolute; left: 58px; top: 0; bottom: 0; width: 1px; background: #00000014; }
+.way.line:active { background: #048b3b; }
+.way.google { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
+.way.google img { left: 20px; }
+.or { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
 .back {
   justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 46px;
   padding: 0 18px 0 10px; margin-left: -4px; border-radius: 99px; font-weight: 600;
@@ -102,10 +122,12 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .field input:hover { border-color: var(--blue); }
+  .way.line:hover:not(:active) { background: #05b34c; }
+  .way.google:hover { background: #f2f2f2; }
   .row:hover { border-color: var(--blue); }
   .text-link:hover { text-decoration-thickness: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .back { transition: none; }
-  .back:active { transform: none; }
+  .back, .way { transition: none; }
+  .back:active, .way:active { transform: none; }
 }
