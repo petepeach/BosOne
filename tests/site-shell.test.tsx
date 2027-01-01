@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SiteShell } from "@/components/site-shell";
+import { SiteShell, TopBar } from "@/components/site-shell";
 import { MENU } from "@/lib/menu";
 
 let pathname = "/courts";
@@ -63,11 +63,16 @@ describe("menu", () => {
     }
   });
 
-  it("uses only the top bar on the home page, and Escape closes it", () => {
+  it("leaves the home page to its own layout", () => {
     pathname = "/";
-    render(<SiteShell items={allReady}>page</SiteShell>);
-    expect(screen.getAllByRole("navigation")).toHaveLength(1);
-    expect(linksOf(screen.getByRole("navigation"))).toEqual(FOUR);
+    render(<SiteShell>page</SiteShell>);
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.getByText("page")).toBeTruthy();
+  });
+
+  it("has a top bar with the same links and its own word for the account, and Escape closes it", () => {
+    render(<TopBar items={allReady} account="เข้าสู่ระบบ" />);
+    expect(linksOf(screen.getByRole("navigation"))).toEqual([...FOUR.slice(0, 3), ["เข้าสู่ระบบ", "/account"]]);
     fireEvent.click(screen.getByRole("button", { name: "เปิดเมนู" }));
     const close = screen.getByRole("button", { name: "ปิดเมนู" });
     expect(close.getAttribute("aria-expanded")).toBe("true");

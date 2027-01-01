@@ -6,6 +6,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { MENU, readyItems, type MenuItem } from "@/lib/menu";
 import { Brand } from "./brand";
 import { Icon } from "./icons";
+import { useEarlyPress } from "./use-early-press";
 
 type MenuProps = { items: MenuItem[]; pathname: string };
 
@@ -31,9 +32,13 @@ function MenuLinks({ items, pathname }: MenuProps) {
   ));
 }
 
-/** The home page has a floating bar on top. On a phone its links open from a button. */
-function TopBar({ items }: { items: MenuItem[] }) {
+/**
+ * The home page has a floating bar on top. On a phone its links open from a button.
+ * `account` is the word on the last link, because only this menu tells guests to log in.
+ */
+export function TopBar({ items = MENU, account }: { items?: MenuItem[]; account: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const early = useEarlyPress();
   return (
     <header
       className="topbar glass"
@@ -42,6 +47,7 @@ function TopBar({ items }: { items: MenuItem[] }) {
     >
       <Brand />
       <button
+        {...early}
         type="button"
         className="burger"
         aria-expanded={open}
@@ -52,9 +58,9 @@ function TopBar({ items }: { items: MenuItem[] }) {
         <Icon name={open ? "close" : "menu"} />
       </button>
       <nav id="home-menu" aria-label="เมนูหลัก">
-        {items.map((item) => (
+        {readyItems(items).map((item) => (
           <Link key={item.href} href={item.href}>
-            {item.label}
+            {item.href === "/account" ? account : item.label}
           </Link>
         ))}
       </nav>
@@ -62,19 +68,12 @@ function TopBar({ items }: { items: MenuItem[] }) {
   );
 }
 
-/** The menu around every page: left on a computer, at the bottom on a phone, on top of the home page. */
+/** The menu around every page but the home page: left on a computer, at the bottom on a phone. */
 export function SiteShell({ children, items = MENU }: { children: ReactNode; items?: MenuItem[] }) {
   const pathname = usePathname();
   const ready = readyItems(items);
 
-  if (pathname === "/") {
-    return (
-      <>
-        <TopBar items={ready} />
-        <main>{children}</main>
-      </>
-    );
-  }
+  if (pathname === "/") return children; // it brings its own, see app/(home)/layout.tsx
 
   return (
     <>
