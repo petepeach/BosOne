@@ -127,8 +127,8 @@ test("AC-GS-013-1, 013-3 and 013-4: everyone in each period, at the first one th
   await expect(page.getByRole("heading", { name: "คนในก๊วน 8 คน" })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
   await page.getByRole("button", { name: "ดูทั้งหมด 8 คน" }).click();
-  await expect(names(page)).toHaveText([/คนจัดคุณ \(คนจัดก๊วน\)/, ...Array.from({ length: 7 }, (_, i) => new RegExp(`คนที่ ${i + 1}$`))]);
-  await expect(page.getByText(/นำออก/)).toHaveCount(0);
+  await expect(names(page)).toHaveText([/คนจัดคุณ \(คนจัดก๊วน\)/, ...Array.from({ length: 7 }, (_, i) => new RegExp(`คนที่ ${i + 1}นำออก$`))]); // the organizer has no button
+  await expect(page.getByText("นำออกแล้ว")).toHaveCount(0);
   await expect(menu(page).getByRole("link", { name: "ก๊วนของฉัน" })).toHaveAttribute("aria-current", "page");
 
   // The first period has ended, the second is running, the third is still to come

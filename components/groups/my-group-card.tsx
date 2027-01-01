@@ -16,8 +16,8 @@ export function MyGroupCard({ group, href, lines }: { group: GroupView; href: st
       <div>
         <h3>{group.name}</h3>
         <p>{group.court.name}</p>
-        {lines.map(({ id, time, text, over }) => (
-          <p key={id} className={over ? "my-period over" : "my-period"}>
+        {lines.map(({ id, time, text, over, removed }) => (
+          <p key={id} className={removed ? "my-period removed" : over ? "my-period over" : "my-period"}>
             <span>{time} น.</span> <b>{text}</b>
           </p>
         ))}

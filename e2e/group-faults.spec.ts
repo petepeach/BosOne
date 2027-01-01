@@ -8,7 +8,7 @@ const FAILED = "โหลดข้อมูลไม่สำเร็จ";
 const group = (n: number, [people, capacity]: [number, number], extra: object = {}) => ({
   id: `00000000-0000-4000-8000-00000000000${n}`, name: `ก๊วนทดสอบ ${n}`, organizerId: "someone", date: addDays(thaiToday(), n),
   skill: null, fee: null, court: { id: 1, name: "สนามทดสอบ", district: "บางนา", address: "1 ถ.ทดสอบ", hidden: false },
-  periods: [{ id: `p${n}`, starts: "19:00:00", ends: "24:00:00", courts: 2, capacity, people: [{ count: people }], mine: [] }], ...extra,
+  periods: [{ id: `p${n}`, starts: "19:00:00", ends: "24:00:00", courts: 2, capacity, people: [{ count: people }], mine: [], removed: [] }], ...extra,
 });
 
 test("AC-GS-006-4: no groups at all", async ({ page, app }) => {

@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import type { GroupErrors, GroupInput } from "@/lib/group-rules";
 import { JOIN_FAILED, LEAVE_FAILED, refusedText } from "@/lib/join-rules";
+import { checkGuest, type ManageResult } from "@/lib/manage-rules";
 import { loginPath } from "@/lib/return-to";
-import { createGroup, isId, joinGroup, leaveGroup } from "@/lib/server/groups";
+import { mayManage } from "@/lib/server/group-views";
+import { addBack, addGuest, createGroup, isId, joinGroup, leaveGroup, removePerson } from "@/lib/server/groups";
 import { getMember } from "@/lib/server/member";
 
 export type CreateResult = {
@@ -79,4 +81,54 @@ export async function leaveGroupAction(groupId: string, periodId: string | null)
     console.error("Leaving a group failed:", (error as Error).message);
     return { message: LEAVE_FAILED };
   }
+}
+
+function refreshManage(groupId: string) {
+  revalidatePath(`/groups/${groupId}/manage`);
+  refresh(groupId);
+}
+
+/** Runs a change to the people of a group, for someone who may make it. `ids` must all be ids. */
+async function manage(groupId: string, ids: unknown[], change: () => Promise<ManageResult>): Promise<ManageResult> {
+  try {
+    if (![groupId, ...ids].every(isId)) throw new Error("Bad request");
+    const member = await getMember();
+    if (!member) return { next: loginPath(`/groups/${groupId}/manage`) };
+    if (!(await mayManage(groupId, member.id))) throw new Error("Not allowed");
+    const result = await change();
+    refreshManage(groupId);
+    return result;
+  } catch (error) {
+    const { message } = error as Error;
+    console.error("Changing the people of a group failed:", message);
+    // The periods changed while this page was open. With the new ones, the next press works.
+    if (message === "unknown_period") refreshManage(groupId);
+    return { reason: "failed" };
+  }
+}
+
+/** `guestId` is made by the form, and stays the same when it is sent again. */
+export async function addGuestAction(groupId: string, guestId: string, typed: string, periodIds: string[]): Promise<ManageResult> {
+  if (!Array.isArray(periodIds) || periodIds.length > 50) return { reason: "failed" };
+  return manage(groupId, [guestId, ...periodIds], async () => {
+    const { name, errors } = checkGuest(typed, periodIds);
+    if (errors) return { errors };
+    const refused = await addGuest(groupId, guestId, name, periodIds);
+    return refused.length ? { refused } : {};
+  });
+}
+
+/** `every`: out of every period that has not started, not only the one of this place. */
+export async function removePersonAction(groupId: string, placeId: string, every: boolean): Promise<ManageResult> {
+  return manage(groupId, [placeId], async () => {
+    const answer = await removePerson(groupId, placeId, every === true);
+    return answer === "removed" ? {} : { reason: answer === "organizer" ? "failed" : answer };
+  });
+}
+
+export async function addBackAction(groupId: string, removedId: string, periodId: string): Promise<ManageResult> {
+  return manage(groupId, [removedId, periodId], async () => {
+    const answer = await addBack(groupId, removedId, periodId);
+    return answer === "added" ? {} : { reason: answer };
+  });
 }
