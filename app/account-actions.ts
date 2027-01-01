@@ -14,6 +14,8 @@ export type FormResult<Field extends string = SignupField> = {
   fresh?: boolean;
   /** Login ended while filling in the form: keep what was typed until the person is back. */
   keep?: boolean;
+  /** A question to answer before this can be saved. */
+  confirm?: string;
 };
 
 const log = (what: string, error: unknown) =>

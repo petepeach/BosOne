@@ -9,6 +9,7 @@ const computer = { viewport: { width: 1280, height: 800 } };
 
 export default defineConfig({
   testDir: "e2e",
+  testIgnore: "admin.spec.ts", // has its own settings, see playwright.admin.config.ts
   fullyParallel: true,
   workers: 4,
   use: { baseURL: `http://localhost:${PORT}` },

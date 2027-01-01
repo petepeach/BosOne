@@ -3,7 +3,7 @@ import type { MenuIcon } from "@/lib/menu";
 
 type IconName =
   | MenuIcon
-  | "menu" | "close" | "back" | "down" | "search" | "clock" | "pause" | "play" | "mail" | "eye" | "warn" | "next";
+  | "menu" | "close" | "back" | "down" | "search" | "clock" | "pause" | "play" | "mail" | "eye" | "warn" | "next" | "plus";
 
 const paths: Record<IconName, ReactNode> = {
   pin: (
@@ -49,6 +49,7 @@ const paths: Record<IconName, ReactNode> = {
   play: <path d="M8 5.5v13l10.5-6.5z" />,
   back: <path d="M14.5 5.5L8 12l6.5 6.5" />,
   next: <path d="M9.5 5.5L16 12l-6.5 6.5" />,
+  plus: <path d="M12 5v14M5 12h14" />,
   mail: (
     <>
       <rect x="3" y="5.5" width="18" height="13.5" rx="3" />

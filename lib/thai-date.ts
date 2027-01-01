@@ -30,6 +30,9 @@ export function formatThaiDate(value: DateInput) {
   return `${part.day} ${part.month} ${part.year}`;
 }
 
+/** The day it is now in Thailand, such as 2027-01-09. */
+export const thaiToday = (now = new Date()) => new Date(now.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 /** 18:30 */
 export function formatThaiTime(value: DateInput) {
   const date = toDate(value);

@@ -1,11 +1,11 @@
 /* Search row and district field */
 .search-row { position: relative; z-index: 1; display: flex; gap: 9px; margin-top: 24px; max-width: 600px; }
-.field {
+.district-field {
   flex: 1; min-width: 0; min-height: 56px; padding: 8px 16px; border-radius: 99px;
   display: flex; align-items: center; gap: 12px; text-align: left; font-weight: 600; font-size: 17px; user-select: none;
 }
-.field:focus-visible { border-radius: 99px; }
-.field .icon:last-child { margin-left: auto; }
+.district-field:focus-visible { border-radius: 99px; }
+.district-field .icon:last-child { margin-left: auto; }
 
 /* Court cards */
 .result-title:focus { outline: none; }
@@ -76,7 +76,7 @@
   html:has(.picker[open]) { overflow: hidden; }
 }
 @media (min-width: 821px) {
-  .field { min-height: 60px; padding-inline: 22px; font-size: 18px; }
+  .district-field { min-height: 60px; padding-inline: 22px; font-size: 18px; }
   .court { grid-template-columns: 300px minmax(0, 1fr) minmax(180px, auto); border-radius: 18px; }
   .court-picture { min-height: 190px; border-bottom: 0; border-right: 1px solid var(--line); }
   .court-text { padding: 20px 24px; }

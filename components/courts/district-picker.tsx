@@ -40,7 +40,7 @@ export function DistrictPicker({ district, counts, total, onChoose }: Props) {
 
   return (
     <>
-      <button type="button" className="field glass" aria-haspopup="dialog" onClick={(event) => open(event.currentTarget)}>
+      <button type="button" className="district-field glass" aria-haspopup="dialog" onClick={(event) => open(event.currentTarget)}>
         <Icon name="pin" />
         <span>
           <span className="sr-only">เลือกเขต </span>

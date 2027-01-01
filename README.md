@@ -7,6 +7,7 @@ So far it has:
 - the home page, and the court list with a choice of 50 districts
 - sign up with a username, confirming the email, and a sample privacy policy
 - log in and out with a username, on several devices at once, and an account page
+- pages for Admin to add, change, hide and show courts, at `/admin/courts`
 - the shared base: menu, loading and error states, and the "page not found" page
 
 ## Run it
@@ -36,11 +37,25 @@ npm test
 npm run test:db                                  # rules and permissions inside the database
 npx playwright install chromium webkit firefox   # first time only
 npm run test:e2e
+npm run test:e2e:admin                           # not at the same time as the one above
 ```
 
-The last two need the local database and `.env.local`. The browser tests also need the made-up courts, so run `npm run db:reset` first if you changed them or if the database is older than the newest file in `supabase/migrations/`.
+The last three need the local database and `.env.local`. The browser tests also need the made-up courts, so run `npm run db:reset` first if you changed them or if the database is older than the newest file in `supabase/migrations/`.
 
 `npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next one, where sign up is closed, email does not work and there are no test pages. Tests of slow, failed and empty court lists start their own copies of the app with a pretend database, from 100 ports higher. The app prints "Reading courts failed" during those tests. That is expected.
+
+`npm run test:e2e:admin` tests the Admin pages. It adds courts that everyone sees for a moment, so it would disturb the tests that count the courts. Afterwards its courts stay in the database, hidden.
+
+## Make someone Admin
+
+There is no page for this. The person signs up first. Then run this in the database, with their username:
+
+```sql
+update public.profiles set is_admin = true
+where id = (select user_id from public.usernames where username = 'their_username');
+```
+
+On your computer: `docker exec -it supabase_db_bosone psql -U postgres`. Use `false` to take it back. It works at once, without logging in again.
 
 ## Pages and forms that need login
 
@@ -77,6 +92,7 @@ A hosted Supabase project must also have public sign ups switched off, as in `su
 - `signup`, `verify`, `login`, `account` and `privacy` in `app/(pages)/` the account pages, and `app/account-actions.ts` what their forms call
 - `lib/signup-rules.ts` the rules for each field
 - `lib/signup-limits.ts` when an unconfirmed account is removed, and how many emails an address gets in a day
+- `lib/court-form.ts` the rules for what Admin types about a court, and the one form in which phone numbers and opening hours are kept. The database checks them again
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
 - `lib/server/` code that uses the secret key: accounts, links and emails
 - `lib/server/member.ts` who is logged in, and for how long
