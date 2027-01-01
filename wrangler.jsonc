@@ -10,7 +10,12 @@
   "placement": { "region": "aws:ap-southeast-1" },
   // Settings are typed in at Cloudflare. Without this, every deploy would remove them.
   "keep_vars": true,
-  // Keeps the log on, whatever is chosen at Cloudflare. Without the part of an address after "?": links in emails have their secret there.
-  "observability": { "enabled": true, "redact_query_string": true },
+  // Keeps the log on for what the site writes itself, such as errors, whatever is chosen at Cloudflare. Visits are not logged.
+  // Without the part of an address after "?": links in emails have their secret there.
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
   "send_metrics": false
 }

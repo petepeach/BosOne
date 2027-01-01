@@ -96,7 +96,7 @@ Type the settings into the Worker itself ("Variables and Secrets"), not into the
 
 - Emails go through [Resend](https://resend.com). `SMTP_URL` is `smtp://resend:<API key>@smtp.resend.com:587?requireTLS=true`. The site takes the key out of it and sends over https, because sending to a mail server failed on Cloudflare. Another mail server than `smtp.resend.com` is used directly, and may not work there.
 - `MAIL_FROM` looks like `BOS <no-reply@your-domain>`, without quotation marks around it.
-- When an email cannot be sent, the log of the Worker says why, after "Sending an email failed", "Sending a reset link failed" or "Asking for a new password failed". `wrangler.jsonc` keeps the log on.
+- When an email cannot be sent, the log of the Worker says why, after "Sending an email failed", "Sending a reset link failed" or "Asking for a new password failed". `wrangler.jsonc` keeps the log on for errors, and off for page visits.
 - `npm run cf:build` leaves the settings of `.env.local` out of the Worker. `opennextjs-cloudflare build` alone would put them in, with the secret key. Always use the npm command.
 - OpenNext calls its support for `proxy.ts` experimental. After an update of Next.js or OpenNext, run `npm run test:e2e:cf` before merging.
 - The free plan allows 10 ms of computing for each page. Cloudflare shows the real numbers under the Worker's metrics.
