@@ -1,5 +1,5 @@
-import { createClient } from "@supabase/supabase-js";
 import { sortByName, type Court } from "./courts";
+import { publicClient } from "./server/supabase";
 
 const PAGE = 1000; // the most rows the database sends at once
 const TIMEOUT_MS = 8000;
@@ -9,10 +9,7 @@ const TIMEOUT_MS = 8000;
  * Runs on the server only: the settings have no NEXT_PUBLIC_ prefix, so a browser never gets them.
  */
 export async function getCourts(): Promise<Court[]> {
-  const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key } = process.env;
-  if (!url || !key) throw new Error("Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. See README.md.");
-  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-
+  const db = publicClient();
   const courts: Court[] = [];
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   for (;;) {

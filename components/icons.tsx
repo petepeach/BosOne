@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import type { MenuIcon } from "@/lib/menu";
 
-const paths: Record<MenuIcon | "menu" | "close" | "down" | "search" | "clock" | "pause" | "play" | "near" | "warn", ReactNode> = {
+type IconName =
+  | MenuIcon
+  | "menu" | "close" | "back" | "down" | "search" | "clock" | "pause" | "play" | "near" | "mail" | "eye" | "warn";
+
+const paths: Record<IconName, ReactNode> = {
   pin: (
     <>
       <path d="M12 21.5S5 15 5 9.5a7 7 0 0 1 14 0C19 15 12 21.5 12 21.5Z" />
@@ -48,14 +52,27 @@ const paths: Record<MenuIcon | "menu" | "close" | "down" | "search" | "clock" | 
       <circle cx="12" cy="12" r="1.5" />
     </>
   ),
+  pause: <path d="M9 6v12M15 6v12" />,
+  play: <path d="M8 5.5v13l10.5-6.5z" />,
+  back: <path d="M14.5 5.5L8 12l6.5 6.5" />,
+  mail: (
+    <>
+      <rect x="3" y="5.5" width="18" height="13.5" rx="3" />
+      <path d="M4 8l8 6 8-6" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
   warn: (
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7.5v5.5M12 16.3v.2" />
     </>
   ),
-  pause: <path d="M9 6v12M15 6v12" />,
-  play: <path d="M8 5.5v13l10.5-6.5z" />,
 };
 
 export function Icon({ name }: { name: keyof typeof paths }) {

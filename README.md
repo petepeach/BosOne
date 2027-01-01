@@ -2,23 +2,31 @@
 
 Web app in Thai for finding badminton courts and joining group sessions in Bangkok, on phone and computer. Built with Next.js, TypeScript and Supabase (the database).
 
-So far it has the home page, the court list with a choice of 50 districts, the courts nearest to you, and the shared base: menu, loading and error states, and the "page not found" page.
+So far it has:
+
+- the home page, and the court list with a choice of 50 districts or the courts nearest to you
+- sign up with a username, confirming the email, and a sample privacy policy
+- the shared base: menu, loading and error states, and the "page not found" page
+
+The login page is temporary. Login only checks the password; staying logged in is not built yet.
 
 ## Run it
 
-You need Node.js 22 or later, Docker, and the Supabase CLI (`brew install supabase/tap/supabase`).
+You need Node.js 22 or later, Docker, and the [Supabase CLI](https://supabase.com/docs/guides/local-development) 3 or later. The database and login system run on your computer, with made-up courts. Nothing connects to a hosted project.
 
 ```bash
-npm install
-npm run db:start   # a temporary database in Docker with made-up courts. The first time takes a while and needs about 3 GB of disk
-npm run db:env     # writes its address and key to .env.local, which git ignores
+npm ci
+npm run db:start   # the first time downloads a few images and needs about 3 GB of disk
+npm run db:env     # writes .env.local with the local addresses and test keys
 npm run build
 npm start
 ```
 
-Open http://localhost:3000. While changing code, use `npm run dev` instead of the last two commands.
+Open http://localhost:3000. Emails never leave your computer: read them at the mailbox address that `npm run db:env` prints. While changing code, use `npm run dev` instead of the last two commands. Stop the database with `npm run db:stop`.
 
-The database uses ports 54321 and 54322. `npm run db:reset` empties it and builds it again from `supabase/`. `npm run db:stop` stops only this project's containers.
+To use another port, set it both times: `PORT=3180 npm run db:env`, then `PORT=3180 npm start`. The links in emails use the port from `db:env`.
+
+`npm run db:reset` empties the database and builds it again from `supabase/`.
 
 Browsers give a position only on `localhost` or an `https` address. To try "near me" on a phone, use a preview with `https`.
 
@@ -28,18 +36,34 @@ Browsers give a position only on `localhost` or an `https` address. To try "near
 npm run lint
 npm run typecheck
 npm test
-npm run test:db    # who may read and change courts
+npm run test:db                                  # rules and permissions inside the database
 npx playwright install chromium webkit firefox   # first time only
 npm run test:e2e
 ```
 
-`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It needs the database with its made-up courts, so run `npm run db:reset` first if you changed them. Tests of slow, failed and empty loading start their own copy of the app with a pretend database. The app prints "Reading courts failed" during those tests. That is expected.
+The last two need the local database and `.env.local`. The browser tests also need the made-up courts, so run `npm run db:reset` first if you changed them or if the database is older than the newest file in `supabase/migrations/`.
+
+`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next one, where sign up is closed and email does not work. Tests of slow, failed and empty court lists start their own copies of the app with a pretend database, on ports that are free. The app prints "Reading courts failed" during those tests. That is expected.
+
+## Settings
+
+`npm run db:env` writes all of these for your computer. A hosted site needs its own.
+
+| Name | What it is |
+| --- | --- |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Address and public key of the database |
+| `SUPABASE_SECRET_KEY` | Full access to the database. Server only, never in a browser or in this repository |
+| `SITE_URL` | Address of the site, used for the links in emails |
+| `SMTP_URL`, `MAIL_FROM` | Mail server and sender |
+| `SIGNUP_WITH_DRAFT_POLICY` | `yes` opens sign up while the privacy policy is still a sample. Leave it out on the real site |
+
+A hosted Supabase project must also have public sign ups switched off, as in `supabase/config.jsonc`, so that accounts are only created through our form.
 
 ## Where things are
 
 - `app/` the home page, plus `error.tsx` and `not-found.tsx`, which every page uses
 - `app/(pages)/` every page with the side or bottom menu. They share `loading.tsx`. The folder name is not part of the address
-- `supabase/migrations/` the database tables and who may use them. Add a new file for each change
+- `supabase/migrations/` the database tables and who may use them, and `supabase/tests/` their tests. Add a new file for each change
 - `supabase/seed.sql` made-up courts
 - `lib/court-data.ts` reads the courts. `lib/courts.ts` has the rules, such as which courts the home page recommends
 - `lib/near.ts` distances and asking the browser for the position. The position stays in the browser: never send it to the server or save it
@@ -47,3 +71,6 @@ npm run test:e2e
 - `components/site-shell.tsx` the menu around every page
 - `lib/menu.ts` the menu buttons. Set `ready: true` when a page is finished to show its button
 - `lib/thai-date.ts` dates with the Buddhist year and Thai time. Use it for every date and time
+- `signup`, `verify`, `login` and `privacy` in `app/(pages)/` the account pages, and `app/account-actions.ts` what their forms call
+- `lib/signup-rules.ts` the rules for each field
+- `lib/server/` code that uses the secret key: accounts, links and emails
