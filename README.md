@@ -7,7 +7,7 @@ So far it has:
 - the home page, the court list with a choice of 50 districts or the courts nearest to you, and the page of each court with call and map buttons
 - sign up with a username, confirming the email, and a sample privacy policy
 - log in and out with a username, on several devices at once, and an account page to change your name or delete your account
-- log in with LINE or Google, and choose a name the first time
+- log in with LINE, Google or Facebook, and choose a name the first time
 - a forgotten password replaced through a link in an email
 - pages for Admin to add, change, hide and show courts, at `/admin/courts`
 - creating a group session with one or more time periods, at `/groups/new`
@@ -30,7 +30,7 @@ npm start
 
 Open http://localhost:3000. Emails never leave your computer: read them at the mailbox address that `npm run db:env` prints. While changing code, use `npm run dev` instead of the last two commands. Stop the database with `npm run db:stop`.
 
-To try LINE and Google, also run `npm run db:login` in a second window. It plays both of them on your computer: you make up a person, and can cancel or let it break down. Your browser warns once about its home-made certificate. Run it again after `npm run db:start`. It needs `openssl`.
+To try LINE, Google and Facebook, also run `npm run db:login` in a second window. It plays all of them on your computer: you make up a person, and can cancel or let it break down. Your browser warns once about its home-made certificate. Run it again after `npm run db:start`. It needs `openssl`.
 
 To use another port, set it both times: `PORT=3180 npm run db:env`, then `PORT=3180 npm start`. The links in emails use the port from `db:env`.
 
@@ -52,7 +52,7 @@ npm run test:e2e:admin                           # not at the same time as the o
 
 The last three need the local database and `.env.local`. The browser tests also need the made-up courts, so run `npm run db:reset` first if you changed them or if the database is older than the newest file in `supabase/migrations/`.
 
-`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next two: one where sign up is closed, email does not work, and there are no test pages and no key for the map, and one for the pretend LINE and Google. If `.env.local` is older than this, run `npm run db:env` again. The map uses a made-up key, and the tests never call Google. Tests of slow, failed and empty lists of courts and groups start their own copies of the app with a pretend database, on ports that are free. The app prints "Reading courts failed" during those tests. That is expected.
+`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next three: one where sign up is closed, email does not work, and there are no test pages and no key for the map, and two for the pretend LINE, Google and Facebook. If `.env.local` is older than this, run `npm run db:env` again. The map uses a made-up key, and the tests never call Google. Tests of slow, failed and empty lists of courts and groups start their own copies of the app with a pretend database, on ports that are free. The app prints "Reading courts failed" during those tests. That is expected.
 
 `npm run test:e2e:admin` tests the Admin pages. It adds courts that everyone sees for a moment, so it would disturb the tests that count the courts. Afterwards its courts stay in the database, hidden.
 
@@ -84,17 +84,32 @@ On your computer: `docker exec -it supabase_db_bosone psql -U postgres`. Use `fa
 | `SITE_URL` | Address of the site, used for the links in emails |
 | `SMTP_URL`, `MAIL_FROM` | Mail server and sender |
 | `SIGNUP_WITH_DRAFT_POLICY` | `yes` opens sign up while the privacy policy is still a sample. Leave it out on the real site |
-| `LOGIN_WITH` | The other ways to log in that are ready: `line`, `google` or `line,google`. Their buttons also wait until sign up is open |
+| `LOGIN_WITH` | The other ways to log in that are ready: `line`, `google` and `facebook`, with commas between them. Only these get a button. Their buttons also wait until sign up is open |
+| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | The app at Meta, needed when `LOGIN_WITH` names `facebook`. With these our server refuses a key that Facebook gave to another app. Server only, never in a browser or in this repository |
+| `FACEBOOK_GRAPH_URL` | Only on your computer: where the pretend Facebook answers. Leave it out on a hosted site |
 | `TEST_PAGES` | `yes` opens `/demo-form`, a temporary form for testing what happens when login ends. Leave it out on the real site |
 | `GOOGLE_MAPS_EMBED_KEY` | Key of the Google Maps Embed API, for the map in a window on a court's page. Without it the map opens in a new tab. Visitors can see this key, so limit it in Google Cloud to this one API and to the address of the site. Never put it in this repository |
 
-### LINE and Google on a hosted site
+### LINE, Google and Facebook on a hosted site
 
 Set this up in the Supabase project, after its migrations have run:
 
 1. Add custom providers named exactly `custom:line` and `custom:google`, with the scopes `openid profile` and "allow users without an email". **Never ask for `email`, and do not use the built-in Google provider:** Supabase joins accounts that have the same email, and here each way to log in is its own account. The database refuses a login that brings an email.
 2. Set the site URL to `<SITE_URL>/login/back`, and allow the same address as a redirect URL.
-3. Switch public sign ups on. LINE and Google need it. The database refuses every account that is not made through our form, LINE or Google, so do this only after the migrations.
+3. Switch public sign ups on. LINE, Google and Facebook need it. The database refuses every account that is not made through our form or one of them, so do this only after the migrations.
+
+Facebook needs other values than LINE and Google. Its provider is an OAuth2 one (manual configuration), named exactly `custom:facebook`:
+
+| Field | Value |
+| --- | --- |
+| Authorization URL | `https://www.facebook.com/v27.0/dialog/oauth` |
+| Token URL | `https://graph.facebook.com/v27.0/oauth/access_token` |
+| UserInfo URL | `<SITE_URL>/login/facebook/person`. Supabase cannot read the answer of Facebook itself, so our site translates it. Supabase must be able to open this address, so it cannot be behind a password |
+| Scopes | `public_profile` only, never `email` |
+| Allow users without an email | on |
+| PKCE | off. Meta describes it only for its OpenID login, which Supabase cannot use |
+
+In the Facebook app, add the callback URL that Supabase shows as a valid OAuth redirect URI, and leave "Require App Secret" off. Give the site the same app ID and secret as Supabase, see Settings. Put `facebook` in `LOGIN_WITH` only when Meta allows everyone to log in, not just the people with a role in the app. Before that, add Facebook's own logo to the button in `app/(pages)/login/page.tsx`: download it from Meta, because its rules do not allow drawing it again.
 
 ## Where things are
 
@@ -119,7 +134,7 @@ Set this up in the Supabase project, after its migrations have run:
 - `lib/group-view.ts` what a page shows of a group: places left, and whether a period is open, full, started or past
 - `lib/join-rules.ts` what a person can do with the periods of a group, and the words for it. The database function `join_group` decides who gets the last place. Anything that changes the people, places or times of a group must lock its row in `groups` first, like `join_group` does
 - `lib/server/group-views.ts` reads groups for a page. `accessTo` is the one place that decides who sees a group, its names and its contact
-- `lib/outside-login.ts` and `lib/server/outside.ts` log in with LINE and Google. `scripts/pretend-login.mjs` plays them on your computer
+- `lib/outside-login.ts` and `lib/server/outside.ts` log in with LINE, Google and Facebook. `scripts/pretend-login.mjs` plays them on your computer
 - `lib/server/reset.ts` the links for a new password. It answers the same for every email address
 - `lib/server/` code that uses the secret key: accounts, login, groups, links and emails
 - `lib/server/member.ts` who is logged in, and for how long

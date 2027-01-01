@@ -12,9 +12,10 @@ test("knows the browser inside the LINE app", () => {
 
 test("only the ways in the setting are on, always in the same order", () => {
   expect(waysFrom("google, line")).toEqual(["line", "google"]);
+  expect(waysFrom("facebook,google,line")).toEqual(["line", "google", "facebook"]);
   expect(waysFrom("line")).toEqual(["line"]);
-  for (const nothing of [undefined, "", "facebook", "LINE"]) expect(waysFrom(nothing)).toEqual([]);
-  for (const wrong of ["facebook", "toString", "", undefined]) expect(isWay(wrong)).toBe(false);
+  for (const nothing of [undefined, "", "made-up", "LINE", "Facebook"]) expect(waysFrom(nothing)).toEqual([]);
+  for (const wrong of ["made-up", "toString", "", undefined]) expect(isWay(wrong)).toBe(false);
 });
 
 test("a failed login keeps the way back, and only inside this site", () => {

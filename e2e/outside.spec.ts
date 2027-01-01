@@ -1,6 +1,7 @@
-// Log in with LINE and Google, played by scripts/pretend-login.mjs behind the real login service of Supabase.
+// Log in with LINE, Google and Facebook, played by scripts/pretend-login.mjs behind the real login service of Supabase.
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { startApp } from "./faulty-app";
 import { makeGroup, members } from "./group-data";
 import { menu, pageWidth, tooSmall } from "./helpers";
 import { BROKEN, accounts, db, field, heading, invalid, links, logIn, member, otherBrowser, person, signUp } from "./people";
@@ -11,13 +12,14 @@ const IN_LINE = "ถ้าจะใช้ Google หรือ Facebook ให้
 const LINE_APP = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/15.2.0";
 const NAME_PAGE = /^ให้คนในก๊วน\s*เรียกคุณว่าอะไร$/;
 
-type Way = "LINE" | "Google";
+const ALL = ["LINE", "Google", "Facebook"] as const;
+type Way = (typeof ALL)[number];
 type Outsider = { sub: string; name?: string; email?: string };
 const outsider = (extra: Partial<Outsider> = {}): Outsider => ({ sub: randomUUID(), name: "Mind Demo", ...extra });
 const way = (page: Page, name: Way) => page.getByRole("link", { name: `เข้าสู่ระบบด้วย ${name}` });
 const save = (page: Page) => page.getByRole("button", { name: "บันทึกและไปต่อ" }).click();
 
-/** Presses the button on the login page that is open, and answers on the page of LINE or Google. */
+/** Presses the button on the login page that is open, and answers on the page of LINE, Google or Facebook. */
 async function use(page: Page, name: Way, who: Outsider, answer = "Allow") {
   await way(page, name).click();
   await expect(heading(page, `Pretend ${name}`)).toBeVisible();
@@ -33,7 +35,7 @@ async function made(who: Outsider) {
   return data.users.filter((user) => user.user_metadata.sub === who.sub);
 }
 
-for (const name of ["LINE", "Google"] as const) {
+for (const name of ALL) {
   test(`${name}: the first time asks for a name, the next time returns straight to the page`, async ({ page, browser }) => {
     const who = outsider();
     await page.goto("/account");
@@ -52,10 +54,11 @@ for (const name of ["LINE", "Google"] as const) {
     await expect(page.locator(".method")).toHaveText(`วิธี login${name}`);
     await expect(page.getByText("Mind Demo")).toHaveCount(0);
 
-    // Another device, and the name at LINE or Google has changed: the same account, with the name chosen here.
+    // Another device, and the name over there has changed: the same account, with the name chosen here.
     const other = await otherBrowser(browser);
     await other.goto("/login?next=/account");
     await use(other, name, { ...who, name: "Changed" });
+    // Without what Facebook adds to the address.
     await expect(other).toHaveURL("/account");
     await expect(other.getByText("มายด์")).toBeVisible();
     await other.context().close();
@@ -113,11 +116,13 @@ for (const name of ["LINE", "Google"] as const) {
 test("cancelling or a breakdown returns to login with a message, without an account", async ({ page }) => {
   const who = outsider();
   await page.goto("/account");
-  for (const answer of ["Cancel", "Break down"]) {
-    await use(page, "LINE", who, answer);
-    await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
-    await expect(page.locator(".note")).toHaveText(FAILED);
-    await expect(page.getByText("เข้าสู่ระบบเพื่อดูบัญชีของคุณ")).toBeVisible();
+  for (const name of ["LINE", "Facebook"] as const) {
+    for (const answer of ["Cancel", "Break down"]) {
+      await use(page, name, who, answer);
+      await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
+      await expect(page.locator(".note")).toHaveText(FAILED);
+      await expect(page.getByText("เข้าสู่ระบบเพื่อดูบัญชีของคุณ")).toBeVisible();
+    }
   }
   expect(await made(who)).toEqual([]);
   // Trying again still leads to the page.
@@ -175,15 +180,15 @@ test("Google first, then signing up with a username and the same email makes a s
   await wrong.context().close();
 });
 
-test("LINE and Google are two accounts, also for the same person", async ({ page }) => {
+test("LINE, Google and Facebook are three accounts, also for the same person", async ({ page }) => {
   const who = outsider();
-  for (const name of ["LINE", "Google"] as const) {
+  for (const name of ALL) {
     await page.context().clearCookies();
     await page.goto("/login");
     await use(page, name, who);
     await expect(heading(page, NAME_PAGE)).toBeVisible();
   }
-  expect(await made(who)).toHaveLength(2);
+  expect(await made(who)).toHaveLength(3);
 });
 
 test("the name is needed, has at most 30 characters, and may be missing at LINE", async ({ page }) => {
@@ -319,7 +324,7 @@ test("a name chosen in another browser counts here too", async ({ page, browser 
   await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
 });
 
-for (const name of ["LINE", "Google"] as const) {
+for (const name of ALL) {
   test(`${name}: an account can change its name and be deleted, and the next login starts over`, async ({ page, browser }) => {
     const who = outsider();
     await page.goto("/login?next=/account");
@@ -383,8 +388,10 @@ test("inside the LINE app only the LINE button works", async ({ browser }) => {
   await expect(way(page, "Google")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Facebook/ })).toHaveCount(0);
   await expect(page.getByText(IN_LINE)).toBeVisible();
-  await page.goto("/login/with/google"); // the address still exists
-  await expect(page.locator(".note")).toHaveText(FAILED);
+  for (const hidden of ["google", "facebook"]) {
+    await page.goto(`/login/with/${hidden}`); // the address still exists
+    await expect(page.locator(".note")).toHaveText(FAILED);
+  }
   await page.goto("/login?next=/account");
   await use(page, "LINE", outsider());
   await save(page);
@@ -394,6 +401,7 @@ test("inside the LINE app only the LINE button works", async ({ browser }) => {
   const normal = await otherBrowser(browser);
   await normal.goto("/login");
   await expect(way(normal, "Google")).toBeVisible();
+  await expect(way(normal, "Facebook")).toBeVisible();
   await expect(normal.getByText(IN_LINE)).toHaveCount(0);
   await normal.context().close();
 });
@@ -421,11 +429,108 @@ test("a link made by someone else logs nobody in, and never leads to another sit
   await page.getByRole("button", { name: "Allow" }).click();
   await save(page);
   await expect(page).toHaveURL("/");
-  await page.goto("/login/with/facebook");
+  await page.goto("/login/with/made-up");
   await expect(page).toHaveURL("/"); // refused, and this person is already logged in
 });
 
-test("while sign up is closed there are no LINE and Google buttons", async ({ page }) => {
+test("Facebook never brings an email, so it stays apart from a username account with the same one", async ({ page }) => {
+  const first = await member();
+  const who = outsider({ name: "คนเดียวกัน", email: first.email });
+  await page.goto("/login?next=/account");
+  await use(page, "Facebook", who);
+  await save(page);
+  await expect(page.getByText("คนเดียวกัน")).toBeVisible();
+  const [account] = await made(who);
+  expect(account.id).not.toBe(first.id);
+  expect(JSON.stringify(account)).not.toContain(first.email);
+  expect(Object.keys(account.user_metadata).filter((key) => /email$|picture|avatar/.test(key))).toEqual([]);
+});
+
+let stopApp = (): unknown => undefined;
+test.afterEach(() => {
+  stopApp();
+  stopApp = () => undefined;
+});
+test("Facebook that does not answer well logs nobody in and makes no account", async ({ page }) => {
+  test.slow(); // one of them never answers
+  const failed = async () => {
+    await expect(page.locator(".note")).toHaveText(FAILED, { timeout: 15_000 });
+    expect((await page.context().cookies()).some((cookie) => cookie.name === "bos_session")).toBe(false);
+  };
+  for (const sub of ["no-id", "silent"]) {
+    await page.goto("/login");
+    await use(page, "Facebook", outsider({ sub }));
+    await failed();
+    expect(await made({ sub })).toEqual([]);
+  }
+  // A key that Facebook gave to another app
+  const who = outsider();
+  await page.goto("/login");
+  await way(page, "Facebook").click();
+  await page.locator("[name=app]").evaluate((input: HTMLInputElement) => (input.value = "Facebook of another app"));
+  await page.getByLabel("Account").fill(who.sub);
+  await page.getByRole("button", { name: "Allow" }).click();
+  await failed();
+  expect(await made(who)).toEqual([]);
+});
+
+test("the address that Supabase asks about people from Facebook only answers a good key of our own app", async () => {
+  const app = await startApp({});
+  stopApp = app.stop;
+  const ask = (authorization?: string) => fetch(`${app.url}/login/facebook/person`, { headers: authorization ? { authorization } : {} });
+  const key = (extra: object) => Buffer.from(JSON.stringify({ id: "person-9", name: "Secret Name", email: "secret@example.com", app: "Facebook", ...extra })).toString("base64url");
+  const keys = { good: key({}), expired: key({ expired: true }), other: key({ app: "Facebook of another app" }), silent: key({ id: "silent" }), wrong: "made-up-key" };
+
+  const good = await ask(`Bearer ${keys.good}`);
+  expect(good.status).toBe(200);
+  expect(await good.json()).toEqual({ sub: "person-9", name: "Secret Name" });
+  expect(good.headers.get("cache-control")).toBe("no-store");
+  for (const none of [undefined, "Basic eDp5", "Bearer", "Bearer a b"]) expect((await ask(none)).status, none).toBe(401);
+  for (const bad of [keys.expired, keys.other, keys.silent, keys.wrong]) {
+    const answer = await ask(`Bearer ${bad}`);
+    expect(answer.status).toBe(502);
+    expect(await answer.text()).toBe("");
+  }
+  expect(app.log()).toContain("Login with Facebook refused");
+  for (const secret of [...Object.values(keys), "Secret Name", "person-9", "pretend"]) expect(app.log()).not.toContain(secret);
+});
+
+test("without the settings of the Facebook app nobody gets in, also when Facebook cannot be reached", async () => {
+  for (const [name, value] of [["FACEBOOK_APP_ID", ""], ["FACEBOOK_APP_SECRET", ""], ["FACEBOOK_GRAPH_URL", "http://127.0.0.1:9"]]) {
+    const app = await startApp({ [name]: value });
+    stopApp = app.stop;
+    const key = Buffer.from(JSON.stringify({ id: "person-9", app: "Facebook" })).toString("base64url");
+    const answer = await fetch(`${app.url}/login/facebook/person`, { headers: { authorization: `Bearer ${key}` } });
+    expect(answer.status).toBe(502);
+    expect(await answer.text()).toBe("");
+    expect(app.log()).not.toContain(key);
+    app.stop();
+  }
+});
+
+test("while Facebook is not ready its button is hidden and every other way works", async ({ browser }) => {
+  const app = await startApp({ LOGIN_WITH: "line,google" });
+  stopApp = app.stop;
+  const context = await browser.newContext({ baseURL: app.url, ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  for (const name of ["LINE", "Google"] as const) {
+    await page.goto("/login?next=/account");
+    await expect(page.getByRole("link", { name: /Facebook/ })).toHaveCount(0);
+    await use(page, name, outsider());
+    await save(page);
+    await expect(page).toHaveURL("/account");
+    await context.clearCookies();
+  }
+  await page.goto("/login/with/facebook");
+  await expect(page.locator(".note")).toHaveText(FAILED);
+  expect((await page.request.get("/login/facebook/person", { headers: { authorization: "Bearer x" } })).status()).toBe(404);
+  const who = await member();
+  await logIn(page, who.username, who.password);
+  await expect(page).toHaveURL("/");
+  await context.close();
+});
+
+test("while sign up is closed there are no buttons for LINE, Google or Facebook", async ({ page }) => {
   await page.goto(`${BROKEN}/login`);
   await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
   await expect(page.getByText(SEPARATE)).toBeVisible();
