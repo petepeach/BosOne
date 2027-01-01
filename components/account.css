@@ -63,6 +63,8 @@
 }
 .field :is(input, select):focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 14px; }
 .field :is(input, select)[aria-invalid="true"] { border-color: #a3262f; }
+/* Off until the script of the page is ready. A form that is switched off as a whole keeps its own look. */
+.field input[disabled] { background: var(--bone); cursor: default; }
 .field small { display: block; margin-top: 5px; font-size: 15px; line-height: 1.45; color: var(--soft); }
 .field .error { display: flex; gap: 8px; margin-top: 6px; font-weight: 600; color: #a3262f; }
 .field input::placeholder { color: #64768e; opacity: 1; }
