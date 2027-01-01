@@ -16,6 +16,7 @@ export default async function ManageGroupPage({ params, searchParams }: PageProp
   const group = isId(id) ? await getGroup(id) : null;
   if (!group) return <CannotOpen reason="not-found" />;
   if (group.organizerId !== member.id) return <CannotOpen reason="organizer-only" groupHref={`/groups/${id}`} />;
+  const { created } = await searchParams;
   return (
     <>
       <ReloadOnReturn />
@@ -23,7 +24,8 @@ export default async function ManageGroupPage({ params, searchParams }: PageProp
         {group.name}
       </FormHeader>
       <div className="wrap content group-made">
-        {(await searchParams).created && <Note good>สร้างก๊วนแล้ว</Note>}
+        {created === "1" && <Note good>สร้างก๊วนแล้ว</Note>}
+        {created === "before" && <Note>ก๊วนนี้สร้างไปแล้วก่อนที่คุณแก้ข้อมูล และมีคนเข้าร่วมแล้ว ข้อมูลที่แก้จึงยังไม่ถูกบันทึก</Note>}
         <div className="card">
           <h2>{formatThaiDay(group.date)}</h2>
           <p>

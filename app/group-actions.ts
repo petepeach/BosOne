@@ -19,7 +19,7 @@ export async function createGroupAction(requestId: string, input: GroupInput): P
     const member = await getMember();
     if (!member) return { next: loginPath("/groups/new", "create"), keep: true };
     const made = await createGroup(member.id, requestId, input);
-    return "id" in made ? { next: `/groups/${made.id}/manage?created=1` } : { errors: made.errors };
+    return "id" in made ? { next: `/groups/${made.id}/manage?created=${made.unchanged ? "before" : "1"}` } : { errors: made.errors };
   } catch (error) {
     console.error("Creating a group failed:", (error as Error).message);
     return { message: "สร้างก๊วนไม่สำเร็จ ลองอีกครั้ง" };

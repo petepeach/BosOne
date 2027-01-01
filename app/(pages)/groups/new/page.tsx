@@ -13,7 +13,10 @@ export const metadata: Metadata = { title: "สร้างก๊วน" };
 /** /groups/new?court=12 chooses that court in the form. */
 export default async function NewGroupPage({ searchParams }: PageProps<"/groups/new">) {
   const { court } = await searchParams;
-  await requireMember(typeof court === "string" ? `/groups/new?court=${encodeURIComponent(court)}` : "/groups/new", "create");
+  const member = await requireMember(
+    typeof court === "string" ? `/groups/new?court=${encodeURIComponent(court)}` : "/groups/new",
+    "create",
+  );
   const courts = await getCourts();
   const chosen = courts.find(({ id }) => String(id) === court);
   return (
@@ -24,7 +27,8 @@ export default async function NewGroupPage({ searchParams }: PageProps<"/groups/
       </FormHeader>
       {courts.length ? (
         <GroupForm
-          courts={courts.map(({ id, name, district }) => ({ id, name, district }))}
+          courts={courts.map(({ id, name, district, openingHours }) => ({ id, name, district, openingHours }))}
+          owner={member.id}
           today={thaiToday()}
           start={emptyGroup(chosen ? String(chosen.id) : "")}
           create={createGroupAction}

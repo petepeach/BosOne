@@ -7,24 +7,28 @@ import { Note } from "@/components/account-page";
 import { Field, FieldError, SelectField } from "@/components/field";
 import { Icon } from "@/components/icons";
 import {
-  breaksOf, CONTACT_MAX, checkGroup, nextPeriod, PLACES_MAX, placesOf, SKILLS, TIMES,
+  breaksOf, CONTACT_MAX, checkGroup, END_TIMES, nextPeriod, PLACES_MAX, placesOf, SKILLS, TIMES,
   type GroupErrors, type GroupInput, type PeriodErrors, type PeriodInput,
 } from "@/lib/group-rules";
+import { keep, takeKept } from "@/lib/kept-form";
 import { addDays, formatThaiDay } from "@/lib/thai-date";
 
 const FAILED = "สร้างก๊วนไม่สำเร็จ ลองอีกครั้ง";
-const DRAFT = "bos-new-group";
+const DRAFT = "new-group";
 const DAYS = 60;
 // Made once, so typing does not build these long lists again
-const timeOptions = TIMES.map((time) => <option key={time}>{time}</option>);
+const startOptions = TIMES.map((time) => <option key={time}>{time}</option>);
+const endOptions = END_TIMES.map((time) => <option key={time}>{time}</option>);
 
 const never = () => () => {};
 
 type Period = PeriodInput & { key: number };
 type Values = Omit<GroupInput, "periods"> & { periods: Period[] };
-export type CourtOption = { id: number; name: string; district: string };
+export type CourtOption = { id: number; name: string; district: string; openingHours: string | null };
 type Props = {
   courts: CourtOption[];
+  /** The id of the member who opened the page */
+  owner: string;
   /** The day it is now in Thailand */
   today: string;
   start: GroupInput;
@@ -44,7 +48,7 @@ const withoutKeys = ({ periods, ...rest }: Values): GroupInput => ({
   periods: periods.map(({ start, end, courts, capacity }) => ({ start, end, courts, capacity })),
 });
 
-export function GroupForm({ courts, today, start, create }: Props) {
+export function GroupForm({ courts, owner, today, start, create }: Props) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   // Off until the page's script runs. Before that, typing would be lost and the browser itself would send the form,
@@ -58,26 +62,22 @@ export function GroupForm({ courts, today, start, create }: Props) {
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
-  // Stays the same until the group is made, so trying again after a lost connection never makes a second one.
+  // Stays the same until the answer arrives, also when something changes: trying again after a lost connection
+  // never makes a second group, but changes the one that was made.
   const requestId = useRef("");
   const nextKey = useRef(start.periods.length);
   const focusNext = useRef("");
 
   // Back from login, which the server asked for in the middle of the form.
   useEffect(() => {
-    try {
-      const draft = JSON.parse(sessionStorage.getItem(DRAFT) ?? "null");
-      sessionStorage.removeItem(DRAFT);
-      if (!draft) return;
-      requestId.current = draft.requestId;
-      nextKey.current = draft.input.periods.length;
-      // After the first render, because the server cannot know the draft
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setValues(withKeys(draft.input));
-    } catch {
-      // Storage can be switched off. The form works without it.
-    }
-  }, []);
+    const draft = takeKept<{ requestId: string; input: GroupInput }>({ name: DRAFT, owner });
+    if (!draft) return;
+    requestId.current = draft.requestId;
+    nextKey.current = draft.input.periods.length;
+    // After the first render, because the server cannot know the draft
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setValues(withKeys(draft.input));
+  }, [owner]);
 
   useEffect(() => {
     const wrong = tried ? form.current?.querySelector<HTMLElement>('[aria-invalid], .error[tabindex="-1"]') : null;
@@ -99,7 +99,9 @@ export function GroupForm({ courts, today, start, create }: Props) {
       )),
     [today],
   );
-  const errors: GroupErrors = tried ? { ...refused, ...checkGroup(withoutKeys(values)).errors } : {};
+  const check = (input: GroupInput) =>
+    checkGroup(input, { openingHours: courts.find(({ id }) => String(id) === input.courtId)?.openingHours });
+  const errors: GroupErrors = tried ? { ...refused, ...check(withoutKeys(values)).errors } : {};
   const change = (part: Partial<Values>) => {
     setValues((old) => ({ ...old, ...part }));
     setRefused({});
@@ -126,7 +128,7 @@ export function GroupForm({ courts, today, start, create }: Props) {
     if (busy.current) return;
     setMessage("");
     const input = withoutKeys(values);
-    if (!checkGroup(input).group) return setTried((n) => n + 1);
+    if (!check(input).group) return setTried((n) => n + 1);
 
     busy.current = true;
     setSaving(true);
@@ -138,11 +140,7 @@ export function GroupForm({ courts, today, start, create }: Props) {
       result = { message: FAILED };
     }
     if (result.next) {
-      if (result.keep) {
-        try {
-          sessionStorage.setItem(DRAFT, JSON.stringify({ requestId: requestId.current, input }));
-        } catch {}
-      }
+      if (result.keep) keep({ name: DRAFT, owner }, { requestId: requestId.current, input });
       // The button stays off while the next page opens. Back from there must not open this filled form again.
       return router.replace(result.next);
     }
@@ -285,12 +283,7 @@ function PeriodFields({ period, number, errors, onChange, onRemove }: PeriodProp
     error: errors[name],
     onChange: (event: { target: { value: string } }) => onChange({ [name]: event.target.value }),
   });
-  const times = (
-    <>
-      <option value="">เลือกเวลา</option>
-      {timeOptions}
-    </>
-  );
+  const none = <option value="">เลือกเวลา</option>;
   return (
     <div className="period" role="group" aria-label={number ? `ช่วงที่ ${number}` : "เวลาและจำนวนคน"}>
       {number && (
@@ -303,10 +296,12 @@ function PeriodFields({ period, number, errors, onChange, onRemove }: PeriodProp
       )}
       <div className="period-fields">
         <SelectField {...set("start")} label="เวลาเริ่ม">
-          {times}
+          {none}
+          {startOptions}
         </SelectField>
         <SelectField {...set("end")} label="เวลาจบ">
-          {times}
+          {none}
+          {endOptions}
         </SelectField>
         <Field {...set("courts")} label="จำนวนคอร์ท" inputMode="numeric" autoComplete="off" />
         <Field {...set("capacity")} label="รับได้กี่คน" inputMode="numeric" autoComplete="off" />

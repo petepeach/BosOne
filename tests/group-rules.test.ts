@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  breaksOf, checkGroup, emptyGroup, nextPeriod, placesOf, TIMES, type GroupInput, type PeriodInput,
+  breaksOf, checkGroup, emptyGroup, END_TIMES, nextPeriod, placesOf, TIMES, type GroupInput, type PeriodInput,
 } from "@/lib/group-rules";
 import { addDays, formatThaiDay, thaiToday } from "@/lib/thai-date";
 
@@ -10,13 +10,13 @@ const form = (extra: Partial<GroupInput> = {}): GroupInput => ({
   name: "ก๊วนทดสอบ", courtId: "1", date: "2027-01-09", skill: "", fee: "", contact: "",
   periods: [period("19:00", "20:00")], ...extra,
 });
-const errorsOf = (extra: Partial<GroupInput>) => checkGroup(form(extra), NOW).errors;
+const errorsOf = (extra: Partial<GroupInput>) => checkGroup(form(extra), { now: NOW }).errors;
 const periodErrors = (...periods: PeriodInput[]) => errorsOf({ periods }).periods;
 
 describe("the group form", () => {
   it("returns the values to save", () => {
     const input = form({ name: " ก๊วน ", fee: "๑๕๐.50", skill: "กลาง", contact: " LINE: test ", periods: [period("19:00", "20:00", "๓", "20")] });
-    expect(checkGroup(input, NOW)).toEqual({
+    expect(checkGroup(input, { now: NOW })).toEqual({
       errors: {},
       group: {
         name: "ก๊วน", courtId: 1, date: "2027-01-09", skill: "กลาง", fee: 150.5, contact: "LINE: test",
@@ -27,7 +27,7 @@ describe("the group form", () => {
 
   it("AC-GS-003-1 and 2: names every empty field", () => {
     const empty = form({ name: " ​", courtId: "", date: "", periods: [period("", "", "", "")] });
-    expect(checkGroup(empty, NOW).errors).toEqual({
+    expect(checkGroup(empty, { now: NOW }).errors).toEqual({
       name: "ใส่ชื่อก๊วน",
       courtId: "เลือกสนาม",
       date: "เลือกวันที่",
@@ -50,7 +50,32 @@ describe("the group form", () => {
   it("AC-GS-003-4: the end comes after the start on the same day", () => {
     expect(periodErrors(period("19:00", "19:00"))).toEqual([{ end: "ต้องอยู่หลังเวลาเริ่ม" }]);
     expect(periodErrors(period("23:00", "01:00"))).toEqual([{ end: "ต้องอยู่หลังเวลาเริ่ม" }]);
-    expect(periodErrors(period("23:00", "24:00"))).toEqual([{ end: "เลือกเวลาจบ" }]);
+    expect(periodErrors(period("24:00", "24:00"))?.[0].start).toBe("เลือกเวลาเริ่ม");
+    expect(periodErrors(period("23:00", "24:30"))).toEqual([{ end: "เลือกเวลาจบ" }]);
+  });
+
+  const endAt = (openingHours: string | null, end: string, date = "2027-01-09") =>
+    checkGroup(form({ date, periods: [period("19:00", end)] }), { openingHours, now: NOW }).errors;
+  const closed = (time: string) => ({ periods: [{ end: `สนามปิด ${time} น. เลือกเวลาจบไม่เกินเวลานี้` }] });
+
+  it("AC-GS-003-7: no period ends after the court closes", () => {
+    expect(endAt("10:00–22:00", "22:30")).toEqual(closed("22:00"));
+    expect(endAt("10:00–22:00", "24:00")).toEqual(closed("22:00"));
+    expect(endAt("10:00–22:00", "22:00")).toEqual({});
+    expect(endAt("08:00–24:00", "24:00")).toEqual({});
+    const both = checkGroup(form({ periods: [period("19:00", "20:00"), period("20:00", "22:30")] }), { openingHours: "10:00–22:00" });
+    expect(both.errors).toEqual({ periods: [{}, ...closed("22:00").periods] });
+  });
+
+  it("AC-GS-003-8: uses the closing time of the chosen day", () => {
+    const hours = "จ.-ศ. 10:00–23:00, ส.-อา. 09:00–22:00";
+    expect(endAt(hours, "23:00", "2027-01-09")).toEqual(closed("22:00"));
+    expect(endAt(hours, "23:00", "2027-01-08")).toEqual({});
+  });
+
+  it("AC-GS-003-9: no limit without readable opening hours", () => {
+    expect(endAt(null, "24:00")).toEqual({});
+    expect(endAt("โทรสอบถาม", "24:00")).toEqual({});
   });
 
   it.each([["1", "ต้องรับอย่างน้อย 2 คน รวมคุณ"], ["0", "ต้องรับอย่างน้อย 2 คน รวมคุณ"], ["-5", "ต้องรับอย่างน้อย 2 คน รวมคุณ"], ["2.5", "ต้องรับอย่างน้อย 2 คน รวมคุณ"],
@@ -87,11 +112,11 @@ describe("the group form", () => {
 
   it("does not trust the shape of what is sent", () => {
     for (const bad of [null, 5, "x", [], {}, { periods: [null, 5] }, form({ date: "2027-02-30" }), form({ courtId: "1; drop" }), form({ periods: [] })]) {
-      const { group, errors } = checkGroup(bad, NOW);
+      const { group, errors } = checkGroup(bad, { now: NOW });
       expect(group).toBeUndefined();
       expect(Object.keys(errors).length).toBeGreaterThan(0);
     }
-    expect(checkGroup(form({ periods: Array(5000).fill(period("19:00", "20:00", "1", "2")) }), NOW).errors.periods!.length).toBe(51);
+    expect(checkGroup(form({ periods: Array(5000).fill(period("19:00", "20:00", "1", "2")) }), { now: NOW }).errors.periods!.length).toBe(51);
   });
 });
 
@@ -103,7 +128,7 @@ describe("periods", () => {
   });
 
   it("AC-GS-025-2 and 024-5: may touch, and are sorted by time", () => {
-    const { group } = checkGroup(form({ periods: [period("20:00", "22:00", "7", "40"), period("19:00", "20:00")] }), NOW);
+    const { group } = checkGroup(form({ periods: [period("20:00", "22:00", "7", "40"), period("19:00", "20:00")] }), { now: NOW });
     expect(group!.periods.map((p) => p.start)).toEqual(["19:00", "20:00"]);
   });
 
@@ -124,6 +149,8 @@ describe("periods", () => {
   it("AC-GS-024-3: a new period starts when the last one ends", () => {
     expect(nextPeriod([period("19:00", "20:00")])).toEqual({ start: "20:00", end: "21:00", courts: "", capacity: "" });
     expect(nextPeriod([period("22:00", "23:30")])).toEqual({ start: "23:30", end: "", courts: "", capacity: "" });
+    expect(nextPeriod([period("22:00", "23:00")]).end).toBe("24:00");
+    expect(nextPeriod([period("22:00", "24:00")])).toEqual({ start: "", end: "", courts: "", capacity: "" });
     expect(nextPeriod([period("19:00", "")]).start).toBe("");
   });
 
@@ -139,6 +166,7 @@ describe("days and times to choose", () => {
   });
   it("has every half hour", () => {
     expect([TIMES.length, TIMES[0], TIMES[39], TIMES[47]]).toEqual([48, "00:00", "19:30", "23:30"]);
+    expect(END_TIMES).toEqual([...TIMES, "24:00"]);
   });
   it("uses the day in Thailand and the Buddhist year", () => {
     expect(thaiToday(new Date("2027-01-04T17:30:00Z"))).toBe("2027-01-05");

@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import NewGroupPage from "@/app/(pages)/groups/new/page";
 
 const getCourts = vi.hoisted(() => vi.fn());
@@ -9,6 +9,7 @@ vi.mock("@/lib/server/member", () => ({ requireMember }));
 vi.mock("@/app/group-actions", () => ({ createGroupAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 afterEach(cleanup);
+beforeEach(() => void requireMember.mockResolvedValue({ id: "me" }));
 
 const open = async (search: Record<string, string> = {}) =>
   render(await NewGroupPage({ params: Promise.resolve({}), searchParams: Promise.resolve(search) }));

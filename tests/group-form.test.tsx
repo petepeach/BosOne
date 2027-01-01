@@ -10,9 +10,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 Element.prototype.scrollIntoView = vi.fn(); // jsdom has none
 const create = vi.fn<(id: string, input: GroupInput) => Promise<CreateResult>>();
-const courts = [{ id: 1, name: "สนามหนึ่ง", district: "บางนา" }, { id: 2, name: "สนามสอง", district: "สาทร" }];
-const open = (courtId = "1") =>
-  render(<GroupForm courts={courts} today="2027-01-05" start={emptyGroup(courtId, new Date("2027-01-05T12:00:00+07:00"))} create={create} />);
+const courts = [{ id: 1, name: "สนามหนึ่ง", district: "บางนา", openingHours: "10:00–22:00" }, { id: 2, name: "สนามสอง", district: "สาทร", openingHours: null }];
+const open = (courtId = "1", owner = "me") =>
+  render(<GroupForm courts={courts} owner={owner} today="2027-01-05" start={emptyGroup(courtId, new Date("2027-01-05T12:00:00+07:00"))} create={create} />);
 
 // Direct lookups: searching by role is slow with hundreds of times and days to choose from.
 const box = (period: number) => document.querySelector<HTMLElement>(`[role="group"][aria-label="ช่วงที่ ${period}"]`)!;
@@ -43,7 +43,7 @@ afterEach(() => {
 
 it("is off until the page is ready, so an early press cannot lose or show what was typed", () => {
   const html = renderToString(
-    <GroupForm courts={courts} today="2027-01-05" start={emptyGroup("1", new Date("2027-01-05T12:00:00+07:00"))} create={create} />,
+    <GroupForm courts={courts} owner="me" today="2027-01-05" start={emptyGroup("1", new Date("2027-01-05T12:00:00+07:00"))} create={create} />,
   );
   expect(html).toMatch(/<fieldset[^>]* disabled=""/);
   open();
@@ -79,6 +79,23 @@ describe("one period", () => {
     expect(field("ช่องทางติดต่อ").value).toBe("LINE: test");
     type("ชื่อก๊วน", "ก๊วน");
     expect(said("ชื่อก๊วน")).toBe("");
+  });
+
+  it("AC-GS-003-7 and 9: shows when the court closes, and only the end can be 24:00", async () => {
+    open();
+    fillOne();
+    type("เวลาจบ", "22:30");
+    await press("สร้างก๊วน");
+    expect(create).not.toHaveBeenCalled();
+    expect(said("เวลาจบ")).toBe("สนามปิด 22:00 น. เลือกเวลาจบไม่เกินเวลานี้");
+    expect(document.activeElement).toBe(field("เวลาจบ"));
+    type("เวลาจบ", "24:00");
+    type("สนาม", "2"); // no opening hours
+    expect(said("เวลาจบ")).toBe("");
+    await press("สร้างก๊วน");
+    expect(create.mock.calls[0][1].periods[0].end).toBe("24:00");
+    expect(field("เวลาเริ่ม").querySelectorAll("option").length).toBe(49);
+    expect(field("เวลาจบ").querySelectorAll("option").length).toBe(50);
   });
 
   it("AC-GS-004-4 and 005-4: the levels, and who sees the contact", () => {
@@ -157,6 +174,16 @@ describe("sending", () => {
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
+  it("AC-GS-001-5: a change after a lost connection is sent with the same request", async () => {
+    create.mockRejectedValueOnce(new Error("offline"));
+    open();
+    fillOne();
+    await press("สร้างก๊วน");
+    type("ชื่อก๊วน", "ชื่อใหม่");
+    await press("สร้างก๊วน");
+    expect(create.mock.calls[1]).toEqual([create.mock.calls[0][0], { ...create.mock.calls[0][1], name: "ชื่อใหม่" }]);
+  });
+
   it("AC-CS-016-3: cannot be pressed twice while saving", async () => {
     let answer!: (result: CreateResult) => void;
     create.mockReturnValue(new Promise((done) => (answer = done)));
@@ -196,6 +223,21 @@ describe("sending", () => {
     expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
     second.unmount();
     open("2");
+    expect(field("ชื่อก๊วน").value).toBe("");
+  });
+
+  it("never shows the kept form to another person, and then forgets it", async () => {
+    create.mockResolvedValueOnce({ next: "/login", keep: true });
+    const first = open();
+    fillOne();
+    type("ช่องทางติดต่อ", "LINE: secret");
+    await press("สร้างก๊วน");
+    first.unmount();
+    const other = open("1", "someone else");
+    expect([field("ชื่อก๊วน").value, field("ช่องทางติดต่อ").value]).toEqual(["", ""]);
+    expect(sessionStorage.length).toBe(0);
+    other.unmount();
+    open();
     expect(field("ชื่อก๊วน").value).toBe("");
   });
 });

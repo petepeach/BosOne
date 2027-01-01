@@ -18,7 +18,21 @@ const court = (page: Page) => page.getByLabel("สนาม", { exact: true });
 const send = (page: Page) => page.getByRole("button", { name: "สร้างก๊วน" }).click();
 const made = (page: Page) => expect(page.getByText("สร้างก๊วนแล้ว")).toBeVisible();
 const groupsOf = async (who: Member) =>
-  (await db.from("groups").select("*, periods:group_periods(starts, people:group_people(user_id))").eq("organizer_id", who.id).throwOnError()).data!;
+  (await db.from("groups").select("*, periods:group_periods(starts, ends, capacity, people:group_people(user_id))").eq("organizer_id", who.id).throwOnError()).data!;
+/** As when the request arrives and the answer is lost on the way back. */
+const loseAnswer = (page: Page) =>
+  page.route("**/groups/new", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch();
+    await route.abort();
+  }, { times: 1 });
+const failed = (page: Page) => expect(page.getByRole("alert").filter({ hasText: "สร้างก๊วนไม่สำเร็จ ลองอีกครั้ง" })).toBeVisible();
+async function logIn(page: Page, who: Member) {
+  await page.getByLabel("Username").fill(who.username);
+  await page.getByLabel("รหัสผ่าน", { exact: true }).fill(who.password);
+  await page.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
+  await expect(page).toHaveURL("/groups/new");
+}
 async function fill(page: Page) {
   await page.getByLabel("ชื่อก๊วน").fill("ก๊วนทดสอบ");
   await court(page).selectOption({ index: 1 });
@@ -140,18 +154,89 @@ test("AC-GS-001-5: a lost answer gives a message, keeps the form, and makes one 
   await enter(page, me);
   await page.goto("/groups/new");
   await fill(page);
-  // the request arrives, the answer is lost
-  await page.route("**/groups/new", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
-    await route.fetch();
-    await route.abort();
-  }, { times: 1 });
+  await loseAnswer(page);
   await send(page);
-  await expect(page.getByRole("alert").filter({ hasText: "สร้างก๊วนไม่สำเร็จ ลองอีกครั้ง" })).toBeVisible();
+  await failed(page);
   await expect(page.getByLabel("ชื่อก๊วน")).toHaveValue("ก๊วนทดสอบ");
   await send(page);
   await made(page);
   expect(await groupsOf(me)).toHaveLength(1);
+});
+
+test("AC-GS-001-5: changing the form after a lost answer makes one group, as in the form", async ({ page }) => {
+  const me = await member();
+  await enter(page, me);
+  await page.goto("/groups/new");
+  await fill(page);
+  await loseAnswer(page);
+  await send(page);
+  await failed(page);
+  expect(await groupsOf(me)).toMatchObject([{ name: "ก๊วนทดสอบ", periods: [{ capacity: 20 }] }]);
+  await page.getByLabel("ชื่อก๊วน").fill("ชื่อใหม่");
+  await page.getByLabel("รับได้กี่คน").fill("30");
+  await send(page);
+  await made(page);
+  await expect(page.getByText("1 จาก 30 คน")).toBeVisible();
+  const groups = await groupsOf(me);
+  expect(groups).toHaveLength(1);
+  expect(groups[0]).toMatchObject({ name: "ชื่อใหม่", periods: [{ capacity: 30, people: [{ user_id: me.id }] }] });
+});
+
+test("AC-GS-003-7: a period ends when the court closes at the latest, also at 24:00", async ({ page }) => {
+  const me = await member();
+  await enter(page, me);
+  const courts = (await db.from("courts").select("id, opening_hours").eq("is_hidden", false).throwOnError()).data!;
+  const closing = (hours: string) => String(courts.find((c) => c.opening_hours === hours)!.id);
+  await page.goto("/groups/new");
+  await fill(page);
+  await court(page).selectOption(closing("10:00–22:00"));
+  await page.getByLabel("เวลาจบ").selectOption("22:30");
+  await send(page);
+  await expect(page.getByText("สนามปิด 22:00 น. เลือกเวลาจบไม่เกินเวลานี้")).toBeVisible();
+  await expect(page.getByLabel("เวลาจบ")).toBeFocused();
+  expect(await groupsOf(me)).toHaveLength(0);
+  await court(page).selectOption(closing("08:00–24:00"));
+  await page.getByLabel("เวลาจบ").selectOption("24:00");
+  await send(page);
+  await made(page);
+  await expect(page.getByText("19:00–24:00")).toBeVisible();
+  expect((await groupsOf(me))[0].periods[0].ends).toBe("24:00:00");
+});
+
+test("AC-GS-003-10: the system refuses an end after closing that was sent past the screen", async ({ page }) => {
+  const me = await member();
+  await enter(page, me);
+  const early = (await db.from("courts").select("id").eq("opening_hours", "10:00–22:00").eq("is_hidden", false).limit(1).single().throwOnError()).data!;
+  await page.goto("/groups/new");
+  await fill(page);
+  await court(page).selectOption(String(early.id));
+  let changed = false;
+  await page.route("**/groups/new", async (route) => {
+    const sent = route.request().postData();
+    const late = sent?.replace('"end":"20:00"', '"end":"22:30"');
+    changed ||= late !== sent;
+    await route.continue({ postData: late });
+  });
+  await send(page);
+  await expect(page.getByText("สนามปิด 22:00 น. เลือกเวลาจบไม่เกินเวลานี้")).toBeVisible();
+  expect(changed).toBe(true);
+  expect(await groupsOf(me)).toHaveLength(0);
+});
+
+test("another person who logs in in the same tab gets an empty form", async ({ page }) => {
+  const me = await member();
+  await enter(page, me);
+  await page.goto("/groups/new");
+  await fill(page);
+  await page.getByLabel("ช่องทางติดต่อ").fill("LINE: secret-contact");
+  await page.context().clearCookies();
+  await send(page);
+  await expect(page.getByText("เข้าสู่ระบบเพื่อสร้างก๊วน")).toBeVisible();
+  await logIn(page, await member());
+  await expect(page.getByLabel("ชื่อก๊วน")).toBeEnabled();
+  await expect(page.getByLabel("ชื่อก๊วน")).toHaveValue("");
+  await expect(page.getByLabel("ช่องทางติดต่อ")).toHaveValue("");
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("secret-contact");
 });
 
 test("AC-GS-002-1 and 2: login ends in the middle, nothing is made, and the form comes back", async ({ page }) => {
@@ -163,10 +248,7 @@ test("AC-GS-002-1 and 2: login ends in the middle, nothing is made, and the form
   await send(page);
   await expect(page.getByText("เข้าสู่ระบบเพื่อสร้างก๊วน")).toBeVisible();
   expect(await groupsOf(me)).toHaveLength(0);
-  await page.getByLabel("Username").fill(me.username);
-  await page.getByLabel("รหัสผ่าน", { exact: true }).fill(me.password);
-  await page.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
-  await expect(page).toHaveURL("/groups/new");
+  await logIn(page, me);
   await expect(page.getByLabel("ชื่อก๊วน")).toHaveValue("ก๊วนทดสอบ");
   await send(page);
   await made(page);

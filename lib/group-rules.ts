@@ -1,3 +1,4 @@
+import { latestEnd } from "./opening-hours";
 import { addDays, thaiToday } from "./thai-date";
 
 export const SKILLS = ["มือใหม่", "พอเล่นได้", "กลาง", "เก่ง", "ทุกระดับ"];
@@ -8,6 +9,8 @@ export const COURT_GONE = "สนามนี้เลือกไม่ได�
 
 /** 00:00, 00:30 ... 23:30 */
 export const TIMES = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+/** A period can end at midnight, but not start then. */
+export const END_TIMES = [...TIMES, "24:00"];
 
 /** What a person typed or chose. Everything is text until it is checked. */
 export type PeriodInput = { start: string; end: string; courts: string; capacity: string };
@@ -42,6 +45,7 @@ const digits = (value: unknown) => text(value).trim().replace(/[๐-๙]/g, (d) 
 const whole = (value: unknown) => (/^\d{1,3}$/.test(digits(value)) ? Number(digits(value)) : null);
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const END = /^(([01]\d|2[0-3]):[0-5]\d|24:00)$/;
 const isDate = (value: string) =>
   /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
 
@@ -55,8 +59,9 @@ export function breaksOf(periods: PeriodInput[]) {
 
 /** A new period starts when the last one ends, and lasts an hour. */
 export function nextPeriod(periods: PeriodInput[]): PeriodInput {
-  const start = periods.at(-1)?.end ?? "";
-  return { start, end: TIMES[TIMES.indexOf(start) + 2] ?? "", courts: "", capacity: "" };
+  const last = periods.at(-1)?.end ?? "";
+  const start = TIMES.includes(last) ? last : "";
+  return { start, end: (start && END_TIMES[END_TIMES.indexOf(start) + 2]) || "", courts: "", capacity: "" };
 }
 
 export const emptyGroup = (courtId = "", now = new Date()): GroupInput => {
@@ -75,9 +80,12 @@ export const emptyGroup = (courtId = "", now = new Date()): GroupInput => {
 
 /**
  * Checks the group form. `group` is there only when everything is right.
+ * `openingHours` are those of the chosen court, as written there.
  * Leave out `now` in a browser, because its clock can be wrong. The server checks the start time.
  */
-export function checkGroup(input: unknown, now?: Date): { group?: Group; errors: GroupErrors } {
+export function checkGroup(
+  input: unknown, { openingHours, now }: { openingHours?: string | null; now?: Date } = {},
+): { group?: Group; errors: GroupErrors } {
   const form = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
   const errors: GroupErrors = {};
 
@@ -107,13 +115,15 @@ export function checkGroup(input: unknown, now?: Date): { group?: Group; errors:
     return { start: text(p.start), end: text(p.end), courts: whole(p.courts) ?? 0, capacity: whole(p.capacity) ?? 0 };
   });
   const several = periods.length > 1;
-  const timed = (p: { start: string; end: string }) => TIME.test(p.start) && TIME.test(p.end) && p.start < p.end;
+  const timed = (p: { start: string; end: string }) => TIME.test(p.start) && END.test(p.end) && p.start < p.end;
+  const closes = errors.date ? "24:00" : latestEnd(openingHours, date);
   const periodErrors = periods.map((p, i) => {
     const wrong: PeriodErrors = {};
     if (!TIME.test(p.start)) wrong.start = "เลือกเวลาเริ่ม";
     else if (now && !errors.date && new Date(`${date}T${p.start}:00+07:00`) <= now) wrong.start = "เวลาเริ่มต้องยังไม่ผ่านไป";
-    if (!TIME.test(p.end)) wrong.end = "เลือกเวลาจบ";
+    if (!END.test(p.end)) wrong.end = "เลือกเวลาจบ";
     else if (TIME.test(p.start) && p.end <= p.start) wrong.end = "ต้องอยู่หลังเวลาเริ่ม";
+    else if (p.end > closes) wrong.end = `สนามปิด ${closes} น. เลือกเวลาจบไม่เกินเวลานี้`;
     const other = timed(p) && periods.slice(0, i).find((q) => timed(q) && p.start < q.end && q.start < p.end);
     if (other) wrong.overlap = `เวลาซ้อนกับช่วง ${other.start}–${other.end} น.`;
     if (p.courts < 1) wrong.courts = "ต้องมีอย่างน้อย 1 คอร์ท";

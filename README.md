@@ -47,7 +47,7 @@ The last two need the local database and `.env.local`. The browser tests also ne
 
 - A page calls `await requireMember("/its-address")`. Guests go to login and come back. Add the page to `proxy.ts` as well, so that guests are sent on before the page starts loading.
 - A server action calls `getMember()` itself, because login can end while a page is open. It answers `{ next: loginPath("/its-address"), keep: true }` to guests.
-- A form gives `useAccountForm` a name as the third argument, so that what was typed is back after login. `app/(pages)/demo-form` shows all three. It keeps simple text fields and lists, never passwords.
+- A form gives `useAccountForm` a name and the id of the member as the third argument, so that what was typed is back after login, for that member only. `app/(pages)/demo-form` shows all three. It keeps simple text fields and lists, never passwords.
 
 ## Settings
 
@@ -79,6 +79,7 @@ A hosted Supabase project must also have public sign ups switched off, as in `su
 - `lib/signup-rules.ts` the rules for each field
 - `lib/signup-limits.ts` when an unconfirmed account is removed, and how many emails an address gets in a day
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
+- `lib/opening-hours.ts` reads when a court closes from its text. The group form and the server both use it
 - `lib/group-rules.ts` the rules for a group and its periods. The database checks them again
 - `lib/server/` code that uses the secret key: accounts, login, groups, links and emails
 - `lib/server/member.ts` who is logged in, and for how long

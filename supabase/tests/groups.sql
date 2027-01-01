@@ -1,6 +1,6 @@
 -- Rules of a group and its periods, and who may use them. Run with: npm run test:db
 begin;
-select plan(42);
+select plan(55);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'organizer@example.com');
 insert into public.profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000a1', 'Test');
@@ -32,7 +32,8 @@ select is(
     and relname in ('groups', 'group_periods', 'group_people') and relrowsecurity), 3, 'row security is on');
 select ok(not has_function_privilege(r, f, 'execute'), r || ' cannot run ' || f)
 from unnest(array['anon', 'authenticated']) r,
-  unnest(array['public.create_group(uuid,uuid,text,bigint,date,text,numeric,text,jsonb)', 'public.check_group_places()']) f;
+  unnest(array['public.create_group(uuid,uuid,text,bigint,date,text,numeric,text,jsonb)', 'public.check_group_places()',
+    'public.is_same_group(public.groups,text,bigint,date,text,numeric,text,jsonb)']) f;
 set local role anon;
 select throws_ok($$select contact from public.groups$$, '42501', null, 'AC-GS-005-2: a guest cannot read contacts');
 select throws_ok(
@@ -65,6 +66,9 @@ select lives_ok($$select pg_temp.make(jsonb_build_array(pg_temp.period('20:00', 
 select lives_ok($$select pg_temp.make(pg_temp.two('20:00', '20:00', 2, 2), name => repeat('ก', 60), fee => 0, skill => 'ทุกระดับ')$$,
   'AC-GS-003-6, 004-3: 60 letters and 0 baht');
 
+select lives_ok($$select pg_temp.make(jsonb_build_array(pg_temp.period('22:00', '23:00', 1, 2), pg_temp.period('23:00', '24:00', 1, 2)))$$,
+  'AC-GS-003-7: a period may end at 24:00');
+
 -- Sent straight to the database, past every other check
 create temp table before as select count(*) n from public.groups;
 select throws_ok($$select pg_temp.make(pg_temp.two('20:00', '19:30', 20, 40))$$, '23P01', null, 'AC-GS-025-7: overlapping periods');
@@ -75,6 +79,8 @@ select throws_ok($$select pg_temp.make(jsonb_build_array(pg_temp.period('19:00',
 select throws_ok($$select pg_temp.make(jsonb_build_array(pg_temp.period('19:00', '20:00', null, 2)))$$, '23502', null, 'AC-GS-025-6: courts missing');
 select throws_ok($$select pg_temp.make(jsonb_build_array(pg_temp.period('20:00', '20:00', 1, 2)))$$, '23514', null, 'AC-GS-003-4: ends when it starts');
 select throws_ok($$select pg_temp.make(jsonb_build_array(pg_temp.period('23:00', '01:00', 1, 2)))$$, '23514', null, 'AC-GS-003-4: past midnight');
+select throws_ok($$select pg_temp.make(jsonb_build_array(pg_temp.period('24:00', '24:00', 1, 2)))$$, '23514', null, 'AC-GS-003-4: starts at 24:00');
+select throws_ok($$select pg_temp.make(jsonb_build_array(pg_temp.period('22:00', '24:00', 1, 2), pg_temp.period('23:30', '24:00', 1, 2)))$$, '23P01', null, 'AC-GS-025-7: overlapping until 24:00');
 select throws_ok($$select pg_temp.make('[]')$$, '23514', 'no_periods', 'a group needs a period');
 select throws_ok($$select pg_temp.make(null)$$, '23514', 'no_periods', 'a group needs a list of periods');
 select throws_ok($$select pg_temp.make(pg_temp.two('20:00', '20:00', 2, 2), day => pg_temp.today() - 1)$$, '23514', 'start_passed',
@@ -99,9 +105,38 @@ select throws_ok($$update public.group_periods set starts = '19:30' where group_
 insert into t values ('again', pg_temp.make(pg_temp.two('20:00', '20:00', 2, 2), request => '00000000-0000-0000-0000-0000000000b1'));
 select is(pg_temp.make(pg_temp.two('20:00', '20:00', 2, 2), request => '00000000-0000-0000-0000-0000000000b1'),
   (select id from t where name = 'again'), 'AC-GS-001-5: the second try finds the same group');
+update public.groups set play_date = pg_temp.today() - 1 where id = (select id from t where name = 'again');
 select is(pg_temp.make(pg_temp.two('20:00', '20:00', 2, 2), request => '00000000-0000-0000-0000-0000000000b1', day => pg_temp.today() - 1),
   (select id from t where name = 'again'), 'AC-GS-001-5: also when the start has passed by then');
 select is((select count(*)::int from public.groups where request_id = '00000000-0000-0000-0000-0000000000b1'), 1, 'AC-GS-001-5: there is one group');
+
+-- The answer got lost, the person changed the form and sent it again
+create function pg_temp.again(name text, periods jsonb) returns uuid language sql as $$
+  select pg_temp.make(periods, request => '00000000-0000-0000-0000-0000000000b1', name => name)
+$$;
+select is(pg_temp.again('Changed', jsonb_build_array(pg_temp.period('18:00', '21:00', 4, 30))), (select id from t where name = 'again'),
+  'AC-GS-001-5: a changed form changes the group it made');
+select results_eq(
+  $$select g.name, g.play_date, p.starts::text, p.ends::text, p.courts, p.capacity, (select array_agg(user_id::text) from public.group_people where period_id = p.id)
+    from public.groups g join public.group_periods p on p.group_id = g.id where request_id = '00000000-0000-0000-0000-0000000000b1'$$,
+  $$values ('Changed', pg_temp.today() + 1, '18:00:00', '21:00:00', 4, 30, array['00000000-0000-0000-0000-0000000000a1'])$$,
+  'AC-GS-001-5: one group, as in the last form, with the organizer in it');
+select throws_ok($$select pg_temp.again('Wrong', pg_temp.two('20:00', '20:00', 41, 60))$$, '23514', 'too_many_places', 'a wrong change is refused');
+select throws_ok($$select pg_temp.again('Wrong', '[]')$$, '23514', 'no_periods', 'a change without periods is refused');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a2', 'joined@example.com');
+insert into public.profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000a2', 'Joined');
+insert into public.group_people (period_id, user_id)
+select id, '00000000-0000-0000-0000-0000000000a2' from public.group_periods where group_id = (select id from t where name = 'again');
+select throws_ok($$select pg_temp.again('Too late', jsonb_build_array(pg_temp.period('18:00', '21:00', 4, 30)))$$, '23514', 'people_joined',
+  'nothing changes under people who have joined');
+select is(pg_temp.again('Changed', jsonb_build_array(pg_temp.period('18:00', '21:00', 4, 30))), (select id from t where name = 'again'),
+  'the same form still finds the group after people joined');
+select is((select name from public.groups where id = (select id from t where name = 'again')), 'Changed', 'none of these changed the group');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a3', 'other@example.com');
+insert into public.profiles (id, display_name) values ('00000000-0000-0000-0000-0000000000a3', 'Other');
+select isnt(public.create_group('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000b1', 'Mine',
+  (select id from public.courts where name = 'test shown'), pg_temp.today() + 1, null, null, null, pg_temp.two('20:00', '20:00', 2, 2)),
+  (select id from t where name = 'again'), 'another person with the same request id never reaches this group');
 
 select * from finish();
 rollback;
