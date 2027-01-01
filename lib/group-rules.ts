@@ -13,7 +13,7 @@ export const TIMES = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padS
 export const END_TIMES = [...TIMES, "24:00"];
 
 /** What a person typed or chose. Everything is text until it is checked. */
-export type PeriodInput = { start: string; end: string; courts: string; capacity: string };
+export type PeriodInput = { /** Only for a period that is saved already */ id?: string; start: string; end: string; courts: string; capacity: string };
 export type GroupInput = {
   name: string;
   courtId: string;
@@ -35,7 +35,12 @@ export type Group = {
   skill: string | null;
   fee: number | null;
   contact: string | null;
-  periods: { start: string; end: string; courts: number; capacity: number }[];
+  periods: { id?: string; start: string; end: string; courts: number; capacity: number }[];
+};
+
+/** A group as it is now, to check an edit against: what stays the same is not checked again. */
+export type SavedGroup = Pick<GroupInput, "courtId" | "date"> & {
+  periods: { id: string; start: string; end: string; /** Cannot change any more */ started: boolean }[];
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value.replace(/\p{Cc}/gu, "") : "");
@@ -82,9 +87,10 @@ export const emptyGroup = (courtId = "", now = new Date()): GroupInput => {
  * Checks the group form. `group` is there only when everything is right.
  * `openingHours` are those of the chosen court, as written there.
  * Leave out `now` in a browser, because its clock can be wrong. The server checks the start time.
+ * `saved` is for an edit. Opening hours count only for a period whose time, court or day changes.
  */
 export function checkGroup(
-  input: unknown, { openingHours, now }: { openingHours?: string | null; now?: Date } = {},
+  input: unknown, { openingHours, now, saved }: { openingHours?: string | null; now?: Date; saved?: SavedGroup } = {},
 ): { group?: Group; errors: GroupErrors } {
   const form = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
   const errors: GroupErrors = {};
@@ -100,7 +106,6 @@ export function checkGroup(
   const dated = isDate(date);
   const open = dated ? playTimes(openingHours, date) : null;
   if (!dated) errors.date = "เลือกวันที่";
-  else if (open === CLOSED) errors.date = "สนามปิดในวันที่เลือก เลือกวันอื่น";
 
   const skill = text(form.skill);
   if (skill && !SKILLS.includes(skill)) errors.skill = "เลือกระดับฝีมือจากรายการ";
@@ -115,19 +120,27 @@ export function checkGroup(
   const list = (Array.isArray(form.periods) ? form.periods : []).slice(0, PLACES_MAX / 2 + 1);
   const periods = list.map((item) => {
     const p = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
-    return { start: text(p.start), end: text(p.end), courts: whole(p.courts) ?? 0, capacity: whole(p.capacity) ?? 0 };
+    const id = text(p.id);
+    return { ...(id && { id }), start: text(p.start), end: text(p.end), courts: whole(p.courts) ?? 0, capacity: whole(p.capacity) ?? 0 };
   });
   const several = periods.length > 1;
   const timed = (p: { start: string; end: string }) => TIME.test(p.start) && END.test(p.end) && p.start < p.end;
   const limits = open === CLOSED ? null : open;
+  const before = (p: { id?: string }) => saved?.periods.find(({ id }) => id === p.id);
+  const samePlace = saved?.courtId === courtId && saved?.date === date;
+  const unmoved = (p: { id?: string; start: string; end: string }) =>
+    samePlace && before(p)?.start === p.start && before(p)?.end === p.end;
+  if (open === CLOSED && !(periods.length && periods.every(unmoved))) errors.date = "สนามปิดในวันที่เลือก เลือกวันอื่น";
   const periodErrors = periods.map((p, i) => {
     const wrong: PeriodErrors = {};
+    if (before(p)?.started) return wrong;
+    const hours = unmoved(p) ? null : limits;
     if (!TIME.test(p.start)) wrong.start = "เลือกเวลาเริ่ม";
-    else if (limits && p.start < limits.opens) wrong.start = `สนามเปิด ${limits.opens} น. เลือกเวลาเริ่มตั้งแต่เวลานี้`;
+    else if (hours && p.start < hours.opens) wrong.start = `สนามเปิด ${hours.opens} น. เลือกเวลาเริ่มตั้งแต่เวลานี้`;
     else if (now && dated && new Date(`${date}T${p.start}:00+07:00`) <= now) wrong.start = "เวลาเริ่มต้องยังไม่ผ่านไป";
     if (!END.test(p.end)) wrong.end = "เลือกเวลาจบ";
     else if (TIME.test(p.start) && p.end <= p.start) wrong.end = "ต้องอยู่หลังเวลาเริ่ม";
-    else if (limits && p.end > limits.closes) wrong.end = `สนามปิด ${limits.closes} น. เลือกเวลาจบไม่เกินเวลานี้`;
+    else if (hours && p.end > hours.closes) wrong.end = `สนามปิด ${hours.closes} น. เลือกเวลาจบไม่เกินเวลานี้`;
     const other = timed(p) && periods.slice(0, i).find((q) => timed(q) && p.start < q.end && q.start < p.end);
     if (other) wrong.overlap = `เวลาซ้อนกับช่วง ${other.start}–${other.end} น.`;
     if (p.courts < 1) wrong.courts = "ต้องมีอย่างน้อย 1 คอร์ท";

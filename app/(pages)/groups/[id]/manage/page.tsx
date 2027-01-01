@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { addBackAction, addGuestAction, removePersonAction } from "@/app/group-actions";
+import { addBackAction, addGuestAction, cancelGroupAction, removePersonAction } from "@/app/group-actions";
 import { Note } from "@/components/account-page";
 import { CannotOpen } from "@/components/cannot-open";
+import { CancelGroup } from "@/components/groups/cancel-group";
 import { CopyLink } from "@/components/groups/copy-link";
 import { GroupTop } from "@/components/groups/group-top";
 import { ManagePeople } from "@/components/groups/manage-people";
 import { ReloadOnReturn } from "@/components/reload-on-return";
-import { waiting } from "@/lib/group-view";
+import { canCancel, canEdit, CANCELLED_NOW } from "@/lib/edit-rules";
+import { isCancelled } from "@/lib/group-view";
 import { getGroupDetails } from "@/lib/server/group-views";
 import { requireMember } from "@/lib/server/member";
 
 export const metadata: Metadata = { title: "จัดการก๊วน" };
 
-/** The people in a group, for its organizer: add, take out and add back. Once every period has started there is nothing left to do, only to read. */
+/** The people in a group, for its organizer: add, take out and add back, and the way to edit or cancel the group. Once every period has started or the group is cancelled there is nothing left to do, only to read. */
 export default async function ManageGroupPage({ params, searchParams }: PageProps<"/groups/[id]/manage">) {
   const { id } = await params;
   const member = await requireMember(`/groups/${encodeURIComponent(id)}/manage`);
@@ -21,7 +23,7 @@ export default async function ManageGroupPage({ params, searchParams }: PageProp
   if (!details) return <CannotOpen reason="not-found" />;
   if (!details.canManage || !details.inside) return <CannotOpen reason="organizer-only" groupHref={`/groups/${id}`} />;
   const { group, inside } = details;
-  const { created } = await searchParams;
+  const { created, saved, cancelled } = await searchParams;
   return (
     <>
       <ReloadOnReturn />
@@ -40,17 +42,23 @@ export default async function ManageGroupPage({ params, searchParams }: PageProp
             <>
               {created === "1" && <Note good>สร้างก๊วนแล้ว</Note>}
               {created === "before" && <Note>ก๊วนนี้สร้างไปแล้วก่อนที่คุณแก้ข้อมูล และมีคนเข้าร่วมแล้ว ข้อมูลที่แก้จึงยังไม่ถูกบันทึก</Note>}
+              {saved === "1" && <Note good>บันทึกแล้ว</Note>}
+              {cancelled === "1" && isCancelled(group) && <Note good>{CANCELLED_NOW}</Note>}
             </>
           }
         >
-          {waiting(group).length > 0 && (
+          {canEdit(group) && (
             <section className="card">
               <h2>ดูแลก๊วน</h2>
               <div className="group-tools">
+                <Link href={`/groups/${id}/edit`} prefetch={false} className="button">
+                  แก้ข้อมูลก๊วน
+                </Link>
                 <Link href={`/groups/${id}`} prefetch={false} className="button">
                   ดูหน้าก๊วน
                 </Link>
                 <CopyLink groupId={id} />
+                <CancelGroup groupId={id} possible={canCancel(group)} cancel={cancelGroupAction} />
               </div>
             </section>
           )}

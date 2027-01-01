@@ -9,7 +9,7 @@ import "./group-view.css";
 export function PeriodRow({ period, short, text }: { period: PeriodView; short?: boolean; text?: string }) {
   const open = period.state === "open";
   return (
-    <span className={open ? "places open" : "places"}>
+    <span className={open ? "places open" : period.state === "cancelled" ? "places cancelled" : "places"}>
       <span>{period.time} น.</span>
       <b>{text ?? placesText(period)}</b>
       <span className="places-bar" aria-hidden="true">

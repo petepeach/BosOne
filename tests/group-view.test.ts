@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardPeriods, feeText, hasRoom, placesText, upcoming, viewPeriods, type GroupView } from "@/lib/group-view";
+import { cardPeriods, feeText, hasRoom, isCancelled, placesText, upcoming, viewPeriods, type GroupView } from "@/lib/group-view";
 import { accessTo } from "@/lib/server/group-views";
 
 const at = (time: string, day = "2027-01-09") => new Date(`${day}T${time}:00+07:00`);
@@ -71,12 +71,47 @@ describe("a group and its periods", () => {
   });
 });
 
+describe("cancelled", () => {
+  const two = (now: Date, cancelled: boolean[], whole = false): GroupView => ({
+    ...group("a", now, []),
+    ...viewPeriods("2027-01-09", cancelled.map((c, i) => ({
+      id: `a${i}`, starts: `${19 + i}:00:00`, ends: `${20 + i}:00:00`, courts: 1, people: 1, capacity: 10, cancelled: c,
+    })), now, whole),
+  });
+  it("AC-GS-020-2 and 021-2: a cancelled group has no room, is in no list, and says so also when its time has passed", () => {
+    for (const time of ["12:00", "19:30", "23:00"]) {
+      const g = two(at(time), [false, false], true);
+      expect(isCancelled(g)).toBe(true);
+      expect(g.periods.map((p) => p.state)).toEqual(["cancelled", "cancelled"]);
+      expect([hasRoom(g), upcoming([g])]).toEqual([false, []]);
+    }
+  });
+  it("AC-GS-030-4: one cancelled period does not cancel the group, and is not on its card", () => {
+    const g = two(at("12:00"), [true, false]);
+    expect(isCancelled(g)).toBe(false);
+    expect(labels(g)).toEqual(["ถูกยกเลิก", "ว่าง 9 ที่"]);
+    expect(cardPeriods(g).shown.map((p) => p.id)).toEqual(["a1"]);
+    expect(upcoming([g])).toHaveLength(1);
+  });
+});
+
 describe("who sees what", () => {
-  const of = (mine: number[]) => ({ organizerId: "org", periods: mine.map((n) => ({ mine: Array.from({ length: n }, () => ({ id: "x" })) })) });
+  const of = (mine: number[], cancelled: number[] = [], removed: number[] = []) => ({
+    organizerId: "org",
+    periods: mine.map((n, i) => ({
+      mine: Array.from({ length: n }, () => ({ id: "x" })), cancelledAt: cancelled.includes(i) ? "2027-01-01" : null,
+      removed: removed.includes(i) ? [{ blocks: true }] : [],
+    })),
+  });
   it("AC-GS-008-1, 008-2 and 007-5: names for people in any period, the button for the organizer", () => {
     expect(accessTo(of([0, 0]), null)).toEqual({ group: true, people: false, manage: false });
     expect(accessTo(of([0, 0]), "someone")).toEqual({ group: true, people: false, manage: false });
     expect(accessTo(of([0, 1]), "player")).toEqual({ group: true, people: true, manage: false });
     expect(accessTo(of([1, 1]), "org")).toEqual({ group: true, people: true, manage: true });
+  });
+  it("AC-GS-030-12 and 030-13: keeps the contact for someone whose period was cancelled, but not when they were taken out of another", () => {
+    expect(accessTo(of([1, 0], [0]), "player").people).toBe(true);
+    expect(accessTo(of([1, 0], [0], [1]), "player").people).toBe(false);
+    expect(accessTo(of([1, 1, 0], [0], [2]), "player").people).toBe(true); // still in the second period
   });
 });

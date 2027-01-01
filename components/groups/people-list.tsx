@@ -11,9 +11,8 @@ const FIRST = 5; // names shown before "show all"
 const SEARCH_FROM = 20; // longer lists get a search field
 const TABS = 3; // more periods than this do not fit side by side on a phone
 
-const STARTED = { started: "เริ่มแล้ว", past: "ผ่านไปแล้ว" };
-export const tabText = ({ state }: Pick<PeriodView, "state">, count: string) =>
-  state === "started" || state === "past" ? STARTED[state] : `${count} คน`;
+const CLOSED: { [state in PeriodView["state"]]?: string } = { started: "เริ่มแล้ว", past: "ผ่านไปแล้ว", cancelled: "ถูกยกเลิก" };
+export const tabText = ({ state }: Pick<PeriodView, "state">, count: string) => CLOSED[state] ?? `${count} คน`;
 
 /** Chooses one period: tabs, or a list when there are many. Nothing for a group with one period. */
 export function PeriodPicker({ id, periods, index, onChoose }: {

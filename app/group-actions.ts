@@ -1,12 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { CANCEL_FAILED, CANCEL_STARTED, canEdit, EDIT_FAILED, savedGroup, type EditResult } from "@/lib/edit-rules";
 import type { GroupErrors, GroupInput } from "@/lib/group-rules";
 import { JOIN_FAILED, LEAVE_FAILED, refusedText } from "@/lib/join-rules";
 import { checkGuest, type ManageResult } from "@/lib/manage-rules";
 import { loginPath } from "@/lib/return-to";
-import { mayManage } from "@/lib/server/group-views";
-import { addBack, addGuest, createGroup, isId, joinGroup, leaveGroup, removePerson } from "@/lib/server/groups";
+import { getGroupDetails, mayManage } from "@/lib/server/group-views";
+import { addBack, addGuest, cancelGroup, createGroup, editGroup, isId, joinGroup, leaveGroup, removePerson } from "@/lib/server/groups";
 import { getMember } from "@/lib/server/member";
 
 export type CreateResult = {
@@ -76,7 +77,8 @@ export async function leaveGroupAction(groupId: string, periodId: string | null)
     if (!member) return { next: loginPath(`/groups/${groupId}`) };
     const answer = await leaveGroup(member.id, groupId, periodId);
     refresh(groupId);
-    return answer === "left" ? {} : { message: answer === "started" ? "เริ่มแล้ว จึงออกไม่ได้" : LEAVE_FAILED };
+    if (answer === "left") return {};
+    return { message: { started: "เริ่มแล้ว จึงออกไม่ได้", cancelled: "ถูกยกเลิกแล้ว จึงออกไม่ได้", organizer: LEAVE_FAILED }[answer] };
   } catch (error) {
     console.error("Leaving a group failed:", (error as Error).message);
     return { message: LEAVE_FAILED };
@@ -85,6 +87,7 @@ export async function leaveGroupAction(groupId: string, periodId: string | null)
 
 function refreshManage(groupId: string) {
   revalidatePath(`/groups/${groupId}/manage`);
+  revalidatePath(`/groups/${groupId}/edit`);
   refresh(groupId);
 }
 
@@ -131,4 +134,42 @@ export async function addBackAction(groupId: string, removedId: string, periodId
     const answer = await addBack(groupId, removedId, periodId);
     return answer === "added" ? {} : { reason: answer };
   });
+}
+
+/** `seen` is the group's `editedAt` from when the form was opened. `confirmed`: see `EditResult.ask`. */
+export async function editGroupAction(groupId: string, seen: string | null, input: GroupInput, confirmed: string[]): Promise<EditResult> {
+  try {
+    const goodSeen = seen === null || (typeof seen === "string" && seen.length < 50 && !Number.isNaN(Date.parse(seen)));
+    if (!isId(groupId) || !goodSeen || !Array.isArray(confirmed) || confirmed.length > 50 || !confirmed.every(isId)) throw new Error("Bad request");
+    const member = await getMember();
+    if (!member) return { next: loginPath(`/groups/${groupId}/edit`), keep: true };
+    const details = await getGroupDetails(groupId, member.id);
+    if (!details?.canManage) throw new Error("Not allowed");
+    const result = canEdit(details.group) ? await editGroup(groupId, savedGroup(details.group), seen, input, confirmed) : "locked";
+    if (result === "locked") {
+      refreshManage(groupId);
+      return { next: `/groups/${groupId}/manage` };
+    }
+    if (Object.keys(result).length) return result;
+    refreshManage(groupId);
+    return { next: `/groups/${groupId}/manage?saved=1` };
+  } catch (error) {
+    console.error("Editing a group failed:", (error as Error).message);
+    return { message: EDIT_FAILED };
+  }
+}
+
+export async function cancelGroupAction(groupId: string): Promise<JoinResult> {
+  try {
+    if (!isId(groupId)) throw new Error("Bad request");
+    const member = await getMember();
+    if (!member) return { next: loginPath(`/groups/${groupId}/manage`) };
+    if (!(await mayManage(groupId, member.id))) throw new Error("Not allowed");
+    const answer = await cancelGroup(groupId);
+    refreshManage(groupId);
+    return answer === "cancelled" ? { next: `/groups/${groupId}/manage?cancelled=1` } : { message: CANCEL_STARTED };
+  } catch (error) {
+    console.error("Cancelling a group failed:", (error as Error).message);
+    return { message: CANCEL_FAILED };
+  }
 }

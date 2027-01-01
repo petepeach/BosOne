@@ -11,7 +11,7 @@ import { SESSION_COOKIE } from "@/lib/session-cookie";
 const reasons: [path: RegExp, reason?: LoginReason][] = [
   [/^\/account$/, "account"],
   [/^\/groups\/new$/, "create"],
-  [/^\/groups\/[^/]+\/manage$/],
+  [/^\/groups\/[^/]+\/(manage|edit)$/],
   [/^\/my-groups$/, "mine"],
 ];
 
@@ -22,4 +22,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.redirect(new URL(loginPath(pathname + search, page[1]), request.url));
 }
 
-export const config = { matcher: ["/account", "/groups/new", "/groups/:id/manage", "/my-groups"] };
+export const config = { matcher: ["/account", "/groups/new", "/groups/:id/manage", "/groups/:id/edit", "/my-groups"] };

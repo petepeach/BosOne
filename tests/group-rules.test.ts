@@ -13,6 +13,42 @@ const form = (extra: Partial<GroupInput> = {}): GroupInput => ({
 const errorsOf = (extra: Partial<GroupInput>) => checkGroup(form(extra), { now: NOW }).errors;
 const periodErrors = (...periods: PeriodInput[]) => errorsOf({ periods }).periods;
 
+describe("editing", () => {
+  const saved = {
+    courtId: "1", date: "2027-01-05",
+    periods: [{ id: "a", start: "11:00", end: "12:30", started: true }, { id: "b", start: "19:00", end: "20:00", started: false }],
+  };
+  const edit = (periods: PeriodInput[], openingHours: string | null = "10:00–22:00", extra: Partial<GroupInput> = {}) =>
+    checkGroup(form({ date: "2027-01-05", periods, ...extra }), { now: NOW, saved, openingHours });
+  const a = { ...period("11:00", "12:30"), id: "a" };
+  const b = { ...period("19:00", "20:00"), id: "b" };
+
+  it("AC-GS-030-8: a period that has started is not judged, and keeps its id", () => {
+    const { errors, group } = edit([a, b]);
+    expect(errors).toEqual({});
+    expect(group?.periods.map((p) => p.id)).toEqual(["a", "b"]);
+  });
+
+  it("AC-GS-030-15: opening hours count only for a period that moves, a new one, or another court or day", () => {
+    const closes = "สนามปิด 19:30 น. เลือกเวลาจบไม่เกินเวลานี้";
+    expect(edit([a, b], "10:00–19:30").errors).toEqual({});
+    expect(edit([a, { ...b, capacity: "30" }], "10:00–19:30").errors).toEqual({});
+    expect(edit([a, { ...b, end: "20:30" }], "10:00–19:30").errors.periods?.[1]).toEqual({ end: closes });
+    expect(edit([a, b, period("20:00", "21:00")], "10:00–19:30").errors.periods).toEqual([{}, {}, { end: closes }]);
+    expect(edit([b], "10:00–19:30", { courtId: "2" }).errors.periods).toEqual([{ end: closes }]);
+  });
+
+  it("AC-GS-019-5 and 030-10: every other rule stays", () => {
+    expect(edit([a, { ...b, courts: "0", capacity: "1" }]).errors.periods?.[1]).toEqual({
+      courts: "ต้องมีอย่างน้อย 1 คอร์ท", capacity: "ต้องรับอย่างน้อย 2 คน รวมคุณ",
+    });
+    expect(edit([a, { ...b, start: "11:30" }]).errors.periods?.[1].start).toBe("เวลาเริ่มต้องยังไม่ผ่านไป");
+    expect(edit([a, { ...b, start: "12:00" }]).errors.periods?.[1].overlap).toContain("11:00–12:30");
+    expect(edit([a, { ...b, capacity: "90" }]).errors.total).toBeTruthy();
+    expect(edit([]).errors.total).toBe("ใส่ช่วงเวลาอย่างน้อย 1 ช่วง");
+  });
+});
+
 describe("the group form", () => {
   it("returns the values to save", () => {
     const input = form({ name: " ก๊วน ", fee: "๑๕๐.50", skill: "กลาง", contact: " LINE: test ", periods: [period("19:00", "20:00", "๓", "20")] });
