@@ -61,6 +61,19 @@
 
 /* The same drawing as pencil lines. They stay still: redrawing the wobbly lines makes phones stutter (7 frames a second, not 60). */
 .pencil .scene { filter: url(#rough); }
+/* Safari leaves the lines out when the filter gets too large. So it skips the spare floor on all but phones,
+   and in Safari on the largest sharp windows the lines are straight. Tested in home.spec.ts. */
+@media (min-width: 1024px), (min-height: 600px) {
+  .pencil .wide .scene { filter: url(#rough-no-spare); }
+}
+@supports (font: -apple-system-body) {
+  @media (min-resolution: 1.5dppx) and (min-width: 1921px), (min-resolution: 1.5dppx) and (min-height: 1081px), (min-width: 3201px), (min-height: 1801px) {
+    .pencil .wide .scene { filter: none; }
+  }
+  @media (min-resolution: 1.5dppx) and (min-width: 1041px), (min-resolution: 1.5dppx) and (min-height: 1367px), (min-width: 2081px), (min-height: 2733px) {
+    .pencil .tall .scene { filter: none; }
+  }
+}
 .pencil .scene * { fill: var(--paper); stroke: #93aac5; stroke-width: 1.7; }
 .pencil .scene .bg { stroke: none; }
 .pencil .scene [fill="none"] { fill: none; }

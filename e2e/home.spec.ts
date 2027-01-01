@@ -213,6 +213,84 @@ test("the bars of a phone's browser cover no button, only the spare floor of the
   await lower.close();
 });
 
+// Safari leaves the pencil lines out when the area of their filter is too large. That shows only on sharp screens: iPads, MacBooks and bigger.
+for (const [width, height] of [[390, 664], [820, 1180], [1024, 1366], [1090, 1366], [1100, 1400], [1023, 1080], [1194, 834], [1366, 1024], [1440, 900], [1728, 1000], [1920, 1080], [1920, 1200], [1080, 1920], [2560, 1440]]) {
+  test(`the pencil lines are there on a sharp screen of ${width}x${height}`, async ({ browser, baseURL }, info) => {
+    test.skip(info.project.name.endsWith("phone"), "the same as at computer size: this test sets its own screen");
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+    const page = await context.newPage();
+    await page.goto(baseURL!);
+    await scriptReady(page);
+    // The buildings on the left, away from the circle of colour.
+    const clip = { x: 0, y: height * 0.45, width: width * 0.2, height: height * 0.2 };
+    const reader = await context.newPage();
+    const inked = async () => {
+      const picture = (await page.screenshot({ clip })).toString("base64");
+      return reader.evaluate(async (data) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const draw = canvas.getContext("2d")!;
+        draw.drawImage(image, 0, 0);
+        const { data: dots } = draw.getImageData(0, 0, image.width, image.height);
+        let dark = 0;
+        for (let i = 0; i < dots.length; i += 4) if (dots[i] < 215) dark++;
+        return (400 * dark) / dots.length; // percent
+      }, picture);
+    };
+    await expect.poll(inked, { timeout: 15_000 }).toBeGreaterThan(2);
+    // They stay there after a scroll.
+    await page.evaluate(() => scrollTo(0, 300));
+    await expect(page.locator(".stage")).toHaveAttribute("data-moved", "true");
+    await page.evaluate(() => scrollTo(0, 0));
+    await scriptReady(page);
+    await expect.poll(inked).toBeGreaterThan(2);
+    await context.close();
+  });
+}
+
+test("when the page opens with the bars of a phone's browser hidden and they come, the button down is not on the panda", async ({ page }) => {
+  const resize = async (height: number) => {
+    await page.setViewportSize({ width: 440, height });
+    await page.waitForFunction((h) => innerHeight === h, height);
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  };
+  const free = () =>
+    page.evaluate(() => {
+      const button = document.querySelector(".more")!.getBoundingClientRect();
+      return [...document.querySelectorAll(".colour .tall .panda-pal :is(path, ellipse, circle, rect)")]
+        .map((e) => e.getBoundingClientRect())
+        .every((r) => button.right <= r.left || button.left >= r.right || button.bottom <= r.top || button.top >= r.bottom);
+    });
+  const circle = () => page.locator(".layer.colour").evaluate((e) => getComputedStyle(e).clipPath);
+  await page.setViewportSize({ width: 440, height: 850 });
+  await page.goto("/");
+  await scriptReady(page);
+  await resize(760);
+  await expect.poll(free).toBe(true);
+  // From now on nothing moves.
+  const first = await circle();
+  for (const height of [850, 760]) {
+    await resize(height);
+    expect(await circle()).toBe(first);
+  }
+  // Further down the button is not there, so the picture waits until the page is back at the top.
+  await resize(850);
+  await page.reload();
+  await scriptReady(page);
+  await page.evaluate(() => scrollTo(0, 400));
+  await expect(page.locator(".stage")).toHaveAttribute("data-moved", "true");
+  const down = await circle();
+  await resize(760);
+  expect(await circle()).toBe(down);
+  await page.evaluate(() => scrollTo(0, 0));
+  await scriptReady(page);
+  await expect.poll(free).toBe(true);
+});
+
 test("the scroll changes only the circle, so that Safari keeps up", async ({ page }) => {
   await page.goto("/");
   await scriptReady(page);

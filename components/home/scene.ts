@@ -120,7 +120,10 @@ const pandaPal = () => {
 <g class="swing">${plainRacket(-50, -17, 0.85, -14)}${arm}</g><g class="hold">${plainShuttle(300, 132, 0.85, 12)}<g transform="translate(340 0) scale(-1 1)">${arm}</g></g>
 ${pandaFace()}</g>`);
 };
-/** The tall drawing is for a screen held upright, the wide one for every other shape. */
+/**
+ * The tall drawing is for a screen held upright, the wide one for every other shape.
+ * Keep everything close to the edges: Safari leaves the pencil lines out when the whole drawing, with what sticks out, is too large.
+ */
 export const scene = (phone: boolean) => {
   const W = phone ? 800 : 1600,
     H = phone ? 1500 : 900,
@@ -161,5 +164,5 @@ export const scene = (phone: boolean) => {
   const pals = phone
     ? `<g class="float">${plainShuttle(110, H - 715, 1.1, -58)}</g>${put(pandaPal(), 330, H - 580, 1)}`
     : `<g class="float">${plainShuttle(300, 500, 1.7, -58)}</g>${put(pandaPal(), 1020, 508, 1)}`;
-  return `<svg class="scene" viewBox="0 0 ${W} ${H + SPARE}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect class="bg" x="-400" y="-600" width="${W + 800}" height="${H + 700 + SPARE}" fill="${C.sky}"/>${phone ? `<circle cx="650" cy="180" r="62" fill="${C.butter}" ${pen(5)}/>` : `<circle cx="1390" cy="150" r="62" fill="${C.butter}" ${pen(5)}/>`}${phone ? cloud(60, 200, 1, "c1") + cloud(470, 640, 0.9, "c2") : cloud(110, 130, 1.2, "c1") + cloud(1262, 232, 0.7, "c2") + cloud(330, 330, 0.7, "c2")}${city}${rail}${trees}${courtFloor(W, H, hz, W / 2)}${phone ? netAt(178, 622, 1133, 128) : netAt(352, 1248, 698, 112)}<ellipse cx="${phone ? 500 : 1190}" cy="${phone ? H - 230 : H - 42}" rx="136" ry="12" fill="${C.ink}" opacity=".16"/><ellipse cx="${phone ? 160 : 318}" cy="${phone ? H - 28 : H - 18}" rx="0" ry="0" fill="${C.ink}" opacity=".16"/>${pals}</svg>`;
+  return `<svg class="scene" viewBox="0 0 ${W} ${H + SPARE}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect class="bg" width="${W}" height="${H + SPARE}" fill="${C.sky}"/>${phone ? `<circle cx="650" cy="180" r="62" fill="${C.butter}" ${pen(5)}/>` : `<circle cx="1390" cy="150" r="62" fill="${C.butter}" ${pen(5)}/>`}${phone ? cloud(60, 200, 1, "c1") + cloud(470, 640, 0.9, "c2") : cloud(110, 130, 1.2, "c1") + cloud(1262, 232, 0.7, "c2") + cloud(330, 330, 0.7, "c2")}${city}${rail}${trees}${courtFloor(W, H, hz, W / 2)}${phone ? netAt(178, 622, 1133, 128) : netAt(352, 1248, 698, 112)}<ellipse cx="${phone ? 500 : 1190}" cy="${phone ? H - 230 : H - 42}" rx="136" ry="12" fill="${C.ink}" opacity=".16"/><ellipse cx="${phone ? 160 : 318}" cy="${phone ? H - 28 : H - 18}" rx="0" ry="0" fill="${C.ink}" opacity=".16"/>${pals}</svg>`;
 };

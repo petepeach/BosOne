@@ -14,6 +14,7 @@ import { scene, SPARE } from "./scene";
 const TALL = { x: 490, y: 1100, width: 800, height: 1500, radius: 242 };
 const WIDE = { x: 1180, y: 690, width: 1600, height: 900, radius: 250 };
 const WIDE_QUERY = "(min-aspect-ratio: 4/5)"; // the same as in home.css
+const MOVED = 0.04; // after this part of the scroll the button down goes away
 const COMPUTER = 1024; // from this width a new height is a new window size, not the bars of a phone
 
 type Place = { art: typeof TALL; width: number; tall: number; scale: number; x: number; y: number; start: number; whole: number; travel: number };
@@ -25,7 +26,9 @@ function measure(hero: HTMLElement, stage: HTMLElement, last?: Place) {
   const art = window.matchMedia(WIDE_QUERY).matches ? WIDE : TALL;
   // The same width with a little more or less height: the bars of a phone's browser came or went, so nothing may move.
   const sameScreen = last && last.art === art && last.width === width && width < COMPUTER;
-  if (sameScreen && Math.abs(height - last.tall) <= SPARE * last.scale) return last;
+  // Only when the bars come for the first time, at the top of the page, everything moves up once: the button down would be on the panda.
+  const buttonOnPanda = last && height < last.tall && -hero.getBoundingClientRect().top <= MOVED * last.travel;
+  if (sameScreen && !buttonOnPanda && Math.abs(height - last.tall) <= SPARE * last.scale) return last;
   const scale = Math.max(width / art.width, height / art.height);
   const middle = (width - art.width * scale) / 2;
   // The panda is on the right of the wide drawing. A narrow window shows more of that side, up to 1440.
@@ -54,7 +57,7 @@ function paint(hero: HTMLElement, stage: HTMLElement, { x, y, start, whole, trav
   stage.querySelector<HTMLElement>(".layer.colour")!.style.clipPath = `circle(${r}px at ${x}px ${y}px)`;
   const ring = stage.querySelector<HTMLElement>(".ring")!;
   ring.style.width = ring.style.height = `${r * 2}px`;
-  stage.dataset.moved = String(scrolled > 0.04);
+  stage.dataset.moved = String(scrolled > MOVED);
   stage.dataset.done = String(step > 0.97);
 }
 
@@ -130,6 +133,11 @@ export function Opening() {
     <div className={still ? "still" : undefined}>
       <svg width="0" height="0" className="rough-filter" aria-hidden="true">
         <filter id="rough" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="4" />
+          <feDisplacementMap in="SourceGraphic" scale="3" />
+        </filter>
+        {/* The same without the spare floor, for all but phones: 900 of the 900 + SPARE units of the wide drawing. */}
+        <filter id="rough-no-spare" x="0" y="0" width="100%" height="75%">
           <feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="4" />
           <feDisplacementMap in="SourceGraphic" scale="3" />
         </filter>
