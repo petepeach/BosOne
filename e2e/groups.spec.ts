@@ -78,16 +78,22 @@ test("the form is off until the page is ready, so nothing typed is lost or shown
   });
   await page.goto("/groups/new", { waitUntil: "commit" });
   const button = page.getByRole("button", { name: "สร้างก๊วน" });
+  const usable = page.locator("form").locator("input:enabled, select:enabled, button:enabled");
   if (browserName === "webkit") {
-    // Safari keeps the loading page until the scripts are there, so there is no form to use too early.
-    await expect(page.getByText("กำลังโหลด")).toBeVisible();
-    await expect(button).toHaveCount(0);
+    // Safari chooses itself when to show the form: it may keep the loading page until the scripts are there.
+    // Either is fine, as long as nothing in the form can be used.
+    await expect(page.getByText("กำลังโหลด").or(button).first()).toBeAttached();
+    for (let i = 0; i < 10; i++) {
+      expect(await usable.count()).toBe(0);
+      await page.waitForTimeout(100);
+    }
   } else {
     await expect(button).toBeDisabled();
     await expect(page.getByLabel("ชื่อก๊วน")).toBeDisabled();
   }
   open();
   await expect(button).toBeEnabled();
+  expect(await usable.count()).toBeGreaterThan(5);
   await fill(page);
   await send(page);
   await made(page);
