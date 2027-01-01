@@ -85,6 +85,15 @@ it("fails when Resend refuses, and says why", async () => {
   expect(await problem(checkMailServer())).toBe("ENOTFOUND: fetch failed");
 });
 
+it.each([
+  // The same name as the answer to a good key that may only send, but with 403.
+  ["restricted_api_key", "API key is not active"],
+  ["suspended_api_key", "This API key is suspended"],
+])("a key that is switched off counts as broken: %s", async (name, message) => {
+  says(403, { statusCode: 403, name, message });
+  expect(await problem(checkMailServer())).toBe(`RESEND_403: ${name}: ${message}`);
+});
+
 it("does not wait forever for Resend", async () => {
   says(200, { id: "1" });
   await checkMailServer();

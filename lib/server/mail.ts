@@ -73,7 +73,8 @@ export async function checkMailServer() {
   if (!ask) return void (await mailServer().verify());
   await ask("GET", "domains").catch((error) => {
     // A key that may only send cannot read this list. This answer says that the key itself is good.
-    if (error.reason !== "restricted_api_key") throw error;
+    // With 403 the same name means that the key is switched off.
+    if (error.code !== "RESEND_401" || error.reason !== "restricted_api_key") throw error;
   });
 }
 

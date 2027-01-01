@@ -5,6 +5,7 @@ const PORT = Number(process.env.PORT ?? 3177);
 const [pretendLogin] = base.webServer as { command: string; url: string }[];
 
 // On Cloudflare emails go through Resend. "npm run db:login" plays it, and puts them in the same mailbox.
+// The copy without working email has a key that is switched off: Resend's answer to it looks most like the one to a good key.
 const resend = (key: string) => ({
   SMTP_URL: `smtp://resend:${key}@smtp.resend.com:587?requireTLS=true`,
   RESEND_API_URL: `http://127.0.0.1:${PORT + 3}`,
@@ -32,7 +33,7 @@ const config: typeof base = {
   webServer: [
     pretendLogin,
     simulator(PORT, { ...resend("re_pretend"), FACEBOOK_GRAPH_URL: `http://127.0.0.1:${PORT + 3}`, GOOGLE_MAPS_EMBED_KEY: "test-key" }),
-    simulator(PORT + 1, { SIGNUP_WITH_DRAFT_POLICY: "", TEST_PAGES: "", GOOGLE_MAPS_EMBED_KEY: "", ...resend("re_wrong") }),
+    simulator(PORT + 1, { SIGNUP_WITH_DRAFT_POLICY: "", TEST_PAGES: "", GOOGLE_MAPS_EMBED_KEY: "", ...resend("re_inactive") }),
   ],
 };
 export default config;

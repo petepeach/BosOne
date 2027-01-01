@@ -99,6 +99,7 @@ createServer({ key: readFileSync(KEY), cert: readFileSync(CERTIFICATE) }, async 
 async function resend(request, pathname, json) {
   const refuse = (status, name, message) => json(status, { statusCode: status, name, message });
   if (!request.headers["user-agent"]) return refuse(403, "forbidden", "1010");
+  if (request.headers.authorization === "Bearer re_inactive") return refuse(403, "restricted_api_key", "API key is not active");
   if (request.headers.authorization !== "Bearer re_pretend") return refuse(401, "validation_error", "API key is invalid");
   if (pathname === "/domains") return refuse(401, "restricted_api_key", "This API key is restricted to only send emails");
   if (request.method !== "POST") return refuse(405, "method_not_allowed", "Method is not allowed");
