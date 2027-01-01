@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { cardPeriods, feeText, type GroupView } from "@/lib/group-view";
+import { HIDDEN } from "@/lib/hide-rules";
 import { PeriodRow } from "./period-row";
+import "./hide-group.css";
 
 /** One group in the list. It has no names, because everyone can open the list. */
 export function GroupCard({ group }: { group: GroupView }) {
@@ -10,6 +12,7 @@ export function GroupCard({ group }: { group: GroupView }) {
   return (
     // Not fetched ahead: a long list would ask for every group at once
     <Link href={`/groups/${group.id}`} prefetch={false} className="group-card">
+      {group.hidden && <b className="hidden-label">{HIDDEN}</b>}
       <h3>{group.name}</h3>
       <p>
         <Icon name="clock" />

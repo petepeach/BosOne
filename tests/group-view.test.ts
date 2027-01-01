@@ -96,27 +96,38 @@ describe("cancelled", () => {
 });
 
 describe("who sees what", () => {
-  const of = (mine: number[], cancelled: number[] = [], removed: number[] = []) => ({
-    organizerId: "org",
+  const of = (mine: number[], cancelled: number[] = [], removed: number[] = [], hidden = false) => ({
+    organizerId: "org", hidden,
     periods: mine.map((n, i) => ({
       mine: Array.from({ length: n }, () => ({ id: "x" })), cancelledAt: cancelled.includes(i) ? "2027-01-01" : null,
       removed: removed.includes(i) ? [{ blocks: true }] : [],
     })),
   });
   it("AC-GS-008-1, 008-2 and 007-5: names for people in any period, the button for the organizer", () => {
-    expect(accessTo(of([0, 0]), null)).toEqual({ group: true, people: false, manage: false });
-    expect(accessTo(of([0, 0]), { id: "someone", is_admin: false })).toEqual({ group: true, people: false, manage: false });
-    expect(accessTo(of([0, 1]), { id: "player", is_admin: false })).toEqual({ group: true, people: true, manage: false });
-    expect(accessTo(of([1, 1]), { id: "org", is_admin: false })).toEqual({ group: true, people: true, manage: true });
+    expect(accessTo(of([0, 0]), null)).toEqual({ group: true, people: false, manage: false, hide: false });
+    expect(accessTo(of([0, 0]), { id: "someone", is_admin: false })).toEqual({ group: true, people: false, manage: false, hide: false });
+    expect(accessTo(of([0, 1]), { id: "player", is_admin: false })).toEqual({ group: true, people: true, manage: false, hide: false });
+    expect(accessTo(of([1, 1]), { id: "org", is_admin: false })).toEqual({ group: true, people: true, manage: true, hide: false });
   });
   it("AC-GS-005-5, 008-4 and 018-5: an Admin sees and manages every group, also one they were taken out of", () => {
     for (const group of [of([0, 0]), of([0, 1]), of([0, 0], [], [1]), of([0, 0], [0, 1])]) {
-      expect(accessTo(group, { id: "admin", is_admin: true })).toEqual({ group: true, people: true, manage: true });
+      expect(accessTo(group, { id: "admin", is_admin: true })).toEqual({ group: true, people: true, manage: true, hide: true });
     }
   });
   it("AC-GS-030-12 and 030-13: keeps the contact for someone whose period was cancelled, but not when they were taken out of another", () => {
     expect(accessTo(of([1, 0], [0]), { id: "player", is_admin: false }).people).toBe(true);
     expect(accessTo(of([1, 0], [0], [1]), { id: "player", is_admin: false }).people).toBe(false);
     expect(accessTo(of([1, 1, 0], [0], [2]), { id: "player", is_admin: false }).people).toBe(true); // still in the second period
+  });
+  it("AC-GS-023-1 to 023-6: a hidden group exists only for people in it and Admin, and only Admin hides it", () => {
+    const sees = (group: ReturnType<typeof of>, id: string | null, is_admin = false) => accessTo(group, id === null ? null : { id, is_admin });
+    const nobody = { group: false, people: false, manage: false, hide: false };
+    expect(sees(of([0, 0], [], [], true), null)).toEqual(nobody);
+    expect(sees(of([0, 0], [], [], true), "someone")).toEqual(nobody);
+    expect(sees(of([0, 0], [], [1], true), "taken out")).toEqual(nobody);
+    expect(sees(of([1, 0], [0], [1], true), "taken out")).toEqual(nobody); // what is left was cancelled
+    expect(sees(of([0, 1], [], [0], true), "player")).toEqual({ group: true, people: true, manage: false, hide: false }); // out of one, in the other
+    expect(sees(of([1, 1], [], [], true), "org")).toEqual({ group: true, people: true, manage: true, hide: false });
+    expect(sees(of([0, 0], [], [], true), "admin", true)).toEqual({ group: true, people: true, manage: true, hide: true });
   });
 });

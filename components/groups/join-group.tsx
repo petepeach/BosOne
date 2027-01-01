@@ -80,7 +80,7 @@ export function JoinGroup({ groupId, periods, mine: everyMine, removedFrom, orga
       startTransition(() => {
         dialog.current?.close();
         setMessage(result.message);
-        if (result.next) router.push(result.next);
+        if (result.next) (result.gone ? router.replace : router.push)(result.next);
       });
     });
   };

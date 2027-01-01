@@ -29,6 +29,8 @@ export type GroupView = {
   fee: number | null;
   court: { id: number; name: string; district: string };
   periods: PeriodView[];
+  /** An Admin hid it. Only there for an Admin. */
+  hidden?: true;
 };
 
 export const clock = (time: string) => time.slice(0, 5);
