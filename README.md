@@ -10,7 +10,8 @@ So far it has:
 - log in with LINE, Google or Facebook, and choose a name the first time
 - a forgotten password replaced through a link in an email
 - pages for Admin to add, change, hide and show courts, at `/admin/courts`
-- creating a group session with one or more time periods, at `/groups/new`. The list of groups is not built yet
+- creating a group session with one or more time periods, at `/groups/new`
+- the list of open groups at `/groups`, the page of one group, and the nearest groups on the home page. Joining is not built yet
 - the shared base: menu, loading and error states, and the "page not found" page
 
 ## Run it
@@ -49,7 +50,7 @@ npm run test:e2e:admin                           # not at the same time as the o
 
 The last three need the local database and `.env.local`. The browser tests also need the made-up courts, so run `npm run db:reset` first if you changed them or if the database is older than the newest file in `supabase/migrations/`.
 
-`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next three: one where sign up is closed, email does not work, and there are no test pages and no key for the map, and two for the pretend LINE, Google and Facebook. If `.env.local` is older than this, run `npm run db:env` again. The map uses a made-up key, and the tests never call Google. Tests of slow, failed and empty court lists start their own copies of the app with a pretend database, on ports that are free. The app prints "Reading courts failed" during those tests. That is expected.
+`npm run test:e2e` builds the app and tests it in Chromium, WebKit (Safari's engine) and Firefox, at phone and computer sizes. It uses port 3177 (or set `PORT`) and the next three: one where sign up is closed, email does not work, and there are no test pages and no key for the map, and two for the pretend LINE, Google and Facebook. If `.env.local` is older than this, run `npm run db:env` again. The map uses a made-up key, and the tests never call Google. Tests of slow, failed and empty lists of courts and groups start their own copies of the app with a pretend database, on ports that are free. The app prints "Reading courts failed" during those tests. That is expected.
 
 `npm run test:e2e:admin` tests the Admin pages. It adds courts that everyone sees for a moment, so it would disturb the tests that count the courts. Afterwards its courts stay in the database, hidden.
 
@@ -128,6 +129,8 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
 - `lib/opening-hours.ts` reads from its text when a court opens and closes. The group form and the server both use it
 - `lib/group-rules.ts` the rules for a group and its periods. The database checks them again
+- `lib/group-view.ts` what a page shows of a group: places left, and whether a period is open, full, started or past
+- `lib/server/group-views.ts` reads groups for a page. `accessTo` is the one place that decides who sees a group, its names and its contact
 - `lib/outside-login.ts` and `lib/server/outside.ts` log in with LINE, Google and Facebook. `scripts/pretend-login.mjs` plays them on your computer
 - `lib/server/reset.ts` the links for a new password. It answers the same for every email address
 - `lib/server/` code that uses the secret key: accounts, login, groups, links and emails

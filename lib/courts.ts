@@ -41,7 +41,7 @@ export function recommend(courts: Court[], max = 5) {
 }
 
 /** Five drawings, shared by all courts. A court always gets the same one. */
-export const pictureOf = (court: Court) => `/courts/${court.id % 5}.svg`;
+export const pictureOf = <T extends Pick<Court, "id">>(court: T) => `/courts/${court.id % 5}.svg`;
 
 /** True for "190" or "150-200". False for prices that need words, such as "180 (ก่อน 17:00)". */
 export const isShortPrice = (price: string) => /^[\d.,]+(\s*[-–]\s*[\d.,]+)?$/.test(price.trim());

@@ -181,7 +181,7 @@ test("AC-CS-009-1: opening a page never asks for a position, and buttons for unf
   for (const path of ["/", "/courts"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    for (const name of [/ดูก๊วน/, /สร้างก๊วน/, /เข้าสู่ระบบ/]) {
+    for (const name of [/สร้างก๊วน/, /เข้าสู่ระบบ/]) {
       await expect(page.getByRole("button", { name }).or(page.getByRole("link", { name }))).toHaveCount(0);
     }
     expect(await page.title()).not.toBe("asked");

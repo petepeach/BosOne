@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { cardPeriods, feeText, hasRoom, placesText, upcoming, viewPeriods, type GroupView } from "@/lib/group-view";
+import { accessTo } from "@/lib/server/group-views";
+
+const at = (time: string, day = "2027-01-09") => new Date(`${day}T${time}:00+07:00`);
+type Times = [starts: string, ends: string, people?: number, capacity?: number];
+const group = (id: string, now: Date, periods: Times[], date = "2027-01-09"): GroupView => ({
+  id, name: id, date, skill: null, fee: null, court: { id: 1, name: "court", district: "บางนา" },
+  ...viewPeriods(date, periods.map(([starts, ends, people = 1, capacity = 10], i) => ({
+    id: `${id}${i}`, starts: `${starts}:00`, ends: `${ends}:00`, courts: 1, people, capacity,
+  })), now),
+});
+const labels = (g: GroupView) => g.periods.map(placesText);
+
+describe("a group and its periods", () => {
+  it("AC-GS-026-1: counts each period on its own", () => {
+    const g = group("a", at("12:00"), [["19:00", "20:00", 18, 20], ["20:00", "22:00", 26, 40]]);
+    expect(g.time).toBe("19:00–22:00");
+    expect(g.periods.map((p) => p.time)).toEqual(["19:00–20:00", "20:00–22:00"]);
+    expect(labels(g)).toEqual(["ว่าง 2 ที่", "ว่าง 14 ที่"]);
+  });
+
+  it("starts and ends at the very minute, in Thailand", () => {
+    const states = (time: string) => labels(group("a", at(time), [["19:00", "20:00"]]));
+    expect(states("18:59")).toEqual(["ว่าง 9 ที่"]);
+    expect(states("19:00")).toEqual(["เริ่มแล้ว"]);
+    expect(states("19:59")).toEqual(["เริ่มแล้ว"]);
+    expect(states("20:00")).toEqual(["ผ่านไปแล้ว"]);
+  });
+
+  it("shows midnight as 24:00, and the period lasts until then", () => {
+    const g = group("a", at("23:59"), [["22:00", "24:00"]]);
+    expect(g.time).toBe("22:00–24:00");
+    expect(labels(g)).toEqual(["เริ่มแล้ว"]);
+    expect(labels(group("a", at("00:00", "2027-01-10"), [["22:00", "24:00"]]))).toEqual(["ผ่านไปแล้ว"]);
+  });
+
+  it("never shows places below zero, and a full period that started says so", () => {
+    expect(labels(group("a", at("12:00"), [["19:00", "20:00", 11, 10]]))).toEqual(["เต็มแล้ว"]);
+    expect(labels(group("a", at("19:30"), [["19:00", "20:00", 10, 10]]))).toEqual(["เริ่มแล้ว"]);
+  });
+
+  it("AC-GS-006-1, 006-3, 026-3 and 026-4: sorts by the next start and leaves out what has started", () => {
+    const now = at("19:30");
+    const list = [
+      group("tomorrow", now, [["08:00", "09:00"]], "2027-01-10"),
+      group("second-at-21", now, [["19:00", "20:00"], ["21:00", "22:00"]]),
+      group("started", now, [["19:00", "20:00"]]),
+      group("at-20", now, [["20:00", "22:00"]]),
+      group("full-at-23", now, [["23:00", "24:00", 10, 10]]),
+    ];
+    expect(upcoming(list).map((g) => g.id)).toEqual(["at-20", "second-at-21", "full-at-23", "tomorrow"]);
+  });
+
+  it("AC-GS-026-2: a card has three periods that have not started, and says how many more", () => {
+    const five: Times[] = ["10", "11", "12", "13", "14"].map((h) => [`${h}:00`, `${Number(h) + 1}:00`]);
+    const early = cardPeriods(group("a", at("09:00"), five));
+    expect([early.shown.map((p) => p.time.slice(0, 2)), early.more]).toEqual([["10", "11", "12"], 2]);
+    const later = cardPeriods(group("a", at("10:30"), five));
+    expect([later.shown.map((p) => p.time.slice(0, 2)), later.more]).toEqual([["10", "11", "12", "13"], 1]);
+    expect(cardPeriods(group("a", at("09:00"), five.slice(0, 3))).more).toBe(0);
+  });
+
+  it("AC-CS-019-4: room counts only in a period that has not started", () => {
+    expect(hasRoom(group("a", at("19:30"), [["19:00", "20:00"], ["20:00", "21:00", 10, 10]]))).toBe(false);
+    expect(hasRoom(group("a", at("19:30"), [["19:00", "20:00", 10, 10], ["20:00", "21:00"]]))).toBe(true);
+  });
+
+  it("AC-GS-004-1 and 2: shows a price of 0, and nothing when it was left empty", () => {
+    expect([null, 0, 150, 1250.5].map(feeText)).toEqual([null, "0 บาทต่อคน", "ประมาณ 150 บาทต่อคน", "ประมาณ 1,250.5 บาทต่อคน"]);
+  });
+});
+
+describe("who sees what", () => {
+  const of = (mine: number[]) => ({ organizerId: "org", periods: mine.map((n) => ({ mine: Array.from({ length: n }, () => ({ id: "x" })) })) });
+  it("AC-GS-008-1, 008-2 and 007-5: names for people in any period, the button for the organizer", () => {
+    expect(accessTo(of([0, 0]), null)).toEqual({ group: true, people: false, manage: false });
+    expect(accessTo(of([0, 0]), "someone")).toEqual({ group: true, people: false, manage: false });
+    expect(accessTo(of([0, 1]), "player")).toEqual({ group: true, people: true, manage: false });
+    expect(accessTo(of([1, 1]), "org")).toEqual({ group: true, people: true, manage: true });
+  });
+});

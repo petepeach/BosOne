@@ -17,8 +17,8 @@ describe("menu", () => {
     pathname = "/courts";
     render(<SiteShell>page</SiteShell>);
     const [side, bottom] = screen.getAllByRole("navigation");
-    expect(linksOf(side)).toEqual([["BOS", "/"], FOUR[0], FOUR[3]]);
-    expect(linksOf(bottom)).toEqual([FOUR[0], FOUR[3]]);
+    expect(linksOf(side)).toEqual([["BOS", "/"], FOUR[0], FOUR[1], FOUR[3]]);
+    expect(linksOf(bottom)).toEqual([FOUR[0], FOUR[1], FOUR[3]]);
   });
 
   it("has the same four buttons on phone and computer once every page is finished", () => {
