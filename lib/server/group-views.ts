@@ -54,6 +54,8 @@ export function accessTo(
     manage: organizer || admin,
     /** Hiding the group and showing it again, and reading that it is hidden */
     hide: admin,
+    /** What Admins changed in this group. The organizer cannot read it. */
+    history: admin,
   };
 }
 
@@ -138,6 +140,8 @@ export type GroupDetails = {
   canManage: boolean;
   /** May hide the group and show it again */
   canHide: boolean;
+  /** May read what Admins changed in this group */
+  canSeeHistory: boolean;
   /** The name of the organizer, when the viewer manages this group as Admin and not as its organizer. Else null. */
   managedFor: string | null;
   /** The organizer deleted their account, so there is nobody to contact */
@@ -175,6 +179,7 @@ export async function getGroupDetails(id: string, viewer: Viewer, now = new Date
     courtHidden: row.court.hidden,
     canManage: access.manage,
     canHide: access.hide,
+    canSeeHistory: access.history,
     managedFor: access.manage && row.organizerId !== viewerId ? (organizer?.name ?? "") : null,
     organizerGone: row.organizerId === null,
     editedAt: row.editedAt,
