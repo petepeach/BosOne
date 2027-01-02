@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  callLink, countByDistrict, courtId, isShortPrice, mapEmbed, mapLink, pictureOf, recommend, sortByName, type Court, type CourtDetails,
+  callLink, countByDistrict, courtId, mapEmbed, mapLink, mapPlace, pictureOf, recommend, sortByName, type Court,
 } from "@/lib/courts";
 
 let id = 0;
@@ -27,10 +27,6 @@ describe("court list", () => {
     expect(pictureOf(one)).toBe("/courts/2.svg");
     expect(pictureOf(one)).toBe(pictureOf({ ...one, name: "b" }));
   });
-
-  it.each([["190", true], ["150-200", true], ["1,200", true], ["180 (ก่อน 17:00), 220 (หลัง 17:00)", false]])(
-    "price %s is short: %s", (price, short) => expect(isShortPrice(price)).toBe(short),
-  );
 });
 
 describe("recommended courts", () => {
@@ -84,22 +80,15 @@ describe("one court", () => {
     [null, null],
   ])("phone %s calls %s", (phone, link) => expect(callLink(phone)).toBe(link));
 
-  const details = (extra: Partial<CourtDetails>): CourtDetails => ({ ...court("a"), phone: null, latitude: null, longitude: null, ...extra });
-  const query = (link: string) => new URL(link).searchParams.get("query");
-
-  it("opens the map at the position, also when a number is 0", () => {
-    expect(query(mapLink(details({ latitude: 13.77, longitude: 100.64 })))).toBe("13.77,100.64");
-    expect(query(mapLink(details({ latitude: 0, longitude: 0 })))).toBe("0,0");
+  it("knows the place on the map, also when a number is 0, and nothing without a position", () => {
+    expect(mapPlace({ latitude: 13.77, longitude: 100.64 })).toBe("13.77,100.64");
+    expect(mapPlace({ latitude: 0, longitude: 0 })).toBe("0,0");
+    expect(mapPlace({ latitude: null, longitude: null })).toBeNull();
   });
 
-  it("searches the map for the address when there is no position", () => {
-    expect(query(mapLink(details({ address: "1/2 ซ.ก&ข #3" })))).toBe("1/2 ซ.ก&ข #3 เขตบางนา กรุงเทพฯ");
-  });
-
-  it("shows the same place in the window", () => {
-    const at = new URL(mapEmbed(details({ latitude: 0, longitude: 100.64 }), "a&b"));
+  it("opens the same place in the map app and in the window", () => {
+    expect(new URL(mapLink("0,100.64")).searchParams.get("query")).toBe("0,100.64");
+    const at = new URL(mapEmbed("0,100.64", "a&b"));
     expect([at.origin + at.pathname, at.searchParams.get("q"), at.searchParams.get("key")]).toEqual(["https://www.google.com/maps/embed/v1/place", "0,100.64", "a&b"]);
-    const search = new URL(mapEmbed(details({ address: "1/2 ซ.ก&ข #3" }), "k"));
-    expect([search.pathname, search.searchParams.get("q")]).toEqual(["/maps/embed/v1/search", "1/2 ซ.ก&ข #3 เขตบางนา กรุงเทพฯ"]);
   });
 });
