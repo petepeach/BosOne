@@ -106,7 +106,8 @@ test("AC3 and AC4: another district or near me starts at its own first ten", asy
 test("AC4: the position is not sent or kept when more courts are shown", async ({ page, context }) => {
   const sent: string[] = [];
   page.on("request", (r) => sent.push(r.url() + JSON.stringify(r.headers()) + (r.postData() ?? "")));
-  await page.goto("/courts");
+  // Next.js fetches the pages of the menu ahead. Wait until it is done, or those would count as requests of the button.
+  await page.goto("/courts", { waitUntil: "networkidle" });
   await nearMe(page).click();
   await expect(names(page)).toHaveText(from(33, 24));
   const before = sent.length;
