@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { enter, makeGroup, members } from "./group-data";
 import { db, field, logIn, member } from "./people";
 
@@ -10,17 +10,34 @@ const KEY = process.env.SUPABASE_PUBLISHABLE_KEY!;
 /** Also finds the keys of another Supabase project, such as one that was there when the site was built. */
 const hasKey = (text: string) => text.includes(KEY) || text.includes(process.env.SUPABASE_SECRET_KEY!) || /sb_(publishable|secret)_\w/.test(text);
 
-test("no page, script or answer that reaches the browser has a key of Supabase", async ({ page }) => {
+/** Reads everything that reaches this browser from now on. Ask for the addresses of what had a key at the end. */
+function watch(page: Page) {
   const reading: Promise<{ url: string; found: boolean }>[] = [];
   page.on("response", (answer) => {
     const head = JSON.stringify(answer.headers());
-    reading.push(answer.text().catch(() => "").then((text) => ({ url: answer.url(), found: hasKey(head + text) })));
+    // Pictures, films and fonts are only files. The test below reads all files.
+    const body = /^(image|media|font)$/.test(answer.request().resourceType()) ? Promise.resolve("") : answer.text();
+    reading.push(body.catch(() => "").then((text) => ({ url: answer.url(), found: hasKey(head + text) })));
   });
+  return async () => {
+    const answers = await Promise.all(reading);
+    expect(answers.filter(({ url }) => url.includes("/_next/static/")).length).toBeGreaterThan(0);
+    return answers.filter(({ found }) => found).map(({ url }) => url);
+  };
+}
+
+test("no page, script or answer that reaches a guest has a key of Supabase", async ({ page }) => {
+  test.slow(); // opens many pages
+  const withKey = watch(page);
   const [organizer] = await members("ต้น");
   const { id } = await makeGroup(organizer);
-  const paths = ["/", "/login", "/signup", "/forgot", "/courts", "/groups", `/groups/${id}`];
-  for (const path of paths) await page.goto(path, { waitUntil: "load" });
+  for (const path of ["/", "/signup", "/forgot", "/courts", "/groups", `/groups/${id}`]) await page.goto(path, { waitUntil: "load" });
+  expect(await withKey()).toEqual([]);
+});
 
+test("no page, script or answer has a key of Supabase while logging in and after it", async ({ page }) => {
+  test.slow(); // opens many pages
+  const withKey = watch(page);
   // The answers to a wrong and a right password
   const who = await member();
   await logIn(page, who.username, "wrong-password");
@@ -29,13 +46,13 @@ test("no page, script or answer that reaches the browser has a key of Supabase",
   await page.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
   await expect(page).toHaveURL("/");
 
+  const [organizer] = await members("ต้น");
+  const { id } = await makeGroup(organizer);
   await enter(page, organizer);
   for (const path of ["/account", "/account/delete", "/my-groups", "/groups/new", `/groups/${id}/manage`, `/groups/${id}/edit`]) {
     await page.goto(path, { waitUntil: "load" });
   }
-  const answers = await Promise.all(reading);
-  expect(answers.filter(({ url }) => url.includes("/_next/static/")).length).toBeGreaterThan(0);
-  expect(answers.filter(({ found }) => found).map(({ url }) => url)).toEqual([]);
+  expect(await withKey()).toEqual([]);
 });
 
 test("no file that anyone can download has a key of Supabase", ({}, info) => {
