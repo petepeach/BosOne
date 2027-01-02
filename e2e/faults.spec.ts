@@ -160,6 +160,10 @@ test("more courts than the database sends at once are all shown", async ({ page,
   app.database.rows = Array.from({ length: 1203 }, (_, i) => row(i + 1));
   await page.goto("/courts");
   await expect(page.getByRole("heading", { name: "พบ 1203 สนามในกรุงเทพฯ" })).toBeVisible();
+  await expect(page.locator(".court")).toHaveCount(10);
+  // As if "show more" was pressed until the end
+  await page.evaluate(() => window.history.replaceState({ ...window.history.state, shown: 1210 }, ""));
+  await page.reload();
   await expect(page.locator(".court")).toHaveCount(1203);
 });
 

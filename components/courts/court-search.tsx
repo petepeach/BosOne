@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useRef, useSyncExternalStore } from "react";
 import { NearButton, Notice, useNear } from "@/components/near";
 import { PageHeader } from "@/components/page-header";
+import { ShowMore, showFirst, useShown } from "@/components/show-more";
 import { countByDistrict, type Court } from "@/lib/courts";
 import { isDistrict } from "@/lib/districts";
 import { nearest, noticeFor, STRAIGHT_LINE } from "@/lib/near";
@@ -39,15 +40,18 @@ export function CourtSearch({ courts }: { courts: Court[] }) {
   const found = here ? nearest(courts, here) : [];
   const byDistance = found.length > 0 && !district;
   const inDistrict = district ? courts.filter((court) => court.district === district) : courts;
-  const shown = byDistance ? found : inDistrict;
+  const all = byDistance ? found : inDistrict;
+  const shown = useShown();
   // Distances belong to the list sorted by distance, and so does the warning about them.
   const notice = byDistance || !found.length ? noticeFor(found, here, problem) : problem;
   const result = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
 
   const show = (name: string) => {
     if (name !== (new URLSearchParams(window.location.search).get("district") ?? "")) {
       window.history.pushState(null, "", name ? `/courts?district=${encodeURIComponent(name)}` : "/courts");
     }
+    showFirst();
     result.current?.focus({ preventScroll: true });
   };
   const choose = (name: string) => {
@@ -61,10 +65,10 @@ export function CourtSearch({ courts }: { courts: Court[] }) {
     else result.current?.focus({ preventScroll: true });
   };
 
-  let title = `พบ ${shown.length} สนามใน${district ? `เขต${district}` : "กรุงเทพฯ"}`;
-  if (byDistance) title = `พบ ${shown.length} สนาม เรียงจากใกล้ไปไกล`;
+  let title = `พบ ${all.length} สนามใน${district ? `เขต${district}` : "กรุงเทพฯ"}`;
+  if (byDistance) title = `พบ ${all.length} สนาม เรียงจากใกล้ไปไกล`;
   else if (courts.length === 0) title = "ยังไม่มีสนาม";
-  else if (shown.length === 0) title = "ยังไม่มีสนามในเขตนี้ ลองเลือกเขตอื่น";
+  else if (all.length === 0) title = "ยังไม่มีสนามในเขตนี้ ลองเลือกเขตอื่น";
 
   return (
     <>
@@ -80,25 +84,26 @@ export function CourtSearch({ courts }: { courts: Court[] }) {
           {courts.length > 0 && <NearButton primary label="ใกล้ฉัน" finding={finding} onPress={showNear} />}
         </div>
       </PageHeader>
-      <div className={`wrap content${shown.length ? "" : " nothing"}`}>
-        {shown.length === 0 && <Image src="/panda.svg" alt="" width={230} height={185} unoptimized loading="eager" />}
+      <div className={`wrap content${all.length ? "" : " nothing"}`}>
+        {all.length === 0 && <Image src="/panda.svg" alt="" width={230} height={185} unoptimized loading="eager" />}
         <div ref={result} tabIndex={-1} className="result-title" role="status">
           <Notice text={notice} />
           <h2>{title}</h2>
           {byDistance && <p>{STRAIGHT_LINE}</p>}
         </div>
-        {shown.length > 0 && (
+        {all.length > 0 && (
           <>
-            <ul className="courts">
-              {shown.map((court) => (
+            <ul ref={list} className="courts">
+              {all.slice(0, shown).map((court) => (
                 <CourtCard key={court.id} court={court} />
               ))}
             </ul>
+            <ShowMore shown={shown} total={all.length} unit="สนาม" list={list} />
             <p className="picture-note">ภาพวาดประกอบ ไม่ใช่ภาพสนามจริง</p>
             <MapCredit />
           </>
         )}
-        {shown.length === 0 && courts.length > 0 && (
+        {all.length === 0 && courts.length > 0 && (
           <button type="button" className="button primary" onClick={() => choose("")}>
             ดูทุกเขต
           </button>

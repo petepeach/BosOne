@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef } from "react";
+import { shownIn } from "@/lib/shown";
 
 const LIST = "/courts";
 
@@ -24,10 +25,11 @@ export function BackBetweenDistricts() {
     const moved = (event: PopStateEvent) => {
       if (!event.state || open.current !== LIST || window.location.pathname !== LIST) return;
       event.stopImmediatePropagation();
+      const shown = shownIn(event.state);
       // Without its old state, the entry gets the new address and Next.js keeps the page that is open. The first call
-      // is the browser's own, the second the one of Next.js.
+      // is the browser's own, the second the one of Next.js. How many courts were shown stays.
       History.prototype.replaceState.call(window.history, null, "");
-      window.history.replaceState(null, "", window.location.href);
+      window.history.replaceState({ shown }, "", window.location.href);
       // For the list. Next.js does nothing when there is no state.
       window.dispatchEvent(new PopStateEvent("popstate"));
     };
