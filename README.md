@@ -185,6 +185,7 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `components/use-early-press.ts` for a button that must also work when it is pressed before the page is ready
 - `app/(pages)/courts/[id]/` the page of one court. The map opens in a window when `GOOGLE_MAPS_EMBED_KEY` is set. Without a position the button is off
 - `components/courts/map-credit.tsx` names the open map data that the positions come from. Keep it while that data is used
+- `components/show-more.tsx` shows a long list ten at a time, with a button for ten more. Use it for other lists too: `useShown` says how many to show, `showFirst` starts again when the list is sorted or chosen anew. The number is kept in the history of the browser, so Back shows as many as before
 - `lib/menu.ts` the menu buttons. Set `ready: true` when a page is finished to show its button
 - `lib/thai-date.ts` dates with the Buddhist year and Thai time. Use it for every date and time
 - `signup`, `verify`, `login`, `forgot`, `account` and `privacy` in `app/(pages)/` the account pages, and `app/account-actions.ts` what their forms call
