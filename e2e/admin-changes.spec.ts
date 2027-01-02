@@ -79,3 +79,42 @@ test("AC-GS-031-6: what an Admin changes in their own group is not kept", async 
   await page.goto(`/groups/${id}/manage`);
   await expect(history(page)).toContainText("ยังไม่มีการแก้");
 });
+
+test("AC-GS-031-8: the Admin and then the organizer delete their accounts, and the history stays without the name", async ({ page }) => {
+  const [admin, organizer] = await withAdmin("ต้น");
+  const [reader] = await members("แอดมินคนอื่น");
+  await db.from("profiles").update({ is_admin: true }).eq("id", reader.id).throwOnError();
+  const { id } = await makeGroup(organizer);
+  const deleteAccount = async (who: Member) => {
+    await as(page, who);
+    await page.goto("/account/delete");
+    await page.getByLabel('พิมพ์ "ลบบัญชี" เพื่อยืนยัน').fill("ลบบัญชี");
+    await button(page, "ลบบัญชีของฉัน").click();
+    await expect(page).toHaveURL("/");
+  };
+  const read = async () => {
+    await as(page, reader);
+    await page.goto(`/groups/${id}/manage`);
+  };
+
+  await enter(page, admin);
+  await page.goto(`/groups/${id}/edit`);
+  await page.getByLabel("ชื่อก๊วน").fill("ก๊วนชื่อใหม่");
+  await button(page, "บันทึก").click();
+  await expect(page).toHaveURL(`/groups/${id}/manage?saved=1`);
+  await button(page, "ซ่อนก๊วน").click();
+  await page.getByRole("dialog").getByRole("button", { name: "ซ่อนก๊วน" }).click();
+  await expect(entries(page)).toHaveText([/^ซ่อนก๊วนแอดมิน ·/, /^แก้ข้อมูลก๊วนแอดมิน ·/]);
+
+  await deleteAccount(admin);
+  await read();
+  const nameless = [/^ซ่อนก๊วนผู้ใช้ที่ลบบัญชี ·/, /^แก้ข้อมูลก๊วนผู้ใช้ที่ลบบัญชี ·/];
+  await expect(entries(page)).toHaveText(nameless);
+
+  await deleteAccount(organizer);
+  await read();
+  await expect(entries(page)).toHaveText(nameless); // the group was cancelled by deleting, not by an Admin
+  await expect(history(page)).toContainText("ก๊วนของผู้ใช้ที่ลบบัญชี");
+  const { data } = await db.from("groups").select("organizer_id, cancelled_at").eq("id", id).single().throwOnError();
+  expect([data!.organizer_id, data!.cancelled_at !== null]).toEqual([null, true]);
+});
