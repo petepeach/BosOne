@@ -6,6 +6,7 @@ import { CourtLink } from "@/components/courts/court-link";
 import { CopyLink } from "@/components/groups/copy-link";
 import { AdminBox } from "@/components/groups/admin-box";
 import { GroupTop } from "@/components/groups/group-top";
+import { HiddenBox } from "@/components/groups/hide-group";
 import { JoinGroup } from "@/components/groups/join-group";
 import { PeopleList } from "@/components/groups/people-list";
 import { Icon } from "@/components/icons";
@@ -51,6 +52,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
               จัดการก๊วนของ {managedFor} ได้
             </AdminBox>
           )}
+          {group.hidden && <HiddenBox groupId={group.id} hidden />}
           <JoinGroup
             groupId={group.id}
             periods={group.periods}

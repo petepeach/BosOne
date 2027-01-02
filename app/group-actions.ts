@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { CANCEL_FAILED, CANCEL_STARTED, canEdit, EDIT_FAILED, savedGroup, type EditResult } from "@/lib/edit-rules";
 import type { GroupErrors, GroupInput } from "@/lib/group-rules";
+import { HIDE_FAILED, SHOW_FAILED } from "@/lib/hide-rules";
 import { JOIN_FAILED, LEAVE_FAILED, refusedText } from "@/lib/join-rules";
 import { checkGuest, type ManageResult } from "@/lib/manage-rules";
 import { loginPath } from "@/lib/return-to";
-import { getGroupDetails, mayManage } from "@/lib/server/group-views";
-import { addBack, addGuest, cancelGroup, createGroup, editGroup, isId, joinGroup, leaveGroup, removePerson } from "@/lib/server/groups";
+import { getGroupDetails, mayHide, mayManage, maySee } from "@/lib/server/group-views";
+import { addBack, addGuest, cancelGroup, createGroup, editGroup, isId, joinGroup, leaveGroup, removePerson, setGroupHidden } from "@/lib/server/groups";
 import { getMember } from "@/lib/server/member";
 
 export type CreateResult = {
@@ -36,7 +37,7 @@ export async function createGroupAction(requestId: string, input: GroupInput): P
 }
 
 /** Nothing in it means that it worked. */
-export type JoinResult = { message?: string; next?: string };
+export type JoinResult = { message?: string; next?: string; /** The page that is open does not exist for them any more, so Back must not return to it */ gone?: boolean };
 
 /** So that the page that is open, and the lists behind it, show the new numbers */
 function refresh(groupId: string) {
@@ -64,7 +65,8 @@ export async function joinGroupAction(groupId: string, periodIds: string[], chos
     const { message } = error as Error;
     console.error("Joining a group failed:", message);
     // The organizer changed the periods while this page was open. With the new ones, the next press works.
-    if (message === "unknown_period") refresh(groupId);
+    // Or an Admin hid the group. Then the page says that it does not exist.
+    if (message === "unknown_period" || message === "unknown_group") refresh(groupId);
     return { message: JOIN_FAILED };
   }
 }
@@ -77,7 +79,11 @@ export async function leaveGroupAction(groupId: string, periodId: string | null)
     if (!member) return { next: loginPath(`/groups/${groupId}`) };
     const answer = await leaveGroup(member.id, groupId, periodId);
     refresh(groupId);
-    if (answer === "left") return {};
+    if (answer === "left") {
+      // Out of the last period of a hidden group, its page does not open any more. They did leave, also when this cannot be read.
+      const open = await maySee(groupId, member).catch(() => true);
+      return open ? {} : { next: "/groups", gone: true };
+    }
     return { message: { started: "เริ่มแล้ว จึงออกไม่ได้", cancelled: "ถูกยกเลิกแล้ว จึงออกไม่ได้", organizer: LEAVE_FAILED }[answer] };
   } catch (error) {
     console.error("Leaving a group failed:", (error as Error).message);
@@ -181,5 +187,23 @@ export async function cancelGroupAction(groupId: string): Promise<JoinResult> {
     console.error("Cancelling a group failed:", message);
     if (message === NOT_ALLOWED) refreshManage(groupId);
     return { message: CANCEL_FAILED };
+  }
+}
+
+/** Hides a group from everyone outside it, or shows it again. Only for an Admin. */
+export async function setGroupHiddenAction(groupId: string, hidden: boolean): Promise<JoinResult> {
+  try {
+    if (!isId(groupId) || typeof hidden !== "boolean") throw new Error("Bad request");
+    const member = await getMember();
+    if (!member) return { next: loginPath(`/groups/${groupId}/manage`) };
+    if (!(await mayHide(groupId, member))) throw new Error(NOT_ALLOWED);
+    await setGroupHidden(member.id, groupId, hidden); // "locked": the page says why, now that it is new
+    refreshManage(groupId);
+    return {};
+  } catch (error) {
+    const { message } = error as Error;
+    console.error("Hiding or showing a group failed:", message);
+    if (message === NOT_ALLOWED) refreshManage(groupId);
+    return { message: hidden === true ? HIDE_FAILED : SHOW_FAILED };
   }
 }
