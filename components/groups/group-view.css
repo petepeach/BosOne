@@ -148,7 +148,8 @@
 .my-period { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-top: 8px; padding-top: 7px; border-top: 1px solid #d7e2ee; font-variant-numeric: tabular-nums; }
 .my-period b { font-weight: 600; color: #0f5a3c; }
 .my-period.over b { color: var(--soft); }
-.my-period.removed b { color: #a3262f; }
+.my-period.off b { color: #a3262f; }
+.my-period.off span, .places.cancelled > span:first-child { text-decoration: line-through; }
 
 /* Adding people, and the questions about one person */
 .card h2:focus { outline: none; } /* focused by the page, not by the person */
@@ -156,7 +157,7 @@
 .add-person .field input:disabled { background: #eef2f6; }
 .add-person .note { margin-top: 12px; }
 .add-person small { display: block; font-size: 15px; color: var(--soft); }
-.add-person .group-periods .full { background: #eef2f6; }
+:is(.add-person, .group-join) .group-periods .full { background: #eef2f6; }
 .add-person .button { width: 100%; margin-top: 14px; }
 .confirm .group-periods { margin-top: 14px; }
 .confirm .group-periods + p { margin-top: 14px; }

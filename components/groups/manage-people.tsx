@@ -5,10 +5,10 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition
 import { Note } from "@/components/account-page";
 import { FailedNote, useKeepOnReload, whyFailed } from "@/components/failed-note";
 import { Field, FieldError } from "@/components/field";
-import { placesText, waiting, type PeriodView } from "@/lib/group-view";
+import { isCancelled, placesText, waiting, type PeriodView } from "@/lib/group-view";
 import { keep, takeKept } from "@/lib/kept-form";
 import {
-  backTo, checkGuest, GROUP_FULL, GROUP_LOCKED, notAddedText, PERIOD_FULL, PERIOD_LOCKED, reasonWhy, removeQuestion, sameName,
+  backTo, checkGuest, GROUP_CANCELLED, GROUP_FULL, GROUP_LOCKED, notAddedText, PERIOD_CANCELLED, PERIOD_FULL, PERIOD_LOCKED, reasonWhy, removeQuestion, sameName,
   type GuestErrors, type ManageResult, type Person, type RemovedPerson,
 } from "@/lib/manage-rules";
 import { SITE_UPDATED } from "@/lib/messages";
@@ -37,13 +37,13 @@ type Props = {
   children: ReactNode;
 };
 
-/** The names, places and courts of one period at a time, with everything the organizer can change. Opens at the first one that has not ended. */
+/** The names, places and courts of one period at a time, with everything the organizer can change. Opens at the first one that goes on. */
 export function ManagePeople({ groupId, owner, periods, people, removed, add, remove, addBack, news, children }: Props) {
   const router = useRouter();
   const id = useId();
   // Presses before the page's script runs would be lost
   const ready = useSyncExternalStore(never, () => true, () => false);
-  const [current, setCurrent] = useState(() => Math.max(0, periods.findIndex((p) => p.state !== "past")));
+  const [current, setCurrent] = useState(() => Math.max(0, periods.findIndex((p) => p.state !== "past" && p.state !== "cancelled")));
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string>();
   /** Says that it worked. Counts, so that the same words twice start the 3 seconds again. */
@@ -60,7 +60,12 @@ export function ManagePeople({ groupId, owner, periods, people, removed, add, re
   const period = periods[index];
   const open = waiting({ periods });
   const canChange = open.includes(period);
-  const notice = !open.length ? GROUP_LOCKED : canChange ? undefined : PERIOD_LOCKED;
+  const notice =
+    isCancelled({ periods }) ? GROUP_CANCELLED
+    : !open.length ? GROUP_LOCKED
+    : canChange ? undefined
+    : period.state === "cancelled" ? PERIOD_CANCELLED
+    : PERIOD_LOCKED;
 
   useEffect(() => {
     if (!done.text) return;

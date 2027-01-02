@@ -10,16 +10,18 @@ const TIMEOUT_MS = 8000;
 const NOBODY = "00000000-0000-0000-0000-000000000000";
 
 // `mine` holds the places of the person who asks, and `removed` those they were taken out of. Nobody else's. Names and the contact are not in here.
-const COLUMNS = `id, name, organizerId:organizer_id, date:play_date, skill:skill_level, fee,
+const COLUMNS = `id, name, organizerId:organizer_id, date:play_date, skill:skill_level, fee, editedAt:edited_at, cancelledAt:cancelled_at,
   court:courts!inner(id, name, district, address, hidden:is_hidden),
-  periods:group_periods(id, starts, ends, courts, capacity, people:group_people(count), mine:group_people(id),
+  periods:group_periods(id, starts, ends, courts, capacity, cancelledAt:cancelled_at, people:group_people(count), mine:group_people(id),
     removed:group_removed(blocks))`;
 
 type Row = Omit<GroupView, "time" | "periods" | "court"> & {
   organizerId: string;
+  editedAt: string | null;
+  cancelledAt: string | null;
   court: GroupView["court"] & { address: string; hidden: boolean };
   periods: {
-    id: string; starts: string; ends: string; courts: number; capacity: number;
+    id: string; starts: string; ends: string; courts: number; capacity: number; cancelledAt: string | null;
     people: { count: number }[]; mine: { id: string }[]; removed: { blocks: boolean }[];
   }[];
 };
@@ -28,9 +30,13 @@ type Row = Omit<GroupView, "time" | "periods" | "court"> & {
  * Who may see what of a group. The list, the home page and the details all ask here, so a new rule
  * (an admin who sees everyone, a hidden group) has one place. `viewerId` is null for a guest.
  */
-export function accessTo(group: Pick<Row, "organizerId"> & { periods: Pick<Row["periods"][number], "mine">[] }, viewerId: string | null) {
+export function accessTo(
+  group: Pick<Row, "organizerId"> & { periods: Pick<Row["periods"][number], "mine" | "removed" | "cancelledAt">[] }, viewerId: string | null,
+) {
   const organizer = viewerId !== null && group.organizerId === viewerId;
-  const inGroup = organizer || group.periods.some(({ mine }) => mine.length > 0);
+  // Someone whose periods were all cancelled stays in the group, unless they were taken out of another one
+  const blocked = group.periods.some(({ removed }) => removed.some((r) => r.blocks));
+  const inGroup = organizer || group.periods.some(({ mine, cancelledAt }) => mine.length > 0 && !(cancelledAt && blocked));
   return {
     /** That the group exists, with its times and numbers */
     group: true,
@@ -52,11 +58,13 @@ const select = (viewerId: string | null, signal: AbortSignal, more = "") =>
     .abortSignal(signal);
 
 /** Only what everyone may know. It leaves out the organizer, so nothing about a person can slip into a page. */
-function toView({ id, name, date, skill, fee, court, periods }: Row, now: Date): GroupView {
+function toView({ id, name, date, skill, fee, court, periods, cancelledAt }: Row, now: Date): GroupView {
   return {
     id, name, date, skill, fee,
     court: { id: court.id, name: court.name, district: court.district },
-    ...viewPeriods(date, periods.map((p) => ({ ...p, people: p.people[0]?.count ?? 0 })), now),
+    ...viewPeriods(
+      date, periods.map((p) => ({ ...p, people: p.people[0]?.count ?? 0, cancelled: Boolean(p.cancelledAt) })), now, Boolean(cancelledAt),
+    ),
   };
 }
 
@@ -78,7 +86,7 @@ async function readAll(viewerId: string | null, ask: (signal: AbortSignal) => Re
 
 /** Groups with a period that has not started, for this person. Soonest first. */
 export async function getUpcomingGroups(viewerId: string | null, now = new Date()): Promise<GroupView[]> {
-  const rows = await readAll(viewerId, (signal) => select(viewerId, signal).gte("play_date", thaiToday(now)));
+  const rows = await readAll(viewerId, (signal) => select(viewerId, signal).gte("play_date", thaiToday(now)).is("cancelled_at", null));
   return upcoming(rows.map((row) => toView(row, now)));
 }
 
@@ -106,6 +114,8 @@ export type GroupDetails = {
   /** Hidden after the group was made, so its own page does not open */
   courtHidden: boolean;
   canManage: boolean;
+  /** When the group or its periods last changed, or null. Send it back with an edit, exactly as it is. */
+  editedAt: string | null;
   /** Ids of the periods this person is in */
   mine: string[];
   /** Ids of the periods this person was taken out of, as long as that keeps them from joining */
@@ -133,6 +143,7 @@ export async function getGroupDetails(id: string, viewerId: string | null, now =
     address: row.court.address,
     courtHidden: row.court.hidden,
     canManage: access.manage,
+    editedAt: row.editedAt,
     mine: mineOf(row),
     removedFrom: row.periods.filter((p) => p.removed.some((r) => r.blocks)).map((p) => p.id),
     inside: access.people ? await readInside(row, viewerId, access.manage) : null,

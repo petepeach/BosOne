@@ -3,7 +3,9 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CreateResult } from "@/app/group-actions";
 import { GroupForm } from "@/components/groups/group-form";
+import { JUST_STARTED, MAIN_FIXED, NO_MESSAGES, type EditResult } from "@/lib/edit-rules";
 import { emptyGroup, type GroupInput } from "@/lib/group-rules";
+import { PERIOD_LOCKED } from "@/lib/manage-rules";
 
 const replace = vi.fn();
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({ replace }) }));
@@ -273,5 +275,88 @@ describe("sending", () => {
     other.unmount();
     open();
     expect(field("ชื่อก๊วน").value).toBe("");
+  });
+});
+
+describe("changing a group", () => {
+  const save = vi.fn<(id: string, seen: string | null, input: GroupInput, confirmed: string[]) => Promise<EditResult>>();
+  const now: GroupInput = {
+    name: "ก๊วนเดิม", courtId: "1", date: "2027-01-09", skill: "", fee: "", contact: "LINE: x",
+    periods: [{ id: "a", start: "19:00", end: "20:00", courts: "1", capacity: "9" }, { id: "b", start: "20:00", end: "21:15", courts: "1", capacity: "9" }],
+  };
+  const edit = (started = false) => render(
+    <GroupForm courts={courts} owner="me" today="2027-01-05" start={now} edit={{
+      groupId: "g", seen: "then", others: { a: 2, b: 0 }, save,
+      saved: { courtId: "1", date: "2027-01-09", periods: now.periods.map(({ id, start, end }, i) => ({ id: id!, start, end, started: started && !i })) },
+    }} />,
+  );
+  const dialog = () => document.querySelector("dialog")!;
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    save.mockResolvedValue({ next: "/groups/g/manage?saved=1" });
+  });
+
+  it("AC-GS-019-1, 019-4 and 030-2: shows how it is now, and sends what was seen", async () => {
+    edit();
+    expect(screen.getByText(NO_MESSAGES)).toBeTruthy();
+    expect(field("เวลาจบ", 2).value).toBe("21:15"); // not a time of the list, but it was saved
+    expect(box(1).textContent).toContain("มีคนอื่น 2 คนลงช่วงนี้แล้ว อย่าลืมบอกเขา");
+    expect(box(2).textContent).not.toContain("มีคนอื่น");
+    type("รับได้กี่คน", "12", 2);
+    await press("บันทึก");
+    expect(save).toHaveBeenCalledWith("g", "then", { ...now, periods: [now.periods[0], { ...now.periods[1], capacity: "12" }] }, []);
+    expect(replace).toHaveBeenCalledWith("/groups/g/manage?saved=1");
+  });
+
+  it("AC-GS-030-8: after the first start, only later periods and the optional part can change", async () => {
+    edit(true);
+    expect(screen.getByText(MAIN_FIXED)).toBeTruthy();
+    for (const name of ["ชื่อก๊วน", "สนาม", "วันที่"]) expect(field(name).disabled).toBe(true);
+    for (const name of ["เวลาเริ่ม", "เวลาจบ", "จำนวนคอร์ท", "รับได้กี่คน"]) expect([field(name, 1).disabled, field(name, 2).disabled]).toEqual([true, false]);
+    expect(field("ช่องทางติดต่อ").disabled).toBe(false);
+    expect(box(1).textContent).toContain(PERIOD_LOCKED);
+    expect(button("ลบช่วงนี้ ช่วงที่ 1")).toBeUndefined();
+    expect(button("ลบช่วงนี้ ช่วงที่ 2")).toBeTruthy();
+  });
+
+  it("AC-GS-030-3 to 030-5: asks before others lose their place; no puts the period back, yes sends it again", async () => {
+    save.mockResolvedValueOnce({ ask: [{ id: "a", time: "19:00–20:00", people: 2 }] });
+    edit();
+    await press("ลบช่วงนี้ ช่วงที่ 1");
+    await press("บันทึก");
+    expect(dialog().open).toBe(true);
+    expect(dialog().textContent).toContain("ลบช่วง 19:00–20:00 น.?");
+    await press("ไม่ลบ");
+    expect(dialog().open).toBe(false);
+    expect([field("เวลาเริ่ม", 1).value, field("เวลาเริ่ม", 2).value]).toEqual(["19:00", "20:00"]);
+    expect(save).toHaveBeenCalledTimes(1);
+
+    save.mockResolvedValueOnce({ ask: [{ id: "a", time: "19:00–20:00", people: 2 }] });
+    await press("ลบช่วงนี้ ช่วงที่ 1");
+    await press("บันทึก");
+    await press("ลบช่วง");
+    expect(save).toHaveBeenLastCalledWith("g", "then", { ...now, periods: [now.periods[1]] }, ["a"]);
+  });
+
+  it("AC-GS-019-7: offers the newest version when this one is out of date", async () => {
+    save.mockResolvedValueOnce({ message: JUST_STARTED, reload: true });
+    edit();
+    await press("บันทึก");
+    expect(screen.getByText(JUST_STARTED)).toBeTruthy();
+    expect(button("บันทึก")).toBeUndefined();
+    expect(button("ดูข้อมูลล่าสุด")).toBeTruthy();
+  });
+
+  it("keeps what was typed and what was seen during a login", async () => {
+    save.mockResolvedValueOnce({ next: "/login", keep: true });
+    edit();
+    type("ชื่อก๊วน", "ชื่อใหม่");
+    await press("บันทึก");
+    cleanup();
+    edit();
+    expect(field("ชื่อก๊วน").value).toBe("ชื่อใหม่");
+    await press("บันทึก");
+    expect(save.mock.calls[1].slice(0, 2)).toEqual(["g", "then"]);
   });
 });

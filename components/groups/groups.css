@@ -8,8 +8,10 @@
 /* Only there to switch the form off until it is ready, without a change in how it looks */
 .group-form .ready { display: contents; }
 .group-form .ready > * { min-width: 0; }
-.group-form .ready:disabled :is(input, select) { opacity: 1; color: var(--ink); }
 .group-form h2 { font-size: 22px; }
+.group-form :is(input, select):disabled { opacity: 1; color: var(--ink); }
+.group-form :is(input, select)[disabled] { background-color: #eef2f6; }
+.group-form .note:not([role]) { background: #eaf3fb; } /* belongs to the page, is not news */
 .group-form .field { margin-top: 14px; }
 .group-form .card > .field:first-of-type { margin-top: 6px; }
 .group-form .button { width: 100%; }

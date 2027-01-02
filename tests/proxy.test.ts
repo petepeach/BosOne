@@ -10,6 +10,7 @@ it("AC-GS-002-1: sends a guest to login, which knows where to go back", () => {
   expect(ask("/groups/new?court=3")).toBe(`http://localhost/login?for=create&next=${encodeURIComponent("/groups/new?court=3")}`);
   expect(ask("/my-groups?tab=organized")).toBe(`http://localhost/login?for=mine&next=${encodeURIComponent("/my-groups?tab=organized")}`);
   expect(ask("/groups/x/manage")).toBe(`http://localhost/login?next=${encodeURIComponent("/groups/x/manage")}`);
+  expect(ask("/groups/x/edit")).toBe(`http://localhost/login?next=${encodeURIComponent("/groups/x/edit")}`);
 });
 
 it("leaves members, other pages and what an open form sends alone", () => {

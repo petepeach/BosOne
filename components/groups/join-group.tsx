@@ -9,7 +9,7 @@ import { FailedNote, whyFailed } from "@/components/failed-note";
 import { Icon } from "@/components/icons";
 import { PeriodRow } from "@/components/groups/period-row";
 import type { PeriodView } from "@/lib/group-view";
-import { chosenInAddress, choices, GROUP_STARTED, JOIN_FAILED, LEAVE_FAILED, periodText, removedText } from "@/lib/join-rules";
+import { chosenInAddress, choices, GROUP_CANCELLED, GROUP_STARTED, JOIN_FAILED, LEAVE_FAILED, periodText, removedText } from "@/lib/join-rules";
 import { SITE_UPDATED } from "@/lib/messages";
 
 const never = () => () => {};
@@ -18,7 +18,7 @@ const SAVING = "กำลังบันทึก";
 type Props = {
   groupId: string;
   periods: PeriodView[];
-  /** Ids of the periods this person is in */
+  /** Ids of the periods this person is in, also cancelled ones */
   mine: string[];
   /** Ids of the periods the organizer took this person out of */
   removedFrom: string[];
@@ -31,7 +31,7 @@ type Props = {
 };
 
 /** The periods of a group, with what this person can do: choose and join, leave, or read why not. */
-export function JoinGroup({ groupId, periods, mine, removedFrom, canManage, start, join, leave }: Props) {
+export function JoinGroup({ groupId, periods, mine: everyMine, removedFrom, canManage, start, join, leave }: Props) {
   const router = useRouter();
   // Presses before the page's script runs would be lost
   const ready = useSyncExternalStore(never, () => true, () => false);
@@ -44,11 +44,13 @@ export function JoinGroup({ groupId, periods, mine, removedFrom, canManage, star
   const news = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
+  const mine = everyMine.filter((id) => periods.some((p) => p.id === id && p.state !== "cancelled"));
   const several = periods.length > 1;
   const { open, leave: canLeave, offer } = choices({ periods }, mine, removedFrom.length > 0);
   const chosen = open.filter((p) => ticked.includes(p.id)); // without what filled up or started meanwhile
-  const removed = removedFrom.length > 0 && offer !== "started"; // started is the reason that counts first
-  const inGroup = mine.length > 0 && (canManage || offer !== "started");
+  const closed = offer === "cancelled" || offer === "started"; // these reasons count before the others
+  const removed = removedFrom.length > 0 && !closed;
+  const inGroup = mine.length > 0 && (canManage || !closed);
 
   // The choice came with the address. Without it there, a reload or a shared address starts with nothing chosen.
   useEffect(() => {
@@ -125,7 +127,7 @@ export function JoinGroup({ groupId, periods, mine, removedFrom, canManage, star
             const row = <PeriodRow period={period} text={periodText(period, several)} />;
             const canChoose = several && !canManage && open.includes(period);
             return (
-              <li key={period.id}>
+              <li key={period.id} className={period.state === "cancelled" ? "full" : undefined}>
                 {canChoose ? (
                   <label className="choose">
                     <input
@@ -165,12 +167,13 @@ export function JoinGroup({ groupId, periods, mine, removedFrom, canManage, star
             );
           })}
         </ul>
-        {message && !(offer === "started" && message === GROUP_STARTED) && !removed && <FailedNote>{message}</FailedNote>}
+        {message && offer !== "cancelled" && !(offer === "started" && message === GROUP_STARTED) && !removed && <FailedNote>{message}</FailedNote>}
+        {offer === "cancelled" && <Note plain>{GROUP_CANCELLED}</Note>}
         {canManage ? (
           <Link href={`/groups/${groupId}/manage`} prefetch={false} className="button primary">
             จัดการก๊วน
           </Link>
-        ) : offer === "started" ? (
+        ) : offer === "cancelled" ? null : offer === "started" ? (
           <Note plain>{GROUP_STARTED}</Note>
         ) : offer === "leave" ? (
           <button

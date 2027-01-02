@@ -3,7 +3,7 @@ import type { PeriodView } from "@/lib/group-view";
 import { choices, chosenFrom, chosenInAddress, periodText, refusedText, removedText } from "@/lib/join-rules";
 
 const period = (id: string, state: PeriodView["state"], time = "19:00–20:00"): PeriodView =>
-  ({ id, state, time, courts: 1, people: 1, capacity: 2, free: state === "open" ? 1 : 0 });
+  ({ id, state, over: state === "past", time, courts: 1, people: 1, capacity: 2, free: state === "open" ? 1 : 0 });
 const offer = (periods: PeriodView[], mine: string[] = []) => choices({ periods }, mine).offer;
 const refused = (starts: string, ends: string, reason: "full" | "started" | "removed") => ({ starts: `${starts}:00`, ends: `${ends}:00`, reason });
 
