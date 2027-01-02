@@ -1,6 +1,6 @@
 -- What happens to groups when someone deletes their account. Many people at the same moment are in e2e/delete-rules.spec.ts.
 begin;
-select plan(52);
+select plan(53);
 
 -- 0 and 1 organize, 2 plays, 3 is Admin, 4 only watches
 insert into public.usernames (username, email, signup_browser)
@@ -90,7 +90,14 @@ select results_eq($$select (select jsonb_agg(g order by g.id) from public.groups
   'select * from before', 'AC-LG-014-7: when deleting fails, no group has changed');
 drop trigger break on auth.users;
 
-select is(public.delete_account(pg_temp.who(0)), 'deleted', 'someone with groups can delete their account');
+-- As our server, which may not call cancel_group and edit_group without the person who asks. Deleting uses them inside.
+select is(has_function_privilege('service_role', 'public.cancel_group(uuid)', 'execute'), false, 'the server itself cannot run that cancel_group');
+create temp table answer (said text);
+grant insert on answer to service_role;
+set local role service_role;
+insert into answer select public.delete_account('00000000-0000-0000-0000-0000000000d0');
+reset role;
+select is((select said from answer), 'deleted', 'someone with groups can delete their account');
 select is((select count(*)::int from public.profiles where id = pg_temp.who(0)), 0, 'and is gone');
 
 -- Groups they organized
