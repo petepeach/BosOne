@@ -5,7 +5,7 @@ import { Recommended, RecommendedLoading } from "@/components/home/recommended";
 import { Organize } from "@/components/home/organize";
 import { Services } from "@/components/home/services";
 import { NearProvider } from "@/components/near";
-import "./home.css";
+import "../home.css";
 
 export default function HomePage() {
   return (

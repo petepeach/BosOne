@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { Icon } from "@/components/icons";
+import { useEarlyPress } from "@/components/use-early-press";
 import { searchDistricts } from "@/lib/districts";
 
 type Props = {
@@ -18,6 +19,7 @@ export function DistrictPicker({ district, counts, total, onChoose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const early = useEarlyPress();
   const [text, setText] = useState("");
   const found = searchDistricts(text);
   // The longest name does not fit on one line of a small phone, and browsers do not know where it may break.
@@ -42,7 +44,13 @@ export function DistrictPicker({ district, counts, total, onChoose }: Props) {
 
   return (
     <>
-      <button type="button" className="district-field glass" aria-haspopup="dialog" onClick={(event) => open(event.currentTarget)}>
+      <button
+        {...early}
+        type="button"
+        className="district-field glass"
+        aria-haspopup="dialog"
+        onClick={(event) => open(event.currentTarget)}
+      >
         <Icon name="pin" />
         <span>
           <span className="sr-only">เลือกเขต </span>
