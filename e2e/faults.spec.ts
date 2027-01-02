@@ -125,6 +125,36 @@ test("one court alone on the home page is shown open", async ({ page, app }) => 
   await expect(page.getByText("ราคา: ไม่มีข้อมูล")).toBeVisible();
 });
 
+test("a price for each time is easy to read on the home page, also with six times and a long name", async ({ page, app }) => {
+  const price = ["จ.-ศ.", "ส.-อา."].flatMap((days) => ["09:00–12:00", "12:00–17:00", "17:00–23:00"].map((time) => `1200–1500 (${days} ${time})`)).join(", ");
+  app.database.rows = [
+    row(1, { name: "สนามทดสอบชื่อยาวมากสำหรับดูว่าข้อความยังอยู่ครบ", price, openingHours: "จ.-ศ. 10:00–23:00, ส.-อา. 09:00–22:00", checkedOn: "2026-12-09" }),
+    ...[2, 3, 4, 5].map((id) => row(id, { district: ["สาทร", "ดุสิต", "วัฒนา", "พระนคร"][id - 2] })),
+  ];
+  await page.goto("/");
+  const panel = page.locator('.panel[data-open="true"]');
+  await expect(panel.locator("li")).toHaveCount(6);
+  await expect(panel.locator("li").last()).toHaveText("ส.-อา. 17:00–23:00 1200–1500");
+  await expect.poll(async () => {
+    const [whole, info] = await Promise.all([panel, panel.locator(".panel-info")].map(async (part) => (await part.boundingBox())!));
+    return info.y >= whole.y && info.y + info.height <= whole.y + whole.height;
+  }).toBe(true);
+  expect(await pageWidth(page)).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
+test("a court without price, hours, phone and position looks complete on every page", async ({ page, app }) => {
+  app.database.rows = [row(1, { price: null, openingHours: null, phone: null })];
+  for (const [path, missing] of [["/", 2], ["/courts", 2], ["/courts/1", 3]] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "สนามทดสอบ 1" })).toBeVisible();
+    await expect(page.getByRole("main").getByText("ไม่มีข้อมูล")).toHaveCount(missing);
+    expect(await pageWidth(page)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect(await page.getByRole("main").innerText()).not.toMatch(/null|undefined|NaN/);
+  }
+  await expect(page.getByRole("button", { name: "เปิดแผนที่" })).toBeDisabled();
+  await expect(page.locator(".contact").locator("a, button")).toHaveCount(1);
+});
+
 test("more courts than the database sends at once are all shown", async ({ page, app }) => {
   test.skip(isComputer(page), "the same on every size");
   app.database.rows = Array.from({ length: 1203 }, (_, i) => row(i + 1));

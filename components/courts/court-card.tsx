@@ -1,14 +1,17 @@
 import Image from "next/image";
 import { Icon } from "@/components/icons";
-import { isShortPrice, pictureOf, type Court } from "@/lib/courts";
+import { isOnePrice, priceTimes } from "@/lib/court-price";
+import { pictureOf, type Court } from "@/lib/courts";
 import { distanceText } from "@/lib/near";
 import { formatThaiDate, NO_DATA } from "@/lib/thai-date";
 import { CourtLink } from "./court-link";
+import { PriceTimes } from "./price-times";
 
 export const hoursText = ({ openingHours }: Court) =>
   openingHours ? `เปิด ${openingHours} น.` : `เวลาเปิด: ${NO_DATA}`;
 
 export function CourtCard({ court }: { court: Court & { km?: number } }) {
+  const times = priceTimes(court.price);
   return (
     <li className="court">
       <div className="court-picture">
@@ -36,7 +39,8 @@ export function CourtCard({ court }: { court: Court & { km?: number } }) {
       <div className="court-price">
         {court.price ? (
           <>
-            <b className={isShortPrice(court.price) ? undefined : "long"}>{court.price}</b> <span>บาทต่อชั่วโมง</span>
+            {times ? <PriceTimes times={times} /> : <b className={isOnePrice(court.price) ? undefined : "long"}>{court.price}</b>}{" "}
+            <span>บาทต่อชั่วโมง</span>
           </>
         ) : (
           `ราคา: ${NO_DATA}`

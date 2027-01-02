@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { checkCourt, readHours, readPhone, readPosition, type CourtInput } from "@/lib/court-form";
+import type { PriceInput } from "@/lib/court-price";
 
+const NO_PRICE: PriceInput = { kind: "one", one: "", rows: [] };
 const TODAY = "2027-01-09";
 const input = (extra: Partial<CourtInput> = {}): CourtInput => ({
-  name: "สนามทดสอบ", district: "บางกะปิ", address: "1 ถ.ทดสอบ", phone: "", openingHours: "", price: "", position: "",
+  name: "สนามทดสอบ", district: "บางกะปิ", address: "1 ถ.ทดสอบ", phone: "", openingHours: "", price: NO_PRICE, position: "",
   checkedOn: { day: "9", month: "1", year: "2027" }, ...extra,
 });
 const errors = (extra: Partial<CourtInput>) => checkCourt(input(extra), TODAY).errors;
@@ -103,8 +105,13 @@ describe("the whole form", () => {
 
   it("does not take optional fields that it cannot read, or text that is far too long", () => {
     expect(Object.keys(errors({ phone: "1", openingHours: "1", position: "1" })).sort()).toEqual(["openingHours", "phone", "position"]);
-    expect(Object.keys(errors({ name: "ก".repeat(201), address: "ก".repeat(501), price: "1".repeat(201) })).sort())
-      .toEqual(["address", "name", "price"]);
+    expect(Object.keys(errors({ name: "ก".repeat(201), address: "ก".repeat(501) })).sort()).toEqual(["address", "name"]);
     expect(errors({ name: "ก".repeat(200) })).toEqual({});
+  });
+
+  it("checks the price with the rest, and keeps an old one only as it is in the database", () => {
+    expect(errors({ name: "", price: { ...NO_PRICE, one: "x" } })).toEqual({ name: "ใส่ชื่อสนาม", price: "ใส่ตัวเลข เช่น 190 หรือ 150–180" });
+    const old = input({ price: { ...NO_PRICE, kind: "old", one: "ไม่ใช่ข้อความนี้" } });
+    expect(checkCourt(old, TODAY, "โทรถามราคา").values.price).toBe("โทรถามราคา");
   });
 });

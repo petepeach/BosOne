@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { priceTimes } from "../lib/court-price";
 import { row, test } from "./faulty-app";
 import { pageWidth } from "./helpers";
 
@@ -7,7 +8,9 @@ const PRICES = {
   none: null,
   short: "200",
   range: "150-200",
-  long: WORDS.trim(),
+  times: WORDS.trim(),
+  days: "180 (จ.-ศ. 09:00–17:00), 220 (จ.-ศ. 17:00–23:00), 1200–1500 (ส.-อา. 09:00–23:00)",
+  old: "เริ่มต้น 180 บาท โทรถามราคาช่วงเย็น",
   words200: WORDS.repeat(6).slice(0, 199) + ".",
   unbroken200: "1234567890".repeat(20),
 };
@@ -40,7 +43,9 @@ for (const width of [320, 360, 820, 821, 1024, 1280, 1440]) {
     expect(await pageWidth(page)).toBeLessThanOrEqual(width);
     for (const [name, price] of Object.entries(PRICES)) {
       const card = page.locator(".court").filter({ hasText: `ราคา ${name}` }).first();
-      await expect(card.locator(".court-price")).toContainText(price ?? "ราคา: ไม่มีข้อมูล");
+      const times = priceTimes(price);
+      if (times) await expect(card.locator(".court-price li")).toHaveText(times.map((time) => `${time.when} ${time.price}`));
+      else await expect(card.locator(".court-price")).toContainText(price ?? "ราคา: ไม่มีข้อมูล");
     }
     const problems = await page.locator(".court").evaluateAll((cards) =>
       cards.flatMap((card) => {
