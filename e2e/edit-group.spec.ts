@@ -213,6 +213,10 @@ test("AC-GS-020-5, 021-1, 019-8 and 030-8: once it has begun", async ({ page }) 
   await expect(page.getByLabel("ชื่อก๊วน")).toBeDisabled();
   await expect(period(page, 1).getByLabel("รับได้กี่คน")).toBeDisabled();
   await expect(page.getByText("ช่วงนี้เริ่มแล้ว แก้ไขไม่ได้")).toBeVisible();
+  // BUG-37: the box under "ข้อมูลหลัก" is as far from its heading as the periods are from theirs
+  const under = (title: string) => page.getByRole("heading", { name: title, exact: true }).evaluate((h2) =>
+    Math.round(h2.nextElementSibling!.getBoundingClientRect().top - h2.getBoundingClientRect().bottom));
+  expect(await under("ข้อมูลหลัก")).toBe(await under("เวลาและจำนวนคน"));
   await period(page, 2).getByLabel("รับได้กี่คน").fill("7");
   await page.getByLabel("ช่องทางติดต่อ").fill("LINE: new");
   await button(page, "บันทึก").click();

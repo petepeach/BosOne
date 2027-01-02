@@ -41,6 +41,8 @@ export type Group = {
 /** A group as it is now, to check an edit against: what stays the same is not checked again. */
 export type SavedGroup = Pick<GroupInput, "courtId" | "date"> & {
   periods: { id: string; start: string; end: string; /** Cannot change any more */ started: boolean }[];
+  /** An Admin edits it, not its organizer */
+  byAdmin?: boolean;
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value.replace(/\p{Cc}/gu, "") : "");
@@ -147,7 +149,7 @@ export function checkGroup(
     if (p.capacity < 2) {
       // "1000" is too long to be read as a number here, but it is not too few.
       const tooMany = /^0*[1-9]\d{3,}$/.test(digits((list[i] as PeriodInput | null)?.capacity));
-      wrong.capacity = tooMany ? `ได้ไม่เกิน ${PLACES_MAX} คน` : "ต้องรับอย่างน้อย 2 คน รวมคุณ";
+      wrong.capacity = tooMany ? `ได้ไม่เกิน ${PLACES_MAX} คน` : `ต้องรับอย่างน้อย 2 คน รวม${saved?.byAdmin ? "คนจัด" : "คุณ"}`;
     } else if (!several && p.capacity > PLACES_MAX) wrong.capacity = `ได้ไม่เกิน ${PLACES_MAX} คน`;
     return wrong;
   });

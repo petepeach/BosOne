@@ -23,7 +23,7 @@ type Props = {
   /** Ids of the periods the organizer took this person out of */
   removedFrom: string[];
   /** The organizer gets the button to their own page instead */
-  canManage: boolean;
+  organizer: boolean;
   /** Ids chosen before logging in */
   start: string[];
   join: (groupId: string, periodIds: string[], chosen: string) => Promise<JoinResult>;
@@ -31,7 +31,7 @@ type Props = {
 };
 
 /** The periods of a group, with what this person can do: choose and join, leave, or read why not. */
-export function JoinGroup({ groupId, periods, mine: everyMine, removedFrom, canManage, start, join, leave }: Props) {
+export function JoinGroup({ groupId, periods, mine: everyMine, removedFrom, organizer, start, join, leave }: Props) {
   const router = useRouter();
   // Presses before the page's script runs would be lost
   const ready = useSyncExternalStore(never, () => true, () => false);
@@ -50,7 +50,7 @@ export function JoinGroup({ groupId, periods, mine: everyMine, removedFrom, canM
   const chosen = open.filter((p) => ticked.includes(p.id)); // without what filled up or started meanwhile
   const closed = offer === "cancelled" || offer === "started"; // these reasons count before the others
   const removed = removedFrom.length > 0 && !closed;
-  const inGroup = mine.length > 0 && (canManage || !closed);
+  const inGroup = mine.length > 0 && (organizer || !closed);
 
   // The choice came with the address. Without it there, a reload or a shared address starts with nothing chosen.
   useEffect(() => {
@@ -109,7 +109,7 @@ export function JoinGroup({ groupId, periods, mine: everyMine, removedFrom, canM
   const stays = wantsPeriod ? periods.filter((p) => mine.includes(p.id) && p.id !== asking.id) : [];
   const question = wantsPeriod ? `ออกจากช่วง ${asking.time} น.?` : several ? "ออกจากทุกช่วง?" : "ยกเลิกการเข้าร่วม?";
   const yes = wantsPeriod ? "ออกจากช่วงนี้" : several ? "ออกจากทุกช่วง" : "ยกเลิกการเข้าร่วม";
-  const choosing = several && !canManage && offer === "join" && !mine.length;
+  const choosing = several && !organizer && offer === "join" && !mine.length;
   return (
     <>
       {inGroup && (
@@ -125,7 +125,7 @@ export function JoinGroup({ groupId, periods, mine: everyMine, removedFrom, canM
         <ul className="group-periods">
           {periods.map((period) => {
             const row = <PeriodRow period={period} text={periodText(period, several)} />;
-            const canChoose = several && !canManage && open.includes(period);
+            const canChoose = several && !organizer && open.includes(period);
             return (
               <li key={period.id} className={period.state === "cancelled" ? "full" : undefined}>
                 {canChoose ? (
@@ -149,7 +149,7 @@ export function JoinGroup({ groupId, periods, mine: everyMine, removedFrom, canM
                       <Icon name="check" />
                       อยู่ในช่วงนี้
                     </p>
-                    {!canManage && canLeave.includes(period) && (
+                    {!organizer && canLeave.includes(period) && (
                       <button
                         type="button"
                         className="button"
@@ -169,7 +169,7 @@ export function JoinGroup({ groupId, periods, mine: everyMine, removedFrom, canM
         </ul>
         {message && offer !== "cancelled" && !(offer === "started" && message === GROUP_STARTED) && !removed && <FailedNote>{message}</FailedNote>}
         {offer === "cancelled" && <Note plain>{GROUP_CANCELLED}</Note>}
-        {canManage ? (
+        {organizer ? (
           <Link href={`/groups/${groupId}/manage`} prefetch={false} className="button primary">
             จัดการก๊วน
           </Link>

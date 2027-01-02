@@ -10,7 +10,7 @@ import { formatThaiDay } from "@/lib/thai-date";
 export const metadata: Metadata = { title: "ก๊วนที่เปิดรับ" };
 
 export default async function GroupsPage() {
-  const groups = await getUpcomingGroups((await getMember())?.id ?? null);
+  const groups = await getUpcomingGroups(await getMember());
   const days = [...new Set(groups.map(({ date }) => date))];
   return (
     <>

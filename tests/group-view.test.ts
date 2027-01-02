@@ -105,13 +105,18 @@ describe("who sees what", () => {
   });
   it("AC-GS-008-1, 008-2 and 007-5: names for people in any period, the button for the organizer", () => {
     expect(accessTo(of([0, 0]), null)).toEqual({ group: true, people: false, manage: false });
-    expect(accessTo(of([0, 0]), "someone")).toEqual({ group: true, people: false, manage: false });
-    expect(accessTo(of([0, 1]), "player")).toEqual({ group: true, people: true, manage: false });
-    expect(accessTo(of([1, 1]), "org")).toEqual({ group: true, people: true, manage: true });
+    expect(accessTo(of([0, 0]), { id: "someone", is_admin: false })).toEqual({ group: true, people: false, manage: false });
+    expect(accessTo(of([0, 1]), { id: "player", is_admin: false })).toEqual({ group: true, people: true, manage: false });
+    expect(accessTo(of([1, 1]), { id: "org", is_admin: false })).toEqual({ group: true, people: true, manage: true });
+  });
+  it("AC-GS-005-5, 008-4 and 018-5: an Admin sees and manages every group, also one they were taken out of", () => {
+    for (const group of [of([0, 0]), of([0, 1]), of([0, 0], [], [1]), of([0, 0], [0, 1])]) {
+      expect(accessTo(group, { id: "admin", is_admin: true })).toEqual({ group: true, people: true, manage: true });
+    }
   });
   it("AC-GS-030-12 and 030-13: keeps the contact for someone whose period was cancelled, but not when they were taken out of another", () => {
-    expect(accessTo(of([1, 0], [0]), "player").people).toBe(true);
-    expect(accessTo(of([1, 0], [0], [1]), "player").people).toBe(false);
-    expect(accessTo(of([1, 1, 0], [0], [2]), "player").people).toBe(true); // still in the second period
+    expect(accessTo(of([1, 0], [0]), { id: "player", is_admin: false }).people).toBe(true);
+    expect(accessTo(of([1, 0], [0], [1]), { id: "player", is_admin: false }).people).toBe(false);
+    expect(accessTo(of([1, 1, 0], [0], [2]), { id: "player", is_admin: false }).people).toBe(true); // still in the second period
   });
 });

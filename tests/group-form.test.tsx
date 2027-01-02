@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CreateResult } from "@/app/group-actions";
 import { GroupForm } from "@/components/groups/group-form";
-import { JUST_STARTED, MAIN_FIXED, NO_MESSAGES, type EditResult } from "@/lib/edit-rules";
+import { JUST_STARTED, MAIN_FIXED, noMessages, type EditResult } from "@/lib/edit-rules";
 import { emptyGroup, type GroupInput } from "@/lib/group-rules";
 import { PERIOD_LOCKED } from "@/lib/manage-rules";
 
@@ -284,10 +284,10 @@ describe("changing a group", () => {
     name: "ก๊วนเดิม", courtId: "1", date: "2027-01-09", skill: "", fee: "", contact: "LINE: x",
     periods: [{ id: "a", start: "19:00", end: "20:00", courts: "1", capacity: "9" }, { id: "b", start: "20:00", end: "21:15", courts: "1", capacity: "9" }],
   };
-  const edit = (started = false) => render(
+  const edit = (started = false, managedFor: string | null = null) => render(
     <GroupForm courts={courts} owner="me" today="2027-01-05" start={now} edit={{
-      groupId: "g", seen: "then", others: { a: 2, b: 0 }, save,
-      saved: { courtId: "1", date: "2027-01-09", periods: now.periods.map(({ id, start, end }, i) => ({ id: id!, start, end, started: started && !i })) },
+      groupId: "g", seen: "then", others: { a: 2, b: 0 }, save, managedFor,
+      saved: { byAdmin: managedFor !== null, courtId: "1", date: "2027-01-09", periods: now.periods.map(({ id, start, end }, i) => ({ id: id!, start, end, started: started && !i })) },
     }} />,
   );
   const dialog = () => document.querySelector("dialog")!;
@@ -299,7 +299,7 @@ describe("changing a group", () => {
 
   it("AC-GS-019-1, 019-4 and 030-2: shows how it is now, and sends what was seen", async () => {
     edit();
-    expect(screen.getByText(NO_MESSAGES)).toBeTruthy();
+    expect(screen.getByText(noMessages())).toBeTruthy();
     expect(field("เวลาจบ", 2).value).toBe("21:15"); // not a time of the list, but it was saved
     expect(box(1).textContent).toContain("มีคนอื่น 2 คนลงช่วงนี้แล้ว อย่าลืมบอกเขา");
     expect(box(2).textContent).not.toContain("มีคนอื่น");
@@ -307,6 +307,17 @@ describe("changing a group", () => {
     await press("บันทึก");
     expect(save).toHaveBeenCalledWith("g", "then", { ...now, periods: [now.periods[0], { ...now.periods[1], capacity: "12" }] }, []);
     expect(replace).toHaveBeenCalledWith("/groups/g/manage?saved=1");
+  });
+
+  it("AC-GS-018-9: speaks about the organizer when an Admin edits", async () => {
+    edit(false, "ต้น");
+    const page = document.body.textContent!;
+    for (const text of ["กำลังแก้ก๊วนของ ต้น", noMessages(true), "คนจัดต้องจองสนามกับทางสนามเอง", "นับรวมคนจัดเป็น 1 คนในทุกช่วง"]) expect(page).toContain(text);
+    expect(page).not.toContain("คุณ");
+    type("รับได้กี่คน", "1", 2);
+    await press("บันทึก");
+    expect(screen.getByText("ต้องรับอย่างน้อย 2 คน รวมคนจัด")).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("AC-GS-030-8: after the first start, only later periods and the optional part can change", async () => {

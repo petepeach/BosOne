@@ -13,13 +13,13 @@ import { thaiToday } from "@/lib/thai-date";
 
 export const metadata: Metadata = { title: "แก้ข้อมูลก๊วน" };
 
-/** The form of a group that is there already, for its organizer. */
+/** The form of a group that is there already, for its organizer and Admin. */
 export default async function EditGroupPage({ params }: PageProps<"/groups/[id]/edit">) {
   const { id } = await params;
   const member = await requireMember(`/groups/${encodeURIComponent(id)}/edit`);
-  const details = await getGroupDetails(id, member.id);
+  const details = await getGroupDetails(id, member);
   if (!details) return <CannotOpen reason="not-found" />;
-  const { group, inside, canManage, editedAt } = details;
+  const { group, inside, canManage, managedFor, editedAt } = details;
   if (!canManage || !inside) return <CannotOpen reason="organizer-only" groupHref={`/groups/${id}`} />;
   if (!canEdit(group)) redirect(`/groups/${id}/manage`);
 
@@ -40,7 +40,8 @@ export default async function EditGroupPage({ params }: PageProps<"/groups/[id]/
         edit={{
           groupId: id,
           seen: editedAt,
-          saved: savedGroup(group),
+          saved: savedGroup(group, managedFor !== null),
+          managedFor,
           others: Object.fromEntries(group.periods.map((p) => [p.id, p.people - 1])),
           save: editGroupAction,
         }}

@@ -18,12 +18,13 @@ import { PeriodRow } from "./period-row";
 
 const never = () => () => {};
 const SAVING = "กำลังบันทึก";
-const TYPED = "คุณเพิ่มชื่อเอง";
 
 type Props = {
   groupId: string;
   /** The id of the member who opened the page */
   owner: string;
+  /** That member is an Admin, and not the organizer */
+  byAdmin: boolean;
   periods: PeriodView[];
   /** `people` and `removed` have the same order as `periods`. */
   people: Person[][];
@@ -38,7 +39,7 @@ type Props = {
 };
 
 /** The names, places and courts of one period at a time, with everything the organizer can change. Opens at the first one that goes on. */
-export function ManagePeople({ groupId, owner, periods, people, removed, add, remove, addBack, news, children }: Props) {
+export function ManagePeople({ groupId, owner, byAdmin, periods, people, removed, add, remove, addBack, news, children }: Props) {
   const router = useRouter();
   const id = useId();
   // Presses before the page's script runs would be lost
@@ -122,9 +123,10 @@ export function ManagePeople({ groupId, owner, periods, people, removed, add, re
     else if (answer) sendBack(asking.back, answer);
   };
 
-  const names = people[index].map((p) => (p.guest ? { ...p, note: TYPED } : p));
+  const typed = byAdmin ? "เพิ่มโดยพิมพ์ชื่อ" : "คุณเพิ่มชื่อเอง";
+  const names = people[index].map((p) => (p.guest ? { ...p, note: typed } : p));
   const removedHere = removed[index];
-  const question = asking && "remove" in asking ? removeQuestion(asking.remove, several) : undefined;
+  const question = asking && "remove" in asking ? removeQuestion(asking.remove, several, byAdmin) : undefined;
   const options =
     !asking ? []
     : "back" in asking ? backTo(periods, asking.back).map((p) => ({ value: p.id, text: `${p.time} น. ${placesText(p)}` }))
@@ -182,7 +184,7 @@ export function ManagePeople({ groupId, owner, periods, people, removed, add, re
                   <PersonRow
                     key={person.id}
                     name={person.name}
-                    note={person.guest ? TYPED : person.blocked ? "เข้าร่วมก๊วนนี้เองอีกไม่ได้" : undefined}
+                    note={person.guest ? typed : person.blocked ? "เข้าร่วมก๊วนนี้เองอีกไม่ได้" : undefined}
                     action={
                       // Someone taken out of a period that has started can still be added to a later one
                       (canChange || possible) && (

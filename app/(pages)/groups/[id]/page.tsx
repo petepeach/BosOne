@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { joinGroupAction, leaveGroupAction } from "@/app/group-actions";
 import { CourtLink } from "@/components/courts/court-link";
 import { CopyLink } from "@/components/groups/copy-link";
+import { AdminBox } from "@/components/groups/admin-box";
 import { GroupTop } from "@/components/groups/group-top";
 import { JoinGroup } from "@/components/groups/join-group";
 import { PeopleList } from "@/components/groups/people-list";
@@ -23,10 +25,10 @@ export const metadata: Metadata = {
 /** /groups/<id>?join=1900.2000 ticks those periods, for someone who comes back from logging in. */
 export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[id]">) {
   const [{ id }, { join: chosen }, member] = await Promise.all([params, searchParams, getMember()]);
-  const details = await getGroupDetails(id, member?.id ?? null);
+  const details = await getGroupDetails(id, member);
   if (!details) notFound();
 
-  const { group, inside, mine, removedFrom, canManage, editedAt } = details;
+  const { group, inside, mine, removedFrom, canManage, managedFor, editedAt } = details;
   const court = (
     <CourtLink id={group.court.id} className="text-link">
       {group.court.name}
@@ -38,12 +40,23 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       <GroupTop group={group} back="/groups" />
       <div className="wrap content group-page">
         <div>
+          {managedFor !== null && (
+            <AdminBox
+              action={
+                <Link href={`/groups/${id}/manage`} prefetch={false} className="button primary">
+                  จัดการก๊วน
+                </Link>
+              }
+            >
+              จัดการก๊วนของ {managedFor} ได้
+            </AdminBox>
+          )}
           <JoinGroup
             groupId={group.id}
             periods={group.periods}
             mine={mine}
             removedFrom={removedFrom}
-            canManage={canManage}
+            organizer={canManage && managedFor === null}
             start={chosenFrom(group.periods, chosen)}
             join={joinGroupAction}
             leave={leaveGroupAction}

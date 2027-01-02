@@ -6,8 +6,9 @@ import type { CreateResult } from "@/app/group-actions";
 import { Note } from "@/components/account-page";
 import { FailedNote, useKeepOnReload, whyFailed } from "@/components/failed-note";
 import { Field, FieldError, SelectField } from "@/components/field";
+import { AdminBox } from "@/components/groups/admin-box";
 import { Icon } from "@/components/icons";
-import { askText, EDIT_FAILED, MAIN_FIXED, NO_MESSAGES, type Asked, type EditResult } from "@/lib/edit-rules";
+import { askText, EDIT_FAILED, MAIN_FIXED, noMessages, type Asked, type EditResult } from "@/lib/edit-rules";
 import {
   breaksOf, CONTACT_MAX, checkGroup, END_TIMES, nextPeriod, PLACES_MAX, placesOf, SKILLS, TIMES,
   type GroupErrors, type GroupInput, type PeriodErrors, type PeriodInput, type SavedGroup,
@@ -46,6 +47,8 @@ type Edit = {
   /** When it last changed. Goes back with the form, so nobody writes over a change they have not seen. */
   seen: string | null;
   saved: SavedGroup;
+  /** The name of the organizer, when an Admin edits it for them */
+  managedFor: string | null;
   /** How many people besides the organizer are in each period, by its id */
   others: Record<string, number>;
   save: (groupId: string, seen: string | null, input: GroupInput, confirmed: string[]) => Promise<EditResult>;
@@ -191,6 +194,8 @@ export function GroupForm({ courts, owner, today, start, create, edit }: Props) 
 
   const started = (id?: string) => Boolean(edit?.saved.periods.find((p) => p.id === id)?.started);
   const fixed = Boolean(edit?.saved.periods.some((p) => p.started));
+  const byAdmin = typeof edit?.managedFor === "string";
+  const organizer = byAdmin ? "คนจัด" : "คุณ";
   const question = askText(asked);
   const last = addDays(today, DAYS_AHEAD);
   const several = values.periods.length > 1;
@@ -209,12 +214,13 @@ export function GroupForm({ courts, owner, today, start, create, edit }: Props) 
     >
       <fieldset className="ready" disabled={!ready}>
         <div className="main">
-          {edit && <Note plain>{NO_MESSAGES}</Note>}
+          {byAdmin && <AdminBox>กำลังแก้ก๊วนของ {edit.managedFor}</AdminBox>}
+          {edit && <Note plain>{noMessages(byAdmin)}</Note>}
           <section className="card">
             <h2>ข้อมูลหลัก</h2>
             {fixed && <Note plain>{MAIN_FIXED}</Note>}
             <Field {...set("name")} disabled={fixed} label="ชื่อก๊วน" placeholder="เช่น ก๊วนเย็นวันเสาร์" autoComplete="off" />
-            <SelectField {...set("courtId")} disabled={fixed} label="สนาม" hint="คุณต้องจองสนามกับทางสนามเอง">
+            <SelectField {...set("courtId")} disabled={fixed} label="สนาม" hint={`${organizer}ต้องจองสนามกับทางสนามเอง`}>
               <option value="">เลือกสนาม</option>
               {courts.map((court) => (
                 <option key={court.id} value={court.id}>
@@ -266,14 +272,14 @@ export function GroupForm({ courts, owner, today, start, create, edit }: Props) 
                     <i style={{ width: `${Math.min(100, (total * 100) / PLACES_MAX)}%` }} />
                   </div>
                   {errors.total && <FieldError focusable>{errors.total}</FieldError>}
-                  <small>นับรวมคุณเป็น 1 คนในทุกช่วง</small>
+                  <small>นับรวม{organizer}เป็น 1 คนในทุกช่วง</small>
                 </div>
               </>
             ) : (
               <small>
                 ใช้เมื่อจำนวนคอร์ทหรือคนไม่เท่ากันตลอด
                 <br />
-                นับรวมคุณเป็น 1 คน
+                นับรวม{organizer}เป็น 1 คน
               </small>
             )}
           </section>

@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { addDays, thaiToday } from "../lib/thai-date";
-import { enter, makeGroup, members } from "./group-data";
+import { enter, makeGroup, members, organizerOf } from "./group-data";
 import { pageWidth, tooSmall } from "./helpers";
 import { db, member } from "./people";
 
@@ -28,7 +28,7 @@ const manage = async (page: Page, organizer: Parameters<typeof enter>[1], id: st
 };
 const typed = async (group: string, name: string, ...nth: number[]) => {
   const { data } = await db.from("group_periods").select("id").eq("group_id", group).order("starts").throwOnError();
-  await db.rpc("add_guest", { p_group: group, p_guest: randomUUID(), p_name: name, p_periods: nth.map((i) => data![i].id) }).throwOnError();
+  await db.rpc("add_guest", { p_user: organizerOf(group), p_group: group, p_guest: randomUUID(), p_name: name, p_periods: nth.map((i) => data![i].id) }).throwOnError();
 };
 
 test("AC-GS-014-1 to 014-4, 013-1 and 017-1: adds names until the group is full", async ({ page }) => {
@@ -368,7 +368,7 @@ test("AC-CS-018: long names, three periods and the questions fit every width", a
   await typed(id, "ชื่อยาวมาก".repeat(3), 0);
   await typed(id, "W".repeat(30), 1);
   const { data } = await db.from("group_people").select("id, period:group_periods!inner(group_id)").eq("period.group_id", id).not("guest_id", "is", null).throwOnError();
-  for (const place of data!) await db.rpc("remove_person", { p_group: id, p_place: place.id, p_all: false }).throwOnError();
+  for (const place of data!) await db.rpc("remove_person", { p_user: organizer.id, p_group: id, p_place: place.id, p_all: false }).throwOnError();
   await typed(id, "ชื่อยาวมาก".repeat(3), 0);
   await manage(page, organizer, id);
   await expect(removed(page)).toHaveCount(1);
