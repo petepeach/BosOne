@@ -146,6 +146,80 @@ test("a new group: keeps the whole form, and makes one group", async ({ page }) 
   expect(await groups()).toBe(1);
 });
 
+test("changing a group: keeps the whole form, and still never writes over a newer change", async ({ page }) => {
+  const [organizer, admin] = await members("คนจัด", "ผู้ดูแล");
+  await db.from("profiles").update({ is_admin: true }).eq("id", admin.id).throwOnError();
+  // An Admin changes groups with the same form
+  for (const who of [organizer, admin]) {
+    const { id, name } = await makeGroup(organizer, {
+      periods: [{ starts: "17:00", ends: "18:00" }, { starts: "18:00", ends: "19:00" }, { starts: "19:00", ends: "20:00" }],
+    });
+    const period = (n: number) => page.getByRole("group", { name: `ช่วงที่ ${n}` });
+    const saved = async () => (await db.from("groups").select("name").eq("id", id).single().throwOnError()).data.name;
+    await page.context().clearCookies();
+    await enter(page, who);
+    await page.goto(`/groups/${id}/edit`);
+    await field(page, "ชื่อก๊วน").fill("ชื่อใหม่");
+    await button(page, "ลบช่วงนี้ ช่วงที่ 2").click();
+    await period(2).getByLabel("รับได้กี่คน").fill("7");
+    await period(2).getByLabel("เวลาจบ").selectOption("21:00");
+    const sent = await update(page);
+    await button(page, "บันทึก").click();
+    await expect(message(page)).toBeVisible();
+    await field(page, "ช่องทางติดต่อ").fill("LINE: new"); // changed after the message
+    const calls = await loadAgain(page, sent);
+    const asTyped = async () => {
+      await expect(field(page, "ชื่อก๊วน")).toHaveValue("ชื่อใหม่");
+      await expect(field(page, "ช่องทางติดต่อ")).toHaveValue("LINE: new");
+      await expect(period(1).getByLabel("เวลาเริ่ม")).toHaveValue("17:00");
+      await expect(period(1).getByLabel("เวลาจบ")).toHaveValue("18:00");
+      await expect(period(2).getByLabel("เวลาเริ่ม")).toHaveValue("19:00");
+      await expect(period(2).getByLabel("เวลาจบ")).toHaveValue("21:00");
+      await expect(period(2).getByLabel("รับได้กี่คน")).toHaveValue("7");
+      await expect(period(3)).toHaveCount(0);
+    };
+    await asTyped();
+    expect(calls).toEqual([]);
+    expect(await saved()).toBe(name);
+
+    if (who === organizer) {
+      await button(page, "บันทึก").click();
+      await expect(page).toHaveURL(/saved=1$/);
+      expect(await saved()).toBe("ชื่อใหม่");
+      continue;
+    }
+    // Someone else saves between the two versions of this page: loading again must not hide that
+    const again = await update(page);
+    await button(page, "บันทึก").click();
+    await expect(message(page)).toBeVisible();
+    await db.from("groups").update({ name: "ของคนอื่น", edited_at: new Date().toISOString() }).eq("id", id).throwOnError();
+    await loadAgain(page, again);
+    await asTyped();
+    await button(page, "บันทึก").click();
+    await expect(page.getByText(/ก๊วนนี้ถูกแก้ไปแล้ว/)).toBeVisible();
+    expect(await saved()).toBe("ของคนอื่น");
+  }
+});
+
+test("cancelling a group: says so, and cancels nothing until it is pressed again", async ({ page }) => {
+  const [organizer] = await members("คนจัด");
+  const { id } = await makeGroup(organizer);
+  await enter(page, organizer);
+  await page.goto(`/groups/${id}/manage`);
+  const cancel = async () => {
+    await page.locator(".group-tools > *").and(button(page, "ยกเลิกก๊วน")).click();
+    await page.getByRole("dialog").getByRole("button", { name: "ยกเลิกก๊วน", exact: true }).click();
+  };
+  const sent = await update(page);
+  await cancel();
+  expect(await loadAgain(page, sent)).toEqual([]);
+  const cancelled = async () => (await db.from("groups").select("cancelled_at").eq("id", id).single().throwOnError()).data.cancelled_at;
+  expect(await cancelled()).toBeNull();
+  await cancel();
+  await expect(page.getByText("ยกเลิกก๊วนแล้ว อย่าลืมบอกคนในก๊วน")).toBeVisible();
+  expect(await cancelled()).not.toBeNull();
+});
+
 test("joining: keeps the chosen periods, does not join by itself, and leaving says so too", async ({ page }) => {
   const [organizer, who] = await members("คนจัด", "คนเล่น");
   const { id } = await makeGroup(organizer, {
