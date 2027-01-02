@@ -169,8 +169,8 @@ function PriceSlot({ row, index, errors, onChange, onRemove }: SlotProps) {
         )}
         <div className={row.kind === "between" ? "wide" : undefined}>
           <SelectField {...set("kind")} label="ช่วงเวลา">
-            <option value="before">ก่อนเวลา</option>
-            <option value="after">หลังเวลา</option>
+            <option value="before">ก่อน</option>
+            <option value="after">หลัง</option>
             <option value="between">ตั้งแต่เวลาเริ่มถึงเวลาจบ</option>
           </SelectField>
         </div>

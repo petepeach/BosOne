@@ -53,6 +53,8 @@
 .price-slot-head h3 { font-size: 19px; font-weight: 600; }
 .price-slot-head .button { min-height: 44px; padding: 4px 18px; font-size: 16px; border-color: var(--line); }
 .price-slot-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+.price-slot-fields select { padding-right: 30px; }
+.price-slot-fields .icon { right: 8px; width: 18px; }
 .price-slot-fields .wide { grid-column: 1 / -1; }
 .prices > .button { border-color: var(--line); }
 

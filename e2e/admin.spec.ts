@@ -163,6 +163,17 @@ test("AC-CS-012-10: a price for each time is filled in, checked, shown to everyo
   await open(page, "/admin/courts/new");
   await fillNeeded(page);
   await field(page, "แบบราคา").selectOption("หลายราคาตามช่วงเวลา");
+  // The chosen words are there in full, in a box that is narrow on a phone
+  const cut = await slot(page, 1).locator("select").evaluateAll((all) =>
+    (all as HTMLSelectElement[]).filter((select) => {
+      const pen = document.createElement("canvas").getContext("2d")!;
+      const look = getComputedStyle(select);
+      pen.font = `${look.fontWeight} ${look.fontSize} ${look.fontFamily}`;
+      const room = select.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight);
+      return pen.measureText(select.selectedOptions[0].text).width > room;
+    }).map((select) => select.selectedOptions[0].text),
+  );
+  expect(cut).toEqual([]);
   await button(page, "บันทึก").click();
   await expect(inSlot(page, 1, PRICE)).toHaveAccessibleDescription("ใส่ราคา");
   await expect(inSlot(page, 2, "เวลา")).toHaveAccessibleDescription("เลือกเวลา");
@@ -171,7 +182,7 @@ test("AC-CS-012-10: a price for each time is filled in, checked, shown to everyo
   await inSlot(page, 1, PRICE).fill("180");
   await inSlot(page, 1, "เวลา").selectOption("17:00");
   await inSlot(page, 2, PRICE).fill("200-220");
-  await inSlot(page, 2, "ช่วงเวลา").selectOption("หลังเวลา");
+  await inSlot(page, 2, "ช่วงเวลา").selectOption("หลัง");
   await inSlot(page, 2, "เวลา").selectOption("16:30");
   await button(page, "บันทึก").click();
   await expect(inSlot(page, 2, "เวลา")).toHaveAccessibleDescription("เวลานี้ทับกับช่วงที่ 1");

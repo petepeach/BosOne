@@ -89,6 +89,9 @@
   .picker-list > button:hover { background: var(--sky); }
   .court:hover { border-color: var(--blue); }
 }
+@media (max-width: 820px) {
+  .court-price:has(.price-times) { display: block; } /* the unit is for every price, so it goes under them */
+}
 @media (max-width: 1023px) {
   html:has(.picker[open]) { overflow: hidden; }
 }

@@ -140,7 +140,7 @@ for (const [id, name, place] of [[1, GOLD, "13.77,100.64"], [5, "คอร์ท
   });
 }
 
-test("AC-CS-006-2: without a position the map button is grey and does nothing, and the address stays", async ({ page, context }) => {
+test("AC-CS-006-2: without a position the map button is grey and does nothing, and the address stays", async ({ page, context, hasTouch }) => {
   const asked = await pretendGoogle(context);
   for (const url of ["/courts/6", "/courts/7", `${BROKEN}/courts/6`]) {
     await page.goto(url);
@@ -148,7 +148,7 @@ test("AC-CS-006-2: without a position the map button is grey and does nothing, a
     await expect(page.getByRole("button", { name: "เปิดแผนที่", exact: true })).toBeDisabled();
     await expect(map(page)).toHaveCSS("background-color", "rgb(217, 225, 234)");
     await map(page).click({ force: true });
-    if (!isComputer(page)) await map(page).dispatchEvent("touchend");
+    if (hasTouch) await map(page).tap({ force: true });
     await map(page).evaluate((button) => button.focus());
     await expect(map(page)).not.toBeFocused();
     await page.keyboard.press("Enter");
