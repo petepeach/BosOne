@@ -8,6 +8,10 @@ import { NearButton, useSharedNear } from "@/components/near";
 import { useReady } from "@/components/use-ready";
 import { DISTRICTS } from "@/lib/districts";
 import { COURTS_ID, focusCourtsTitle } from "./courts-section";
+import tallPhone from "./lines/tall-phone.svg";
+import tallTablet from "./lines/tall-tablet.svg";
+import wideLow from "./lines/wide-low.svg";
+import wide from "./lines/wide.svg";
 import { scene, SPARE } from "./scene";
 
 // Where the circle starts in each drawing: its centre, the drawing's size and the radius.
@@ -37,7 +41,7 @@ function measure(hero: HTMLElement, stage: HTMLElement, last?: Place) {
   const y = height - (art.height - art.y) * scale;
   const whole = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + 8;
   hero.style.setProperty("--tall", `${height}px`);
-  // home.css has the same sums, and only a scrollbar makes them differ. Setting them without need draws the pencil lines again.
+  // home.css has the same sums, and only a scrollbar makes them differ. Setting them without need makes work for the browser.
   const now = getComputedStyle(stage);
   for (const [name, value] of [["--x", x], ["--y", y]] as const) {
     const off = Math.abs(parseFloat(now.getPropertyValue(name)) - value);
@@ -70,6 +74,21 @@ function Scenes() {
       dangerouslySetInnerHTML={{ __html: scene(tall) }}
     />
   ));
+}
+
+/**
+ * The same drawing as pencil lines. They are pictures from scripts/draw-pencil.mjs, with the wobble already in the lines.
+ * The wobble has the same size on every screen, so a small and a large screen have their own picture. The shapes are the same as in home.css.
+ */
+function Lines() {
+  return (
+    <picture className="lines">
+      <source media="(min-aspect-ratio: 5/4) and (max-height: 620px)" srcSet={wideLow.src} />
+      <source media={WIDE_QUERY} srcSet={wide.src} />
+      <source media="(min-width: 600px)" srcSet={tallTablet.src} />
+      <img src={tallPhone.src} alt="" fetchPriority="high" />
+    </picture>
+  );
 }
 
 function PauseButton({ still, onPress }: { still: boolean; onPress: () => void }) {
@@ -131,21 +150,10 @@ export function Opening() {
 
   return (
     <div className={still ? "still" : undefined}>
-      <svg width="0" height="0" className="rough-filter" aria-hidden="true">
-        <filter id="rough" x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="4" />
-          <feDisplacementMap in="SourceGraphic" scale="3" />
-        </filter>
-        {/* The same without the spare floor, for all but phones: 900 of the 900 + SPARE units of the wide drawing. */}
-        <filter id="rough-no-spare" x="0" y="0" width="100%" height="75%">
-          <feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="4" />
-          <feDisplacementMap in="SourceGraphic" scale="3" />
-        </filter>
-      </svg>
       <section ref={hero} className="hero">
         <div ref={stage} className="stage">
           <div className="layer pencil">
-            <Scenes />
+            <Lines />
             <h1 className="slogan">
               <span>ค้นหาสนาม</span>
               <span>แบดมินตัน</span>

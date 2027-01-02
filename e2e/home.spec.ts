@@ -154,7 +154,7 @@ test("nothing in the opening moves when the bars of a phone's browser come and g
   // How far the stage and the floor of both drawings are short of the bottom of the screen.
   const short = () =>
     page.evaluate(() =>
-      [".stage", ".pencil .scene-box.tall", ".colour .scene-box.tall"].map((selector) =>
+      [".stage", ".lines", ".colour .scene-box.tall"].map((selector) =>
         Math.max(0, Math.round(innerHeight - document.querySelector(selector)!.getBoundingClientRect().bottom)),
       ),
     );
@@ -185,6 +185,46 @@ test("nothing in the opening moves when the bars of a phone's browser come and g
   expect(await page.locator(".stage").evaluate((e) => e.clientHeight)).toBe(440);
 });
 
+test("the drawing is not made again when the bars of a phone's browser come and go", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 775 });
+  await page.goto("/");
+  await scriptReady(page);
+  await page.evaluate(() => scrollTo(0, 400));
+  await expect(page.locator(".stage")).toHaveAttribute("data-moved", "true");
+  // Every size in the opening but that of the stage, which is the window over the drawing. In Safari a new size means drawing the whole layer again.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    const sizes = new Map<Element, string>();
+    const watch = new ResizeObserver((all) => {
+      for (const { target, contentRect: { width, height } } of all) {
+        const size = `${Math.round(width)}x${Math.round(height)}`;
+        if (sizes.has(target) && sizes.get(target) !== size) seen.push(`${target.className} ${sizes.get(target)} to ${size}`);
+        sizes.set(target, size);
+      }
+    });
+    for (const part of document.querySelectorAll(".layer, .layer .scene-box, .lines, .lines img, .ring")) watch.observe(part);
+    Object.assign(window, { seen });
+  });
+  for (const height of [870, 775]) {
+    await page.setViewportSize({ width: 440, height });
+    await expect.poll(() => page.locator(".stage").evaluate((e) => e.clientHeight)).toBe(height);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([]);
+  // A filter on the drawing is worked out again for every new size of the page. The wobble is in the pictures instead.
+  const filters = await page.locator(".stage .layer, .stage .layer *").evaluateAll((all) => all.filter((e) => getComputedStyle(e).filter !== "none").length);
+  expect(filters).toBe(0);
+});
+
+test("each screen shape gets its own pencil picture", async ({ page }) => {
+  for (const [width, height, name] of [[390, 664, "tall-phone"], [820, 1180, "tall-tablet"], [844, 340, "wide-low"], [1440, 900, "wide"]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const picture = page.locator(".lines img");
+    await expect.poll(() => picture.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0 && e.currentSrc)).toContain(`/${name}.`);
+  }
+});
+
 test("the bars of a phone's browser cover no button, only the spare floor of the drawing", async ({ page, browser }) => {
   // A test browser has no such bars. So say in the style sheet that they cover 100 px.
   await page.route(/\.css/, async (route) => {
@@ -213,7 +253,7 @@ test("the bars of a phone's browser cover no button, only the spare floor of the
   await lower.close();
 });
 
-// Safari leaves the pencil lines out when the area of their filter is too large. That shows only on sharp screens: iPads, MacBooks and bigger.
+// Safari once left the pencil lines out on sharp screens: iPads, MacBooks and bigger.
 for (const [width, height] of [[390, 664], [820, 1180], [1024, 1366], [1090, 1366], [1100, 1400], [1023, 1080], [1194, 834], [1366, 1024], [1440, 900], [1728, 1000], [1920, 1080], [1920, 1200], [1080, 1920], [2560, 1440]]) {
   test(`the pencil lines are there on a sharp screen of ${width}x${height}`, async ({ browser, baseURL }, info) => {
     test.skip(info.project.name.endsWith("phone"), "the same as at computer size: this test sets its own screen");
