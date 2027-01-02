@@ -7,9 +7,11 @@ export const menu = (page: Page) => page.getByRole("navigation", { name: "เม
 export const isComputer = (page: Page) => page.viewportSize()!.width >= 1024;
 /**
  * Everything the Tab key reaches. The second copy of the moving districts is left out. On the home page the button of
- * a closed court is included: it shows as soon as the keyboard reaches that court.
+ * a closed court is included: it shows as soon as the keyboard reaches that court. A button that is off for good, such as
+ * the map of a court without a position, is left out. One that only waits for the page to be ready still counts.
  */
-export const controls = (page: Page) => page.locator(':is(a, button, input):visible:not([tabindex="-1"]), .panel-info a');
+export const controls = (page: Page) =>
+  page.locator(':is(a, button, input):visible:not([tabindex="-1"], .off:disabled), .panel-info a');
 
 /** Links and buttons that are smaller than a finger. */
 export const tooSmall = (page: Page) =>

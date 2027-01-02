@@ -43,9 +43,6 @@ export function recommend(courts: Court[], max = 5) {
 /** Five drawings, shared by all courts. A court always gets the same one. */
 export const pictureOf = <T extends Pick<Court, "id">>(court: T) => `/courts/${court.id % 5}.svg`;
 
-/** True for "190" or "150-200". False for prices that need words, such as "180 (ก่อน 17:00)". */
-export const isShortPrice = (price: string) => /^[\d.,]+(\s*[-–]\s*[\d.,]+)?$/.test(price.trim());
-
 /** The number in the address of a court's page, or null when it cannot be one. */
 export const courtId = (text: string) => (/^[1-9]\d{0,14}$/.test(text) ? Number(text) : null);
 
@@ -66,16 +63,13 @@ export function callLink(phone: string | null) {
 
 export const fullAddress = ({ address, district }: Court) => `${address} เขต${district} กรุงเทพฯ`;
 
-const position = ({ latitude, longitude }: Court) =>
+/** Where the court is on the map, such as "13.77,100.64", or null when that is not known. */
+export const mapPlace = ({ latitude, longitude }: Pick<Court, "latitude" | "longitude">) =>
   latitude === null || longitude === null ? null : `${latitude},${longitude}`;
 
-/** Google Maps at the court's position, or a search for its address. A phone opens this in the map app. */
-export const mapLink = (court: CourtDetails) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(position(court) ?? fullAddress(court))}`;
+/** Google Maps at this place. A phone opens it in the map app. */
+export const mapLink = (place: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
 
 /** The same place as a map inside our own page. The browser sees the key, so Google must accept it from our site only. */
-export function mapEmbed(court: CourtDetails, key: string) {
-  const place = position(court);
-  const query = new URLSearchParams({ key, q: place ?? fullAddress(court), language: "th", region: "TH" });
-  return `https://www.google.com/maps/embed/v1/${place ? "place" : "search"}?${query}`;
-}
+export const mapEmbed = (place: string, key: string) =>
+  `https://www.google.com/maps/embed/v1/place?${new URLSearchParams({ key, q: place, language: "th", region: "TH" })}`;

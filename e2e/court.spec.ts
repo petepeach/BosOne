@@ -100,10 +100,11 @@ test("AC-CS-004-2 and 3: missing details say so, and there is nothing to call or
   await expect(value(page, "เบอร์โทร")).toHaveText("ไม่มีข้อมูล");
   await expect(call(page)).toHaveCount(0);
   await expect(copy(page)).toHaveCount(0);
-  await expect(map(page)).toBeVisible();
+  await expect(value(page, "ราคา").locator("li")).toHaveText(["ก่อน 17:00 180", "หลัง 17:00 220"]);
+  await expect(value(page, "ราคา")).toContainText("บาทต่อชั่วโมง");
+  const [when, price] = await Promise.all(["span", "b"].map(async (part) => (await value(page, "ราคา").locator("li").first().locator(part).boundingBox())!));
+  expect(price.x, "on one line").toBeGreaterThan(when.x + when.width);
 });
-
-const ADDRESS = "123/45 อาคารสมมติ ชั้น 6 ซ.ตัวอย่าง 7 แยก 8 ถ.สมมติ แขวงจอมพล เขตจตุจักร กรุงเทพฯ";
 
 /** Answers for Google and keeps what was asked: tests must not depend on another website. */
 async function pretendGoogle(context: BrowserContext) {
@@ -116,8 +117,8 @@ async function pretendGoogle(context: BrowserContext) {
 }
 const mapWindow = (page: Page) => page.getByRole("dialog", { name: /^แผนที่/ });
 
-for (const [id, name, mode, place] of [[1, GOLD, "place", "13.77,100.64"], [6, LONG, "search", ADDRESS]] as const) {
-  test(`AC-CS-006-1 to 3: the map of court ${id} opens in a window, and from there in a new tab`, async ({ page, context }) => {
+for (const [id, name, place] of [[1, GOLD, "13.77,100.64"], [5, "คอร์ทตัวอย่างบางนา", "13.66,100.63"]] as const) {
+  test(`AC-CS-006-1 and 3: the map of court ${id} opens in a window, and from there in a new tab`, async ({ page, context }) => {
     const asked = await pretendGoogle(context);
     await page.goto(`/courts/${id}`);
     await expect(heading(page, name)).toBeVisible();
@@ -127,7 +128,7 @@ for (const [id, name, mode, place] of [[1, GOLD, "place", "13.77,100.64"], [6, L
     await expect(mapWindow(page)).toBeVisible();
     await expect(mapWindow(page).frameLocator("iframe").getByText("map")).toBeVisible();
     expect(asked).toHaveLength(1);
-    expect(asked[0].pathname).toBe(`/maps/embed/v1/${mode}`);
+    expect(asked[0].pathname).toBe("/maps/embed/v1/place");
     expect(asked[0].searchParams.get("q")).toBe(place);
     expect(asked[0].searchParams.get("key")).toBe("test-key");
 
@@ -138,6 +139,37 @@ for (const [id, name, mode, place] of [[1, GOLD, "place", "13.77,100.64"], [6, L
     await expect(mapWindow(page)).toBeVisible();
   });
 }
+
+test("AC-CS-006-2: without a position the map button is grey and does nothing, and the address stays", async ({ page, context, hasTouch }) => {
+  const asked = await pretendGoogle(context);
+  for (const url of ["/courts/6", "/courts/7", `${BROKEN}/courts/6`]) {
+    await page.goto(url);
+    await expect(map(page)).toBeVisible();
+    await expect(page.getByRole("button", { name: "เปิดแผนที่", exact: true })).toBeDisabled();
+    await expect(map(page)).toHaveCSS("background-color", "rgb(217, 225, 234)");
+    await map(page).click({ force: true });
+    if (hasTouch) await map(page).tap({ force: true });
+    await map(page).evaluate((button) => button.focus());
+    await expect(map(page)).not.toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(value(page, "ที่อยู่")).toContainText("กรุงเทพฯ");
+    await expect(page.locator(".map-credit")).toHaveCount(0); // nothing on this page comes from the map data
+  }
+  expect(asked).toEqual([]);
+  expect(context.pages()).toHaveLength(1);
+});
+
+test("the sources of the positions are named with links, on the list and on a court", async ({ page }) => {
+  for (const url of ["/courts", "/courts/1"]) {
+    await page.goto(url);
+    const credit = page.locator(".map-credit");
+    await expect(credit).toBeVisible();
+    await expect(credit.getByRole("link", { name: /^© OpenStreetMap contributors/ })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+    await expect(credit.getByRole("link", { name: /^Overture Maps Foundation/ })).toHaveAttribute("href", "https://docs.overturemaps.org/attribution/");
+    expect(await pageWidth(page)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+});
 
 test("AC-CS-006-4: the window closes with its button, Escape or a press beside it", async ({ page, context }) => {
   await pretendGoogle(context);
@@ -167,7 +199,7 @@ test("AC-CS-006-4: the window closes with its button, Escape or a press beside i
 
 test("AC-CS-006-5: without a key the map opens in a new tab", async ({ page, context }) => {
   const asked = await pretendGoogle(context);
-  for (const [id, place] of [[6, ADDRESS], [1, "13.77,100.64"]] as const) {
+  for (const [id, place] of [[5, "13.66,100.63"], [1, "13.77,100.64"]] as const) {
     await page.goto(`${BROKEN}/courts/${id}`);
     const opened = context.waitForEvent("page");
     await map(page).click();
@@ -182,7 +214,7 @@ test("the map window fits every size", async ({ page, context }) => {
   await pretendGoogle(context);
   for (const [width, height] of [[320, 568], [360, 740], [740, 360], [820, 1180], [1024, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height });
-    await page.goto("/courts/6"); // the longest name
+    await page.goto("/courts/1");
     await map(page).click();
     const frame = (await mapWindow(page).locator("iframe").boundingBox())!;
     expect(frame.height, `${width}`).toBeGreaterThanOrEqual(200); // less is not supported by Google
