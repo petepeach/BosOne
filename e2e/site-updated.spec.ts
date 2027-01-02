@@ -220,6 +220,34 @@ test("cancelling a group: says so, and cancels nothing until it is pressed again
   expect(await cancelled()).not.toBeNull();
 });
 
+test("hiding a group and showing it again: says so, and changes nothing until it is pressed again", async ({ page }) => {
+  const [organizer, admin] = await members("คนจัด", "ผู้ดูแล");
+  await db.from("profiles").update({ is_admin: true }).eq("id", admin.id).throwOnError();
+  const { id } = await makeGroup(organizer);
+  const hidden = async () => (await db.from("groups").select("is_hidden").eq("id", id).single().throwOnError()).data.is_hidden;
+  const hide = async () => {
+    await button(page, "ซ่อนก๊วน").click();
+    await page.getByRole("dialog").getByRole("button", { name: "ซ่อนก๊วน", exact: true }).click();
+  };
+  await enter(page, admin);
+  await page.goto(`/groups/${id}/manage`);
+  const hiding = await update(page);
+  await hide();
+  expect(await loadAgain(page, hiding)).toEqual([]);
+  expect(await hidden()).toBe(false);
+  await hide();
+  await expect(page.getByText("ซ่อนอยู่", { exact: true })).toBeVisible();
+  expect(await hidden()).toBe(true);
+
+  const showing = await update(page);
+  await button(page, "แสดงอีกครั้ง").click();
+  expect(await loadAgain(page, showing)).toEqual([]);
+  expect(await hidden()).toBe(true);
+  await button(page, "แสดงอีกครั้ง").click();
+  await expect(page.getByText("แสดงก๊วนแล้ว")).toBeVisible();
+  expect(await hidden()).toBe(false);
+});
+
 test("joining: keeps the chosen periods, does not join by itself, and leaving says so too", async ({ page }) => {
   const [organizer, who] = await members("คนจัด", "คนเล่น");
   const { id } = await makeGroup(organizer, {

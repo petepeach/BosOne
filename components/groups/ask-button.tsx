@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { JoinResult } from "@/app/group-actions";
-import { Note } from "@/components/account-page";
+import { FailedNote, whyFailed } from "@/components/failed-note";
 import { useReady } from "@/components/use-ready";
 
 /** A button that changes the whole group, with its question. What went wrong stays in sight, also when the button is gone. */
@@ -38,8 +38,8 @@ export function AskButton({ label, title, detail, no, danger = false, possible, 
       let result: JoinResult;
       try {
         result = await change();
-      } catch {
-        result = { message: failed };
+      } catch (error) {
+        result = { message: whyFailed(error, failed) };
       }
       startTransition(() => {
         dialog.current?.close();
@@ -51,7 +51,7 @@ export function AskButton({ label, title, detail, no, danger = false, possible, 
   };
   return (
     <>
-      {message && <div ref={news}><Note>{message}</Note></div>}
+      {message && <div ref={news}><FailedNote>{message}</FailedNote></div>}
       {possible && (
         <button
           type="button" className={danger ? "button danger" : "button"} disabled={!ready} aria-disabled={pending}
