@@ -3,6 +3,7 @@ import type { Person, RemovedPerson } from "@/lib/manage-rules";
 import type { MyGroup } from "@/lib/my-groups";
 import { thaiToday } from "@/lib/thai-date";
 import { isId } from "./groups";
+import type { Member } from "./member";
 import { adminClient, must } from "./supabase";
 
 const PAGE = 1000; // the most rows the database sends at once
@@ -26,14 +27,18 @@ type Row = Omit<GroupView, "time" | "periods" | "court"> & {
   }[];
 };
 
+/** Who asks: the person who is logged in, or null for a guest */
+export type Viewer = Pick<Member, "id" | "is_admin"> | null;
+
 /**
  * Who may see what of a group. The list, the home page and the details all ask here, so a new rule
- * (an admin who sees everyone, a hidden group) has one place. `viewerId` is null for a guest.
+ * (such as a hidden group) has one place. The database checks again who changes a group, in `lock_managed_group`.
  */
 export function accessTo(
-  group: Pick<Row, "organizerId"> & { periods: Pick<Row["periods"][number], "mine" | "removed" | "cancelledAt">[] }, viewerId: string | null,
+  group: Pick<Row, "organizerId"> & { periods: Pick<Row["periods"][number], "mine" | "removed" | "cancelledAt">[] }, viewer: Viewer,
 ) {
-  const organizer = viewerId !== null && group.organizerId === viewerId;
+  const organizer = viewer !== null && group.organizerId === viewer.id;
+  const admin = viewer?.is_admin === true;
   // Someone whose periods were all cancelled stays in the group, unless they were taken out of another one
   const blocked = group.periods.some(({ removed }) => removed.some((r) => r.blocks));
   const inGroup = organizer || group.periods.some(({ mine, cancelledAt }) => mine.length > 0 && !(cancelledAt && blocked));
@@ -41,9 +46,9 @@ export function accessTo(
     /** That the group exists, with its times and numbers */
     group: true,
     /** Names, who the organizer is, and the contact */
-    people: inGroup,
-    /** The button to the organizer's page */
-    manage: organizer,
+    people: inGroup || admin,
+    /** The organizer's page, and every change there */
+    manage: organizer || admin,
   };
 }
 
@@ -69,7 +74,7 @@ function toView({ id, name, date, skill, fee, court, periods, cancelledAt }: Row
 }
 
 /** Every row of a question, and only the groups this person may know about. `ask` must start the question again each time. */
-async function readAll(viewerId: string | null, ask: (signal: AbortSignal) => ReturnType<typeof select>): Promise<Row[]> {
+async function readAll(viewer: Viewer, ask: (signal: AbortSignal) => ReturnType<typeof select>): Promise<Row[]> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   const rows: Row[] = [];
   for (;;) {
@@ -81,12 +86,12 @@ async function readAll(viewerId: string | null, ask: (signal: AbortSignal) => Re
     rows.push(...data);
     if (data.length < PAGE) break;
   }
-  return rows.filter((row) => accessTo(row, viewerId).group);
+  return rows.filter((row) => accessTo(row, viewer).group);
 }
 
 /** Groups with a period that has not started, for this person. Soonest first. */
-export async function getUpcomingGroups(viewerId: string | null, now = new Date()): Promise<GroupView[]> {
-  const rows = await readAll(viewerId, (signal) => select(viewerId, signal).gte("play_date", thaiToday(now)).is("cancelled_at", null));
+export async function getUpcomingGroups(viewer: Viewer, now = new Date()): Promise<GroupView[]> {
+  const rows = await readAll(viewer, (signal) => select(viewer?.id ?? null, signal).gte("play_date", thaiToday(now)).is("cancelled_at", null));
   return upcoming(rows.map((row) => toView(row, now)));
 }
 
@@ -94,8 +99,9 @@ const mineOf = (row: Row) => row.periods.filter((p) => p.mine.length).map((p) =>
 const removedOf = (row: Row) => row.periods.filter((p) => p.removed.length).map((p) => p.id);
 
 /** The groups of a member: those they joined or were taken out of, and those they organize. A group is never in both. */
-export async function getMyGroups(memberId: string, now = new Date()): Promise<{ joined: MyGroup[]; organized: MyGroup[] }> {
-  const rows = await readAll(memberId, (signal) =>
+export async function getMyGroups(member: NonNullable<Viewer>, now = new Date()): Promise<{ joined: MyGroup[]; organized: MyGroup[] }> {
+  const memberId = member.id;
+  const rows = await readAll(member, (signal) =>
     select(memberId, signal, ", place:group_periods(person:group_people!inner(id)), lost:group_periods(person:group_removed!inner(id))")
       .eq("place.person.user_id", memberId)
       .eq("lost.person.user_id", memberId)
@@ -103,7 +109,7 @@ export async function getMyGroups(memberId: string, now = new Date()): Promise<{
   );
   const list = (organizer: boolean) =>
     rows
-      .filter((row) => accessTo(row, memberId).manage === organizer)
+      .filter((row) => (row.organizerId === memberId) === organizer) // an Admin manages every group, but organizes only their own
       .map((row) => ({ group: toView(row, now), mine: mineOf(row), removed: removedOf(row) }));
   return { joined: list(false), organized: list(true) };
 }
@@ -114,6 +120,8 @@ export type GroupDetails = {
   /** Hidden after the group was made, so its own page does not open */
   courtHidden: boolean;
   canManage: boolean;
+  /** The name of the organizer, when the viewer manages this group as Admin and not as its organizer. Else null. */
+  managedFor: string | null;
   /** When the group or its periods last changed, or null. Send it back with an edit, exactly as it is. */
   editedAt: string | null;
   /** Ids of the periods this person is in */
@@ -121,43 +129,47 @@ export type GroupDetails = {
   /** Ids of the periods this person was taken out of, as long as that keeps them from joining */
   removedFrom: string[];
   /**
-   * Only for people in the group, or null. `people` and `removed` have the same order as the periods.
+   * Only for people in the group and Admin, or null. `people` and `removed` have the same order as the periods.
    * The ids of people are for changing the list, so only the organizer's page may send them to a browser.
    */
   inside: { contact: string | null; people: Person[][]; /** Empty unless this person manages the group */ removed: RemovedPerson[][] } | null;
 };
 
 /** One group for this person, or null when it does not exist for them. */
-export async function getGroupDetails(id: string, viewerId: string | null, now = new Date()): Promise<GroupDetails | null> {
+export async function getGroupDetails(id: string, viewer: Viewer, now = new Date()): Promise<GroupDetails | null> {
   if (!isId(id)) return null;
+  const viewerId = viewer?.id ?? null;
   const { data: row, error } = await select(viewerId, AbortSignal.timeout(TIMEOUT_MS))
     .eq("id", id)
     .maybeSingle()
     .overrideTypes<Row, { merge: false }>();
   if (error) throw new Error(`Reading a group failed: ${error.message}`);
   if (!row) return null;
-  const access = accessTo(row, viewerId);
+  const access = accessTo(row, viewer);
   if (!access.group) return null;
+  const inside = access.people ? await readInside(row, viewerId, access.manage) : null;
+  const organizer = inside?.people.flat().find((person) => person.organizer); // in every period
   return {
     group: toView(row, now),
     address: row.court.address,
     courtHidden: row.court.hidden,
     canManage: access.manage,
+    managedFor: access.manage && row.organizerId !== viewerId ? (organizer?.name ?? "") : null,
     editedAt: row.editedAt,
     mine: mineOf(row),
     removedFrom: row.periods.filter((p) => p.removed.some((r) => r.blocks)).map((p) => p.id),
-    inside: access.people ? await readInside(row, viewerId, access.manage) : null,
+    inside,
   };
 }
 
-/** Whether this member may change the people in a group. Ask it before every change. */
-export async function mayManage(groupId: string, memberId: string): Promise<boolean> {
-  const { data: row, error } = await select(memberId, AbortSignal.timeout(TIMEOUT_MS))
+/** Whether this member may change a group and the people in it. Ask it before every change. */
+export async function mayManage(groupId: string, member: NonNullable<Viewer>): Promise<boolean> {
+  const { data: row, error } = await select(member.id, AbortSignal.timeout(TIMEOUT_MS))
     .eq("id", groupId)
     .maybeSingle()
     .overrideTypes<Row, { merge: false }>();
   if (error) throw new Error(`Reading a group failed: ${error.message}`);
-  return row !== null && accessTo(row, memberId).manage;
+  return row !== null && accessTo(row, member).manage;
 }
 
 /** Names and the contact. Call it only after `accessTo` said yes. Members' ids stay on the server. */

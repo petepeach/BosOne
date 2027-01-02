@@ -91,21 +91,25 @@ function refreshManage(groupId: string) {
   refresh(groupId);
 }
 
+/** From `mayManage` here, or from the database when the rights ended a moment later */
+const NOT_ALLOWED = "not_allowed";
+
 /** Runs a change to the people of a group, for someone who may make it. `ids` must all be ids. */
-async function manage(groupId: string, ids: unknown[], change: () => Promise<ManageResult>): Promise<ManageResult> {
+async function manage(groupId: string, ids: unknown[], change: (memberId: string) => Promise<ManageResult>): Promise<ManageResult> {
   try {
     if (![groupId, ...ids].every(isId)) throw new Error("Bad request");
     const member = await getMember();
     if (!member) return { next: loginPath(`/groups/${groupId}/manage`) };
-    if (!(await mayManage(groupId, member.id))) throw new Error("Not allowed");
-    const result = await change();
+    if (!(await mayManage(groupId, member))) throw new Error(NOT_ALLOWED);
+    const result = await change(member.id);
     refreshManage(groupId);
     return result;
   } catch (error) {
     const { message } = error as Error;
     console.error("Changing the people of a group failed:", message);
     // The periods changed while this page was open. With the new ones, the next press works.
-    if (message === "unknown_period") refreshManage(groupId);
+    // Or the rights of an Admin ended. Then the page says that they may not open it, and the names are gone.
+    if (message === "unknown_period" || message === NOT_ALLOWED) refreshManage(groupId);
     return { reason: "failed" };
   }
 }
@@ -113,25 +117,25 @@ async function manage(groupId: string, ids: unknown[], change: () => Promise<Man
 /** `guestId` is made by the form, and stays the same when it is sent again. */
 export async function addGuestAction(groupId: string, guestId: string, typed: string, periodIds: string[]): Promise<ManageResult> {
   if (!Array.isArray(periodIds) || periodIds.length > 50) return { reason: "failed" };
-  return manage(groupId, [guestId, ...periodIds], async () => {
+  return manage(groupId, [guestId, ...periodIds], async (memberId) => {
     const { name, errors } = checkGuest(typed, periodIds);
     if (errors) return { errors };
-    const refused = await addGuest(groupId, guestId, name, periodIds);
+    const refused = await addGuest(memberId, groupId, guestId, name, periodIds);
     return refused.length ? { refused } : {};
   });
 }
 
 /** `every`: out of every period that has not started, not only the one of this place. */
 export async function removePersonAction(groupId: string, placeId: string, every: boolean): Promise<ManageResult> {
-  return manage(groupId, [placeId], async () => {
-    const answer = await removePerson(groupId, placeId, every === true);
+  return manage(groupId, [placeId], async (memberId) => {
+    const answer = await removePerson(memberId, groupId, placeId, every === true);
     return answer === "removed" ? {} : { reason: answer === "organizer" ? "failed" : answer };
   });
 }
 
 export async function addBackAction(groupId: string, removedId: string, periodId: string): Promise<ManageResult> {
-  return manage(groupId, [removedId, periodId], async () => {
-    const answer = await addBack(groupId, removedId, periodId);
+  return manage(groupId, [removedId, periodId], async (memberId) => {
+    const answer = await addBack(memberId, groupId, removedId, periodId);
     return answer === "added" ? {} : { reason: answer };
   });
 }
@@ -143,9 +147,11 @@ export async function editGroupAction(groupId: string, seen: string | null, inpu
     if (!isId(groupId) || !goodSeen || !Array.isArray(confirmed) || confirmed.length > 50 || !confirmed.every(isId)) throw new Error("Bad request");
     const member = await getMember();
     if (!member) return { next: loginPath(`/groups/${groupId}/edit`), keep: true };
-    const details = await getGroupDetails(groupId, member.id);
-    if (!details?.canManage) throw new Error("Not allowed");
-    const result = canEdit(details.group) ? await editGroup(groupId, savedGroup(details.group), seen, input, confirmed) : "locked";
+    const details = await getGroupDetails(groupId, member);
+    if (!details?.canManage) throw new Error(NOT_ALLOWED);
+    const result = canEdit(details.group)
+      ? await editGroup(member.id, groupId, savedGroup(details.group, details.managedFor !== null), seen, input, confirmed)
+      : "locked";
     if (result === "locked") {
       refreshManage(groupId);
       return { next: `/groups/${groupId}/manage` };
@@ -154,7 +160,9 @@ export async function editGroupAction(groupId: string, seen: string | null, inpu
     refreshManage(groupId);
     return { next: `/groups/${groupId}/manage?saved=1` };
   } catch (error) {
-    console.error("Editing a group failed:", (error as Error).message);
+    const { message } = error as Error;
+    console.error("Editing a group failed:", message);
+    if (message === NOT_ALLOWED) refreshManage(groupId);
     return { message: EDIT_FAILED };
   }
 }
@@ -164,12 +172,14 @@ export async function cancelGroupAction(groupId: string): Promise<JoinResult> {
     if (!isId(groupId)) throw new Error("Bad request");
     const member = await getMember();
     if (!member) return { next: loginPath(`/groups/${groupId}/manage`) };
-    if (!(await mayManage(groupId, member.id))) throw new Error("Not allowed");
-    const answer = await cancelGroup(groupId);
+    if (!(await mayManage(groupId, member))) throw new Error(NOT_ALLOWED);
+    const answer = await cancelGroup(member.id, groupId);
     refreshManage(groupId);
     return answer === "cancelled" ? { next: `/groups/${groupId}/manage?cancelled=1` } : { message: CANCEL_STARTED };
   } catch (error) {
-    console.error("Cancelling a group failed:", (error as Error).message);
+    const { message } = error as Error;
+    console.error("Cancelling a group failed:", message);
+    if (message === NOT_ALLOWED) refreshManage(groupId);
     return { message: CANCEL_FAILED };
   }
 }

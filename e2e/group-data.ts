@@ -19,6 +19,8 @@ export async function enter(page: Page, who: Member) {
   await page.context().addCookies([{ name: "bos_session", value: secret, url: test.info().project.use.baseURL! }]);
 }
 
+const organizers = new Map<string, string>();
+
 /** The organizer is in every period, like in a real group. Gives the id and a name nobody else uses. */
 export async function makeGroup(organizer: Member, data: GroupData = {}) {
   const name = `${data.name ?? "ก๊วน"} ${randomUUID().slice(0, 8)}`;
@@ -34,8 +36,12 @@ export async function makeGroup(organizer: Member, data: GroupData = {}) {
     }));
     await db.from("group_people").insert(joined).throwOnError();
   }
+  organizers.set(id, organizer.id);
   return { id: id as string, name };
 }
+
+/** Who made this group with `makeGroup`. Changing a group asks who does it. It answers at once, so calls can still start together. */
+export const organizerOf = (group: string) => organizers.get(group)!;
 
 /** Members with these names. */
 export async function members(...names: string[]) {

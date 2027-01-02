@@ -1,0 +1,13 @@
+.admin-box {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px 16px; padding: 16px 20px;
+  background: #dfdbf1; border: 1px solid var(--line); border-radius: 18px;
+}
+.admin-box .icon { width: 28px; height: 28px; }
+.admin-box p { min-width: 0; overflow-wrap: anywhere; }
+.admin-box :is(b, span) { display: block; }
+.admin-box b { font-weight: 600; }
+.admin-box .button { grid-column: 1 / -1; justify-self: start; }
+@media (min-width: 1024px) {
+  .admin-box { grid-template-columns: auto minmax(0, 1fr) auto; padding: 16px 24px; }
+  .admin-box .button { grid-column: auto; }
+}

@@ -1,7 +1,7 @@
 // The organizer changes people while others join. Each call has its own connection, so the database really gets them together.
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { makeGroup, members } from "./group-data";
+import { makeGroup, members, organizerOf } from "./group-data";
 import { db } from "./people";
 
 test.beforeEach(({}, info) => test.skip(info.project.name !== "chrome-computer", "no browser in here, so once is enough"));
@@ -12,11 +12,11 @@ const periodsOf = async (group: string) =>
 const join = async (who: { id: string }, group: string, periods: string[]) =>
   (await db.rpc("join_group", { p_user: who.id, p_group: group, p_periods: periods }).throwOnError()).data as { reason: string }[];
 const add = async (group: string, periods: string[], guest = randomUUID() as string) =>
-  (await db.rpc("add_guest", { p_group: group, p_guest: guest, p_name: "ก้อง", p_periods: periods }).throwOnError()).data as { reason: string }[];
+  (await db.rpc("add_guest", { p_user: organizerOf(group), p_group: group, p_guest: guest, p_name: "ก้อง", p_periods: periods }).throwOnError()).data as { reason: string }[];
 const remove = async (group: string, place: string, every = false) =>
-  (await db.rpc("remove_person", { p_group: group, p_place: place, p_all: every }).throwOnError()).data as string;
+  (await db.rpc("remove_person", { p_user: organizerOf(group), p_group: group, p_place: place, p_all: every }).throwOnError()).data as string;
 const back = async (group: string, removed: string, period: string) =>
-  (await db.rpc("add_back", { p_group: group, p_removed: removed, p_period: period }).throwOnError()).data as string;
+  (await db.rpc("add_back", { p_user: organizerOf(group), p_group: group, p_removed: removed, p_period: period }).throwOnError()).data as string;
 const ok = (answers: unknown[][]) => answers.filter((refused) => !refused.length).length;
 
 test("AC-GS-017-2 and 029-8: one place left, and the organizer adds a name while a member joins, every time", async () => {

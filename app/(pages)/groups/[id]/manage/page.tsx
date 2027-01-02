@@ -3,35 +3,37 @@ import Link from "next/link";
 import { addBackAction, addGuestAction, cancelGroupAction, removePersonAction } from "@/app/group-actions";
 import { Note } from "@/components/account-page";
 import { CannotOpen } from "@/components/cannot-open";
+import { AdminBox } from "@/components/groups/admin-box";
 import { CancelGroup } from "@/components/groups/cancel-group";
 import { CopyLink } from "@/components/groups/copy-link";
 import { GroupTop } from "@/components/groups/group-top";
 import { ManagePeople } from "@/components/groups/manage-people";
 import { ReloadOnReturn } from "@/components/reload-on-return";
-import { canCancel, canEdit, CANCELLED_NOW } from "@/lib/edit-rules";
+import { canCancel, canEdit, cancelledNow } from "@/lib/edit-rules";
 import { isCancelled } from "@/lib/group-view";
 import { getGroupDetails } from "@/lib/server/group-views";
 import { requireMember } from "@/lib/server/member";
 
 export const metadata: Metadata = { title: "จัดการก๊วน" };
 
-/** The people in a group, for its organizer: add, take out and add back, and the way to edit or cancel the group. Once every period has started or the group is cancelled there is nothing left to do, only to read. */
+/** The people in a group, for its organizer and Admin: add, take out and add back, and the way to edit or cancel the group. Once every period has started or the group is cancelled there is nothing left to do, only to read. */
 export default async function ManageGroupPage({ params, searchParams }: PageProps<"/groups/[id]/manage">) {
   const { id } = await params;
   const member = await requireMember(`/groups/${encodeURIComponent(id)}/manage`);
-  const details = await getGroupDetails(id, member.id);
+  const details = await getGroupDetails(id, member);
   if (!details) return <CannotOpen reason="not-found" />;
   if (!details.canManage || !details.inside) return <CannotOpen reason="organizer-only" groupHref={`/groups/${id}`} />;
-  const { group, inside } = details;
+  const { group, inside, managedFor } = details;
   const { created, saved, cancelled } = await searchParams;
   return (
     <>
       <ReloadOnReturn />
-      <GroupTop group={group} back="/my-groups?tab=organized" court />
+      <GroupTop group={group} back={managedFor === null ? "/my-groups?tab=organized" : `/groups/${id}`} court />
       <div className="wrap content group-page">
         <ManagePeople
           groupId={id}
           owner={member.id}
+          byAdmin={managedFor !== null}
           periods={group.periods}
           people={inside.people}
           removed={inside.removed}
@@ -40,10 +42,11 @@ export default async function ManageGroupPage({ params, searchParams }: PageProp
           addBack={addBackAction}
           news={
             <>
+              {managedFor !== null && <AdminBox>กำลังจัดการก๊วนของ {managedFor}</AdminBox>}
               {created === "1" && <Note good>สร้างก๊วนแล้ว</Note>}
               {created === "before" && <Note>ก๊วนนี้สร้างไปแล้วก่อนที่คุณแก้ข้อมูล และมีคนเข้าร่วมแล้ว ข้อมูลที่แก้จึงยังไม่ถูกบันทึก</Note>}
               {saved === "1" && <Note good>บันทึกแล้ว</Note>}
-              {cancelled === "1" && isCancelled(group) && <Note good>{CANCELLED_NOW}</Note>}
+              {cancelled === "1" && isCancelled(group) && <Note good>{cancelledNow(managedFor !== null)}</Note>}
             </>
           }
         >
@@ -58,7 +61,7 @@ export default async function ManageGroupPage({ params, searchParams }: PageProp
                   ดูหน้าก๊วน
                 </Link>
                 <CopyLink groupId={id} />
-                <CancelGroup groupId={id} possible={canCancel(group)} cancel={cancelGroupAction} />
+                <CancelGroup groupId={id} managedFor={managedFor} possible={canCancel(group)} cancel={cancelGroupAction} />
               </div>
             </section>
           )}

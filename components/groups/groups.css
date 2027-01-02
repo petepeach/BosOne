@@ -14,6 +14,7 @@
 .group-form .note:not([role]) { background: #eaf3fb; } /* belongs to the page, is not news */
 .group-form .field { margin-top: 14px; }
 .group-form .card > .field:first-of-type { margin-top: 6px; }
+.group-form .card > h2 + .note { margin-top: 10px; }
 .group-form .button { width: 100%; }
 .group-form .button:not(.primary) { border-color: var(--line); }
 .group-form .submit { display: grid; gap: 14px; align-content: start; }
