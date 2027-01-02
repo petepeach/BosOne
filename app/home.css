@@ -1,22 +1,35 @@
 /* Opening: a pencil drawing that turns into colour while scrolling */
 .rough-filter { position: absolute; }
-.hero { position: relative; height: 260vh; }
-/* The circle starts on the panda. These sums match paint() in opening.tsx, so nothing jumps when the script starts. */
+/* As lengths, so that the browser sees when the script sets the value they already have. Otherwise Safari draws the pencil lines once more, which takes most of a second. */
+@property --tall { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --x { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --y { syntax: "<length>"; inherits: true; initial-value: 0px; }
+/* --tall is the height of the screen while the bars of a phone's browser show, and --bars is what they cover.
+   Everything has its place in --tall, and the floor of the drawing goes on under it for when the bars hide.
+   Some apps make the whole page higher instead. The script keeps --tall then, so nothing moves. */
+.hero { --tall: 100svh; --bars: calc(100lvh - 100svh); position: relative; height: calc(2.6 * (var(--tall) + var(--bars))); }
+/* The circle starts on the panda. These sums match measure() in opening.tsx, so nothing jumps when the script starts. */
 .stage {
-  --scale: max(100vw / 800, 100svh / 1500);
-  --x: calc(50vw + 90 * var(--scale)); --y: calc(100svh - 400 * var(--scale)); --r: calc(242 * var(--scale));
-  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
+  --scale: max(100vw / 800, var(--tall) / 1500);
+  --x: calc(50vw + 90 * var(--scale)); --y: calc(var(--tall) - 400 * var(--scale)); --r: calc(242 * var(--scale));
+  position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden;
+  min-height: 100svh; /* changes nothing: the script reads --tall here */
 }
 .layer { position: absolute; inset: 0; overflow: hidden; }
+/* Each on its own layer, so that the growing circle does not make phones work out the pencil lines again for every frame. */
+.pencil, .colour, .ring { will-change: transform; }
 .layer.colour { background: var(--sky); clip-path: circle(var(--r) at var(--x) var(--y)); }
-.scene-box, .scene { width: 100%; height: 100%; }
-.scene { display: block; }
+/* The drawing ends at --tall. Under it is the spare floor, SPARE in scene.ts. */
+.scene-box { position: relative; height: calc(var(--tall) + 300 * var(--scale)); }
+/* The upright drawing is as wide as the page without its scrollbar, which vw does not know but % does: 300 / 800 of the width, or 300 / 1500 of the height. */
+.scene-box.tall { box-sizing: content-box; height: var(--tall); padding-bottom: max(37.5%, 0.2 * var(--tall)); }
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 .scene-box.wide { display: none; }
 /* The title and the button under it must end above the panda, which starts 598 units from the bottom of the upright drawing. */
 .stage {
-  --gap: 16px; --button: 52px; --top: clamp(78px, 16svh, 144px);
-  --room: calc(100svh - 598 * var(--scale) - var(--top) - var(--gap) - var(--button) - 16px);
-  --size: clamp(24px, min(12.4vw, 8svh, var(--room) / 2.68), 60px);
+  --gap: 16px; --button: 52px; --top: clamp(78px, 0.16 * var(--tall), 144px);
+  --room: calc(var(--tall) - 598 * var(--scale) - var(--top) - var(--gap) - var(--button) - 16px);
+  --size: clamp(24px, min(12.4vw, 0.08 * var(--tall), var(--room) / 2.68), 60px);
 }
 .slogan {
   position: absolute; inset: var(--top) 20px auto;
@@ -38,16 +51,29 @@
   border: 2px solid var(--blue); border-radius: 50%; pointer-events: none;
 }
 .stage[data-done="true"] .ring { opacity: 0; }
-.more { position: absolute; z-index: 3; bottom: 20px; left: 50%; translate: -50% 0; min-height: 48px; gap: 8px; }
+.more { position: absolute; z-index: 3; bottom: calc(var(--bars) + 20px); left: 50%; translate: -50% 0; min-height: 48px; gap: 8px; }
 .stage[data-moved="true"] .more { visibility: hidden; }
 .pause { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; }
 .pause:focus-visible { border-radius: 50%; }
 /* Off until the script of the page is ready */
 :is(.more, .pause):disabled { opacity: 0.5; transform: none; cursor: default; }
-.stage .pause { position: absolute; z-index: 3; right: 20px; bottom: 20px; }
+.stage .pause { position: absolute; z-index: 3; right: 20px; bottom: calc(var(--bars) + 20px); }
 
 /* The same drawing as pencil lines. They stay still: redrawing the wobbly lines makes phones stutter (7 frames a second, not 60). */
 .pencil .scene { filter: url(#rough); }
+/* Safari leaves the lines out when the filter gets too large. So it skips the spare floor on all but phones,
+   and in Safari on the largest sharp windows the lines are straight. Tested in home.spec.ts. */
+@media (min-width: 1024px), (min-height: 600px) {
+  .pencil .wide .scene { filter: url(#rough-no-spare); }
+}
+@supports (font: -apple-system-body) {
+  @media (min-resolution: 1.5dppx) and (min-width: 1921px), (min-resolution: 1.5dppx) and (min-height: 1081px), (min-width: 3201px), (min-height: 1801px) {
+    .pencil .wide .scene { filter: none; }
+  }
+  @media (min-resolution: 1.5dppx) and (min-width: 1041px), (min-resolution: 1.5dppx) and (min-height: 1367px), (min-width: 2081px), (min-height: 2733px) {
+    .pencil .tall .scene { filter: none; }
+  }
+}
 .pencil .scene * { fill: var(--paper); stroke: #93aac5; stroke-width: 1.7; }
 .pencil .scene .bg { stroke: none; }
 .pencil .scene [fill="none"] { fill: none; }
@@ -171,13 +197,13 @@
 /* The wide drawing, for every screen that is not clearly upright. The shape decides, not the width: a phone held sideways needs it too. */
 @media (min-aspect-ratio: 4/5) {
   .stage {
-    --scale: max(100vw / 1600, 100svh / 900);
+    --scale: max(100vw / 1600, var(--tall) / 900);
     --left: min(50vw - 800 * var(--scale), 100vw - 1440 * var(--scale));
-    --x: calc(var(--left) + 1180 * var(--scale)); --y: calc(100svh - 210 * var(--scale)); --r: calc(250 * var(--scale));
+    --x: calc(var(--left) + 1180 * var(--scale)); --y: calc(var(--tall) - 210 * var(--scale)); --r: calc(250 * var(--scale));
   }
   .scene-box.tall { display: none; }
   .scene-box.wide { display: block; position: absolute; left: var(--left); width: calc(1600 * var(--scale)); }
-  .stage { --size: clamp(40px, min(6.4vw, 11svh), 88px); --top: clamp(96px, 16svh, 160px); }
+  .stage { --size: clamp(40px, min(6.4vw, 0.11 * var(--tall)), 88px); --top: clamp(96px, 0.16 * var(--tall), 160px); }
 }
 /* A wide window: the two buttons reach down to the panda. Half of them is 140px, so the title and the buttons move left just enough to pass it. */
 @media (min-aspect-ratio: 161/100) {
@@ -186,17 +212,17 @@
 /* A low screen has no room above the panda, so the title goes beside it. */
 @media (min-aspect-ratio: 5/4) and (max-height: 620px) {
   .slogan, .stage-buttons { translate: none; }
-  .stage { --size: clamp(28px, min(6.6vw, 13svh), 60px); --top: 88px; }
+  .stage { --size: clamp(28px, min(6.6vw, 0.13 * var(--tall)), 60px); --top: 88px; }
   .slogan, .stage-buttons { right: auto; left: 0; width: calc(var(--x) - 250 * var(--scale)); }
   .scene-box.wide .float { display: none; } /* the falling shuttle is where the title is now */
 }
 @media (max-height: 550px) {
   .stage { --gap: 8px; --button: 48px; }
-  .more { bottom: 12px; }
+  .more { bottom: calc(var(--bars) + 12px); }
 }
 
 @media (min-width: 1024px) {
-  .hero { height: 300vh; }
+  .hero { height: calc(3 * (var(--tall) + var(--bars))); }
   .districts { padding: 72px 0 76px; }
   .services { padding: 40px 0 110px; }
   .service-grid { grid-template-columns: 1fr 1fr; border-radius: 20px; }
@@ -220,9 +246,9 @@
 
 /* A still picture, in full colour, with the page's own title on it */
 @media (prefers-reduced-motion: reduce) {
-  .hero { height: 100svh; }
+  .hero { height: 100lvh; }
   .hero *, .belt > div { animation: none !important; }
-  .layer.colour { clip-path: none; }
+  .layer.colour { clip-path: none !important; } /* stronger than the circle of the script */
   .layer.colour .slogan, .layer.pencil .scene-box, .ring, .more, .pause { display: none; }
   .layer.pencil { z-index: 1; --glow: var(--sky); }
   .belt { overflow-x: auto; }

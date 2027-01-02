@@ -116,6 +116,7 @@
 .account .actions { justify-content: flex-start; margin-top: 20px; }
 .results h2 { font-size: 20px; }
 .results ul { display: grid; gap: 8px; margin: 10px 0 0; padding-left: 22px; }
+.results li { min-width: 0; overflow-wrap: anywhere; }
 .account .actions .button:not(.primary) { border-color: var(--line); }
 .button.danger { color: #a3262f; }
 

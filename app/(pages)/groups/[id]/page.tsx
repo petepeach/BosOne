@@ -75,7 +75,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
           )}
         </div>
         <div>
-          {inside && (
+          {inside && !details.organizerGone && (
             <section className="card group-contact">
               <h2>ติดต่อคนจัด</h2>
               <p>

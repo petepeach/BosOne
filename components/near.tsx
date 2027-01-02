@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { locate, type Answer, type Here } from "@/lib/near";
 import { Icon } from "./icons";
+import { useEarlyPress } from "./use-early-press";
 
 type State = { finding: boolean; here: Here | null; problem: string | null };
 const START: State = { finding: false, here: null, problem: null };
@@ -47,8 +48,10 @@ export function useSharedNear() {
 type ButtonProps = { label: string; finding: boolean; primary?: boolean; onPress: () => void };
 
 export function NearButton({ label, finding, primary, onPress }: ButtonProps) {
+  const early = useEarlyPress();
   return (
     <button
+      {...early}
       type="button"
       className={`button near-button${primary ? " primary" : ""}`}
       aria-disabled={finding}

@@ -69,13 +69,17 @@ const tree = (x: number, b: number, k: number, c = C.mint2) =>
   );
 const train = (y: number, k: number) =>
   `<g class="train">${[0, 1, 2].map((i) => `<g transform="translate(${i * 156 * k} ${y}) scale(${k})"><rect x="0" y="-50" width="150" height="50" rx="${i === 2 ? 18 : 9}" fill="#fff" ${pen(4.5)}/><path d="M3 -12H147" stroke="${C.deep}" stroke-width="8"/>${[14, 48, 82, 116].map((a) => `<rect x="${a}" y="-40" width="22" height="19" rx="4" fill="${C.sky2}" ${pen(3)}/>`).join("")}</g>`).join("")}</g>`;
+/** The floor goes on this far under the drawing. It shows when the bars of a phone's browser hide and the screen grows. */
+export const SPARE = 300;
 const courtFloor = (W: number, H: number, hz: number, vx: number) => {
   const nb = H + 60,
+    end = (nb + SPARE - hz - 26) / (nb - hz - 26), // the same lines, drawn further down
     y = (t: number) => hz + 26 + (nb - hz - 26) * t,
     half = (t: number) => W * (0.22 + 0.34 * t),
     P = (u: number, t: number) => [n1(vx + half(t) * u), n1(y(t))],
-    ln = (a: [number, number], b: [number, number]) => `M${P(...a)}L${P(...b)}`;
-  return `<path d="M-40 ${hz}H${W + 40}V${H + 80}H-40Z" fill="${C.sky2}" ${pen(5)}/><path d="${ln([-1, 0], [1, 0])}L${P(1, 1)}L${P(-1, 1)}Z" fill="${C.mint}" ${pen(5)}/><path class="wl" d="${ln([-0.93, 0.03], [0.93, 0.03])}L${P(0.93, 1)}M${P(0.93, 0.03)}${ln([-0.93, 0.03], [-0.93, 1])}${ln([-0.93, 0.22], [0.93, 0.22])}${ln([-0.52, 0.03], [-0.52, 1])}${ln([0.52, 0.03], [0.52, 1])}" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>`;
+    ln = (a: [number, number], b: [number, number]) => `M${P(...a)}L${P(...b)}`,
+    down = (u: number) => `L${P(u, 1)}L${P(u, end)}`;
+  return `<path d="M-40 ${hz}H${W + 40}V${H + 80 + SPARE}H-40Z" fill="${C.sky2}" ${pen(5)}/><path d="${ln([-1, 0], [1, 0])}${down(1)}L${P(-1, end)}L${P(-1, 1)}Z" fill="${C.mint}" ${pen(5)}/><path class="wl" d="${ln([-0.93, 0.03], [0.93, 0.03])}${down(0.93)}M${P(0.93, 0.03)}${ln([-0.93, 0.03], [-0.93, 1])}L${P(-0.93, end)}${ln([-0.93, 0.22], [0.93, 0.22])}${ln([-0.52, 0.03], [-0.52, 1])}L${P(-0.52, end)}${ln([0.52, 0.03], [0.52, 1])}L${P(0.52, end)}" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>`;
 };
 const netAt = (x0: number, x1: number, y0: number, h: number) => {
   let m = "";
@@ -116,7 +120,10 @@ const pandaPal = () => {
 <g class="swing">${plainRacket(-50, -17, 0.85, -14)}${arm}</g><g class="hold">${plainShuttle(300, 132, 0.85, 12)}<g transform="translate(340 0) scale(-1 1)">${arm}</g></g>
 ${pandaFace()}</g>`);
 };
-/** The tall drawing is for a screen held upright, the wide one for every other shape. */
+/**
+ * The tall drawing is for a screen held upright, the wide one for every other shape.
+ * Keep everything close to the edges: Safari leaves the pencil lines out when the whole drawing, with what sticks out, is too large.
+ */
 export const scene = (phone: boolean) => {
   const W = phone ? 800 : 1600,
     H = phone ? 1500 : 900,
@@ -157,5 +164,5 @@ export const scene = (phone: boolean) => {
   const pals = phone
     ? `<g class="float">${plainShuttle(110, H - 715, 1.1, -58)}</g>${put(pandaPal(), 330, H - 580, 1)}`
     : `<g class="float">${plainShuttle(300, 500, 1.7, -58)}</g>${put(pandaPal(), 1020, 508, 1)}`;
-  return `<svg class="scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect class="bg" x="-400" y="-600" width="${W + 800}" height="${H + 700}" fill="${C.sky}"/>${phone ? `<circle cx="650" cy="180" r="62" fill="${C.butter}" ${pen(5)}/>` : `<circle cx="1390" cy="150" r="62" fill="${C.butter}" ${pen(5)}/>`}${phone ? cloud(60, 200, 1, "c1") + cloud(470, 640, 0.9, "c2") : cloud(110, 130, 1.2, "c1") + cloud(1262, 232, 0.7, "c2") + cloud(330, 330, 0.7, "c2")}${city}${rail}${trees}${courtFloor(W, H, hz, W / 2)}${phone ? netAt(178, 622, 1133, 128) : netAt(352, 1248, 698, 112)}<ellipse cx="${phone ? 500 : 1190}" cy="${phone ? H - 230 : H - 42}" rx="136" ry="12" fill="${C.ink}" opacity=".16"/><ellipse cx="${phone ? 160 : 318}" cy="${phone ? H - 28 : H - 18}" rx="0" ry="0" fill="${C.ink}" opacity=".16"/>${pals}</svg>`;
+  return `<svg class="scene" viewBox="0 0 ${W} ${H + SPARE}" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect class="bg" width="${W}" height="${H + SPARE}" fill="${C.sky}"/>${phone ? `<circle cx="650" cy="180" r="62" fill="${C.butter}" ${pen(5)}/>` : `<circle cx="1390" cy="150" r="62" fill="${C.butter}" ${pen(5)}/>`}${phone ? cloud(60, 200, 1, "c1") + cloud(470, 640, 0.9, "c2") : cloud(110, 130, 1.2, "c1") + cloud(1262, 232, 0.7, "c2") + cloud(330, 330, 0.7, "c2")}${city}${rail}${trees}${courtFloor(W, H, hz, W / 2)}${phone ? netAt(178, 622, 1133, 128) : netAt(352, 1248, 698, 112)}<ellipse cx="${phone ? 500 : 1190}" cy="${phone ? H - 230 : H - 42}" rx="136" ry="12" fill="${C.ink}" opacity=".16"/><ellipse cx="${phone ? 160 : 318}" cy="${phone ? H - 28 : H - 18}" rx="0" ry="0" fill="${C.ink}" opacity=".16"/>${pals}</svg>`;
 };

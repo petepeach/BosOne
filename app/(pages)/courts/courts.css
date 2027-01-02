@@ -35,7 +35,7 @@
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 9px 18px;
   background: var(--paper); border-top: 1px solid var(--line);
 }
-.court-price b { font-size: 28px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.court-price b { min-width: 0; max-width: 100%; overflow-wrap: anywhere; font-size: 28px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .court-price b.long { font-size: 18px; line-height: 1.5; }
 
 /* Nothing found, with the panda */
@@ -90,12 +90,13 @@
 @media (min-width: 821px) {
   .search-row { gap: 12px; }
   .district-field, .search-row .near-button { min-height: 60px; padding-inline: 22px; font-size: 18px; }
-  .court { grid-template-columns: 300px minmax(0, 1fr) minmax(180px, auto); border-radius: 18px; }
+  /* The price is as wide on every card, so its line is at the same place. "150-200" fits on one line. */
+  .court { grid-template-columns: 300px minmax(0, 1fr) 200px; border-radius: 18px; }
   .court-picture { min-height: 190px; border-bottom: 0; border-right: 1px solid var(--line); }
   .court-text { padding: 20px 24px; }
   .court h3 { font-size: 24px; }
   .court-price {
-    flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: flex-end; max-width: 240px; padding: 22px 26px;
+    flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: flex-end; padding: 22px 26px;
     border-top: 0; border-left: 1px solid var(--line); text-align: right;
   }
   .court-price b { font-size: 34px; }

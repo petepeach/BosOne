@@ -414,28 +414,14 @@ test("periods that were made again while the page was open: a message, and the n
   expect(await counts(group)).toEqual([1]);
 });
 
-test("AC-LG-014-14: an account with a place in someone else's group is deleted only after leaving", async ({ page }) => {
+test("AC-LG-014-4: deleting an account takes the person out of someone else's group, and gives the places back", async ({ page }) => {
   const [organizer, me] = await members("ต้น", "มายด์");
   const group = await makeGroup(organizer, two({ people: [me] }, { people: [me] }));
-  const remove = async () => {
-    await page.goto("/account/delete");
-    await field(page, 'พิมพ์ "ลบบัญชี" เพื่อยืนยัน').fill("ลบบัญชี");
-    await page.getByRole("button", { name: "ลบบัญชีของฉัน" }).click();
-  };
-  await enter(page, me);
-  await remove();
-  await expect(page.getByText("ยังลบบัญชีไม่ได้ เพราะคุณยังมีก๊วนที่จัดหรือลงชื่อไว้ ตอนนี้ยังไม่มีอะไรเปลี่ยน")).toBeVisible();
   expect(await counts(group)).toEqual([2, 2]);
-
-  await page.goto(`/groups/${group.id}`); // still logged in, and still in the group
-  await expect(page.locator(".note.good")).toBeVisible();
-  for (const [time, left] of [["19:00–20:00", [1, 2]], ["20:00–22:00", [1, 1]]] as const) {
-    await button(page, `ออกจากช่วงนี้ ${time} น.`).click();
-    await question(page).getByRole("button", { name: "ออกจากช่วงนี้" }).click();
-    await expect.poll(() => counts(group)).toEqual(left);
-    await expect(question(page)).toBeHidden();
-  }
-  await remove();
+  await enter(page, me);
+  await page.goto("/account/delete");
+  await field(page, 'พิมพ์ "ลบบัญชี" เพื่อยืนยัน').fill("ลบบัญชี");
+  await page.getByRole("button", { name: "ลบบัญชีของฉัน" }).click();
   await expect(page).toHaveURL("/");
   expect((await db.from("profiles").select("id").eq("id", me.id).throwOnError()).data).toHaveLength(0);
   expect(await counts(group)).toEqual([1, 1]);

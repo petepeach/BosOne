@@ -41,15 +41,15 @@ $$;
 create temp table before as select username, pg_temp.traces(username) as traces from t;
 select is((select traces from before where username = 'mind_01'), 12, 'the test sees the person in every table');
 
--- Stands in for a group: it points to the person and does not let go.
-create table public.stand_in_group (organizer_id uuid not null references public.profiles (id));
-insert into public.stand_in_group select id from t where username = 'mind_01';
-select is(public.delete_account((select id from t where username = 'mind_01')), 'in_use', 'someone with a group is not deleted');
+-- A table that was forgotten: it points to the person and does not let go.
+create table public.forgotten (user_id uuid not null references public.profiles (id));
+insert into public.forgotten select id from t where username = 'mind_01';
+select throws_ok($$select public.delete_account((select id from t where username = 'mind_01'))$$, '23503', null, 'nobody is half deleted');
 select is(pg_temp.traces('mind_01'), 12, 'and nothing at all has changed');
 select is((select count(*)::int from public.session_member('mind_01phone')), 1, 'and they are still logged in');
 
-delete from public.stand_in_group;
-select is(public.delete_account((select id from t where username = 'mind_01')), 'deleted', 'without a group it works');
+delete from public.forgotten;
+select is(public.delete_account((select id from t where username = 'mind_01')), 'deleted', 'without it, it works');
 select is(pg_temp.traces('mind_01'), 0, 'username, email and name are gone everywhere');
 select is_empty($$select * from public.session_member('mind_01phone')$$, 'logged out on this device');
 select is_empty($$select * from public.session_member('mind_01computer')$$, 'and on the other one');
