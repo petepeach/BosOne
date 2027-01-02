@@ -1,3 +1,4 @@
+import { DELETED_PERSON } from "@/lib/delete-account";
 import { upcoming, viewPeriods, type GroupView } from "@/lib/group-view";
 import type { Person, RemovedPerson } from "@/lib/manage-rules";
 import type { MyGroup } from "@/lib/my-groups";
@@ -18,7 +19,8 @@ const COLUMNS = `id, name, organizerId:organizer_id, date:play_date, skill:skill
 
 type Row = Omit<GroupView, "time" | "periods" | "court" | "hidden"> & {
   hidden: boolean;
-  organizerId: string;
+  /** Null when the organizer deleted their account */
+  organizerId: string | null;
   editedAt: string | null;
   cancelledAt: string | null;
   court: GroupView["court"] & { address: string; hidden: boolean };
@@ -119,6 +121,15 @@ export async function getMyGroups(member: NonNullable<Viewer>, now = new Date())
   return { joined: list(false), organized: list(true) };
 }
 
+/** Whether a group of this member still shows how to reach them. */
+export async function gaveContact(memberId: string) {
+  const found = must(
+    await adminClient().from("groups").select("id").eq("organizer_id", memberId).not("contact", "is", null).limit(1)
+      .retry(false).abortSignal(AbortSignal.timeout(TIMEOUT_MS)),
+  );
+  return found!.length > 0;
+}
+
 export type GroupDetails = {
   group: GroupView;
   address: string;
@@ -129,6 +140,8 @@ export type GroupDetails = {
   canHide: boolean;
   /** The name of the organizer, when the viewer manages this group as Admin and not as its organizer. Else null. */
   managedFor: string | null;
+  /** The organizer deleted their account, so there is nobody to contact */
+  organizerGone: boolean;
   /** When the group or its periods last changed, or null. Send it back with an edit, exactly as it is. */
   editedAt: string | null;
   /** Ids of the periods this person is in */
@@ -163,6 +176,7 @@ export async function getGroupDetails(id: string, viewer: Viewer, now = new Date
     canManage: access.manage,
     canHide: access.hide,
     managedFor: access.manage && row.organizerId !== viewerId ? (organizer?.name ?? "") : null,
+    organizerGone: row.organizerId === null,
     editedAt: row.editedAt,
     mine: mineOf(row),
     removedFrom: row.periods.filter((p) => p.removed.some((r) => r.blocks)).map((p) => p.id),
@@ -189,29 +203,31 @@ export const maySee = async (groupId: string, member: NonNullable<Viewer>) => (a
 
 /** Names and the contact. Call it only after `accessTo` said yes. Members' ids stay on the server. */
 async function readInside(row: Row, viewerId: string | null, manages: boolean): Promise<GroupDetails["inside"]> {
-  // Someone with an account, or a name the organizer typed
+  // Someone with an account, a name the organizer typed, or someone who deleted their account
   type Who = { id: string; userId: string | null; guestId: string | null; profile: { name: string } | null; guest: { name: string } | null };
+  type InPeriod = Who & { joinedAt: string; deletedRole: "member" | "organizer" | null };
   type Inside = {
     contact: string | null;
-    periods: { id: string; people: (Who & { joinedAt: string })[]; removed?: (Who & { blocks: boolean; removedAt: string })[] }[];
+    periods: { id: string; people: InPeriod[]; removed?: (Who & { blocks: boolean; removedAt: string })[] }[];
   };
   const who = "id, userId:user_id, guestId:guest_id, profile:profiles(name:display_name), guest:group_guests(name)";
   const removed = manages ? `, removed:group_removed(${who}, blocks, removedAt:removed_at)` : "";
   const data = must(
     await adminClient()
       .from("groups")
-      .select(`contact, periods:group_periods(id, people:group_people(${who}, joinedAt:joined_at)${removed})`)
+      .select(`contact, periods:group_periods(id, people:group_people(${who}, joinedAt:joined_at, deletedRole:deleted_role)${removed})`)
       .eq("id", row.id)
       .retry(false)
       .abortSignal(AbortSignal.timeout(TIMEOUT_MS))
       .single()
       .overrideTypes<Inside, { merge: false }>(),
   )!;
-  const nameOf = ({ profile, guest }: Who) => (profile ?? guest)?.name ?? "";
+  const nameOf = ({ profile, guest }: Who) => (profile ?? guest)?.name ?? DELETED_PERSON;
   const same = (a: Who, b: Who) => a.userId === b.userId && a.guestId === b.guestId;
   // The organizer first, then the person who looks, then in the order they joined
-  const rank = ({ userId }: Who) => (userId === row.organizerId ? 0 : userId !== null && userId === viewerId ? 1 : 2);
-  const note = (person: Who) =>
+  const rank = ({ userId, deletedRole }: InPeriod) =>
+    deletedRole === "organizer" || (userId !== null && userId === row.organizerId) ? 0 : userId !== null && userId === viewerId ? 1 : 2;
+  const note = (person: InPeriod) =>
     [viewerId === row.organizerId ? "คุณ (คนจัดก๊วน)" : "คนจัดก๊วน", "คุณ", undefined][rank(person)];
   // In the order of the page
   const periods = row.periods.map(({ id }) => data.periods.find((p) => p.id === id) ?? { id, people: [], removed: [] });
@@ -221,13 +237,13 @@ async function readInside(row: Row, viewerId: string | null, manages: boolean): 
     people: periods.map(({ people }) =>
       people
         .sort((a, b) => rank(a) - rank(b) || a.joinedAt.localeCompare(b.joinedAt))
-        .map((p) => ({ id: p.id, name: nameOf(p), note: note(p), organizer: rank(p) === 0, guest: p.userId === null })),
+        .map((p) => ({ id: p.id, name: nameOf(p), note: note(p), organizer: rank(p) === 0, guest: p.guestId !== null })),
     ),
     removed: periods.map(({ removed = [] }) =>
       removed
         .sort((a, b) => a.removedAt.localeCompare(b.removedAt))
         .map((r) => ({
-          id: r.id, name: nameOf(r), guest: r.userId === null,
+          id: r.id, name: nameOf(r), guest: r.guestId !== null,
           blocked: everyRemoved.some((other) => other.blocks && same(other, r)),
           inPeriods: periods.filter((p) => p.people.some((person) => same(person, r))).map((p) => p.id),
         })),

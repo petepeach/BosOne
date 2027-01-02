@@ -6,11 +6,9 @@ export async function saveName(userId: string, name: string) {
   must(await adminClient().from("profiles").update({ display_name: name }).eq("id", userId).select("id").single());
 }
 
-/** Deletes everything or nothing, and logs out everywhere. False when the person still has a group. */
+/** Deletes everything or nothing, with what that means for their groups, and logs out everywhere. */
 export async function deleteAccount(userId: string) {
-  const answer = must(await adminClient().rpc("delete_account", { p_user: userId }));
-  if (answer === "in_use") return false;
+  must(await adminClient().rpc("delete_account", { p_user: userId }));
   // The logins are gone with the account. Only the cookie of this browser is left.
   (await cookies()).delete(SESSION_COOKIE);
-  return true;
 }

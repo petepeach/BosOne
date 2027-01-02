@@ -7,6 +7,8 @@ So far it has:
 - the home page, the court list with a choice of 50 districts or the courts nearest to you, and the page of each court with call and map buttons
 - sign up with a username, confirming the email, and a sample privacy policy
 - log in and out with a username, on several devices at once, and an account page to change your name or delete your account
+- after 10 wrong passwords for one username, a wait of 15 minutes
+- deleting an account cancels what has not started of the groups you organize, takes you out of what has not started of others, and says so first. Periods that had started show "a deleted user" in your place
 - log in with LINE, Google or Facebook, and choose a name the first time
 - a forgotten password replaced through a link in an email
 - pages for Admin to add, change, hide and show courts, at `/admin/courts`
@@ -179,6 +181,8 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `signup`, `verify`, `login`, `forgot`, `account` and `privacy` in `app/(pages)/` the account pages, and `app/account-actions.ts` what their forms call
 - `lib/signup-rules.ts` the rules for each field
 - `lib/signup-limits.ts` when an unconfirmed account is removed, and how many emails an address gets in a day
+- `lib/login-limits.ts` how many wrong passwords one username gets, and how long the wait is. The database function `take_login_try` counts, before anyone looks at the password. It counts usernames that nobody has in the same way, so the answer does not tell who has an account
+- `lib/delete-account.ts` what a person reads before they delete their account
 - `lib/court-form.ts` the rules for what Admin types about a court, and the one form in which phone numbers and opening hours are kept. The database checks them again
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
 - `lib/opening-hours.ts` reads from its text when a court opens and closes. The group form and the server both use it
@@ -193,4 +197,5 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `lib/server/` code that uses the secret key: accounts, login, groups, links and emails
 - `lib/server/member.ts` who is logged in, and for how long
 - `lib/server/own-site.ts` refuses orders that another site sends. Every route handler that changes something must ask it
-- `supabase/migrations/20270101030000_delete_account.sql` deletes an account with everything that names its owner. A new table with personal data must be emptied too: point it to `profiles` with `on delete cascade`, or change `delete_account`
+- `supabase/migrations/20270101110000_delete_account_groups.sql` deletes an account with everything that names its owner, and settles their groups, all or nothing. It locks every group of that person first, in the order of their ids: do the same in anything else that changes several groups. A new table with personal data must be emptied too: point it to `profiles` with `on delete cascade`, or change `delete_account`. A table that is forgotten makes deleting fail
+- `groups.organizer_id` is null when the organizer deleted their account, and `group_people.deleted_role` marks a place of someone who did
