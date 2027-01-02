@@ -172,7 +172,7 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `lib/court-data.ts` reads the courts. `lib/courts.ts` has the rules, such as which courts the home page recommends
 - `lib/near.ts` distances and asking the browser for the position. The position stays in the browser: never send it to the server or save it
 - `wrangler.jsonc`, `open-next.config.ts`, `public/_headers` and `scripts/cloudflare-no-env.mjs` are only for Cloudflare
-- `components/home/scene.ts` the drawing at the top of the home page
+- `components/home/scene.ts` the drawing at the top of the home page. Its pencil version is in `components/home/lines/`: run `node scripts/draw-pencil.mjs` after a change in the drawing
 - `components/site-shell.tsx` the menu around every page
 - `components/use-early-press.ts` for a button that must also work when it is pressed before the page is ready
 - `app/(pages)/courts/[id]/` the page of one court. The map opens in a window when `GOOGLE_MAPS_EMBED_KEY` is set

@@ -1,6 +1,5 @@
 /* Opening: a pencil drawing that turns into colour while scrolling */
-.rough-filter { position: absolute; }
-/* As lengths, so that the browser sees when the script sets the value they already have. Otherwise Safari draws the pencil lines once more, which takes most of a second. */
+/* As lengths, so that the browser sees when the script sets the value they already have, and does nothing. */
 @property --tall { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --x { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --y { syntax: "<length>"; inherits: true; initial-value: 0px; }
@@ -15,15 +14,18 @@
   position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden;
   min-height: 100svh; /* changes nothing: the script reads --tall here */
 }
-.layer { position: absolute; inset: 0; overflow: hidden; }
-/* Each on its own layer, so that the growing circle does not make phones work out the pencil lines again for every frame. */
+/* As high as the drawing with its spare floor, not as the screen: when the bars of a phone's browser come or go, the layers keep
+   their size and only the edge of the stage moves. Otherwise Safari draws everything again and the scroll stops for a moment. */
+.layer { position: absolute; inset: 0 0 auto; height: calc(var(--tall) + 300 * var(--scale)); overflow: hidden; }
+/* Each on its own layer, so that the growing circle does not make phones draw the pencil lines again for every frame. */
 .pencil, .colour, .ring { will-change: transform; }
 .layer.colour { background: var(--sky); clip-path: circle(var(--r) at var(--x) var(--y)); }
 /* The drawing ends at --tall. Under it is the spare floor, SPARE in scene.ts. */
-.scene-box { position: relative; height: calc(var(--tall) + 300 * var(--scale)); }
+:is(.scene-box, .lines) { display: block; position: relative; height: calc(var(--tall) + 300 * var(--scale)); }
 /* The upright drawing is as wide as the page without its scrollbar, which vw does not know but % does: 300 / 800 of the width, or 300 / 1500 of the height. */
-.scene-box.tall { box-sizing: content-box; height: var(--tall); padding-bottom: max(37.5%, 0.2 * var(--tall)); }
-.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+:is(.scene-box.tall, .lines) { box-sizing: content-box; height: var(--tall); padding-bottom: max(37.5%, 0.2 * var(--tall)); }
+:is(.scene, .lines img) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lines img { object-fit: cover; object-position: 50% 100%; } /* the same as preserveAspectRatio in scene.ts */
 .scene-box.wide { display: none; }
 /* The title and the button under it must end above the panda, which starts 598 units from the bottom of the upright drawing. */
 .stage {
@@ -59,27 +61,6 @@
 :is(.more, .pause):disabled { opacity: 0.5; transform: none; cursor: default; }
 .stage .pause { position: absolute; z-index: 3; right: 20px; bottom: calc(var(--bars) + 20px); }
 
-/* The same drawing as pencil lines. They stay still: redrawing the wobbly lines makes phones stutter (7 frames a second, not 60). */
-.pencil .scene { filter: url(#rough); }
-/* Safari leaves the lines out when the filter gets too large. So it skips the spare floor on all but phones,
-   and in Safari on the largest sharp windows the lines are straight. Tested in home.spec.ts. */
-@media (min-width: 1024px), (min-height: 600px) {
-  .pencil .wide .scene { filter: url(#rough-no-spare); }
-}
-@supports (font: -apple-system-body) {
-  @media (min-resolution: 1.5dppx) and (min-width: 1921px), (min-resolution: 1.5dppx) and (min-height: 1081px), (min-width: 3201px), (min-height: 1801px) {
-    .pencil .wide .scene { filter: none; }
-  }
-  @media (min-resolution: 1.5dppx) and (min-width: 1041px), (min-resolution: 1.5dppx) and (min-height: 1367px), (min-width: 2081px), (min-height: 2733px) {
-    .pencil .tall .scene { filter: none; }
-  }
-}
-.pencil .scene * { fill: var(--paper); stroke: #93aac5; stroke-width: 1.7; }
-.pencil .scene .bg { stroke: none; }
-.pencil .scene [fill="none"] { fill: none; }
-.pencil .scene :is(.str, .wl) { stroke-width: 1; opacity: 0.7; }
-.pencil .scene ellipse[opacity] { stroke: none; fill: #dce8f3; }
-
 /* Movement inside the drawing */
 .scene :is(.float, .blink, .train, .cloud, .swing, .hold) { transform-box: fill-box; }
 .float { transform-origin: 50% 40%; animation: float 4.4s ease-in-out infinite; }
@@ -89,7 +70,6 @@
 .blink { transform-origin: 50% 50%; animation: blink 4.7s infinite; }
 .swing { transform-origin: 100% 90%; animation: swing 4.4s ease-in-out infinite; }
 .hold { transform-origin: 0 100%; animation: hold 4.4s ease-in-out infinite; }
-.pencil .scene * { animation: none; }
 @keyframes float { 0%, 100% { transform: translateY(-6px); } 50% { transform: translateY(10px) rotate(2deg); } }
 @keyframes ride { from { transform: translateX(-560px); } to { transform: translateX(1700px); } }
 @keyframes drift { to { transform: translateX(46px); } }
@@ -202,7 +182,8 @@
     --x: calc(var(--left) + 1180 * var(--scale)); --y: calc(var(--tall) - 210 * var(--scale)); --r: calc(250 * var(--scale));
   }
   .scene-box.tall { display: none; }
-  .scene-box.wide { display: block; position: absolute; left: var(--left); width: calc(1600 * var(--scale)); }
+  .scene-box.wide { display: block; }
+  :is(.scene-box.wide, .lines) { position: absolute; left: var(--left); width: calc(1600 * var(--scale)); height: calc(var(--tall) + 300 * var(--scale)); padding: 0; }
   .stage { --size: clamp(40px, min(6.4vw, 0.11 * var(--tall)), 88px); --top: clamp(96px, 0.16 * var(--tall), 160px); }
 }
 /* A wide window: the two buttons reach down to the panda. Half of them is 140px, so the title and the buttons move left just enough to pass it. */
@@ -214,7 +195,7 @@
   .slogan, .stage-buttons { translate: none; }
   .stage { --size: clamp(28px, min(6.6vw, 0.13 * var(--tall)), 60px); --top: 88px; }
   .slogan, .stage-buttons { right: auto; left: 0; width: calc(var(--x) - 250 * var(--scale)); }
-  .scene-box.wide .float { display: none; } /* the falling shuttle is where the title is now */
+  .scene-box.wide .float { display: none; } /* the falling shuttle is where the title is now, also in lines/wide-low.svg */
 }
 @media (max-height: 550px) {
   .stage { --gap: 8px; --button: 48px; }
@@ -249,7 +230,7 @@
   .hero { height: 100lvh; }
   .hero *, .belt > div { animation: none !important; }
   .layer.colour { clip-path: none !important; } /* stronger than the circle of the script */
-  .layer.colour .slogan, .layer.pencil .scene-box, .ring, .more, .pause { display: none; }
+  .layer.colour .slogan, .lines, .ring, .more, .pause { display: none; }
   .layer.pencil { z-index: 1; --glow: var(--sky); }
   .belt { overflow-x: auto; }
   .panel, .panel[data-open="true"] .panel-info, .service i, [data-reveal] { transition: none; }
