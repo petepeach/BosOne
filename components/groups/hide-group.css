@@ -1,0 +1,11 @@
+.hidden-label { display: inline-block; padding: 2px 11px; border-radius: 8px; background: #e1e6ef; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.group-card .hidden-label { margin-bottom: 6px; }
+.hidden-box:focus { outline: none; } /* focused by the page, not by the person */
+.hidden-box.none { position: absolute; } /* takes no room between the cards */
+.hidden-box .card { display: grid; gap: 14px; }
+.hidden-box .card .hidden-label { margin-right: 6px; }
+.hidden-box .card > .button { justify-self: start; width: auto; margin: 0; }
+.hidden-box .note { grid-column: 1 / -1; }
+@media (min-width: 1024px) {
+  .hidden-box .card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}

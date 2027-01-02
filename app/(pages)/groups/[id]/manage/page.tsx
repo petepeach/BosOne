@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { addBackAction, addGuestAction, cancelGroupAction, removePersonAction } from "@/app/group-actions";
+import { addBackAction, addGuestAction, cancelGroupAction, removePersonAction, setGroupHiddenAction } from "@/app/group-actions";
 import { Note } from "@/components/account-page";
 import { CannotOpen } from "@/components/cannot-open";
 import { AdminBox } from "@/components/groups/admin-box";
 import { CancelGroup } from "@/components/groups/cancel-group";
 import { CopyLink } from "@/components/groups/copy-link";
 import { GroupTop } from "@/components/groups/group-top";
+import { HiddenBox, HideGroup } from "@/components/groups/hide-group";
 import { ManagePeople } from "@/components/groups/manage-people";
 import { ReloadOnReturn } from "@/components/reload-on-return";
 import { canCancel, canEdit, cancelledNow } from "@/lib/edit-rules";
@@ -23,7 +24,8 @@ export default async function ManageGroupPage({ params, searchParams }: PageProp
   const details = await getGroupDetails(id, member);
   if (!details) return <CannotOpen reason="not-found" />;
   if (!details.canManage || !details.inside) return <CannotOpen reason="organizer-only" groupHref={`/groups/${id}`} />;
-  const { group, inside, managedFor } = details;
+  const { group, inside, managedFor, canHide } = details;
+  const hidden = group.hidden === true;
   const { created, saved, cancelled } = await searchParams;
   return (
     <>
@@ -43,6 +45,7 @@ export default async function ManageGroupPage({ params, searchParams }: PageProp
           news={
             <>
               {managedFor !== null && <AdminBox>กำลังจัดการก๊วนของ {managedFor}</AdminBox>}
+              {canHide && <HiddenBox groupId={id} hidden={hidden} setHidden={canEdit(group) ? setGroupHiddenAction : undefined} />}
               {created === "1" && <Note good>สร้างก๊วนแล้ว</Note>}
               {created === "before" && <Note>ก๊วนนี้สร้างไปแล้วก่อนที่คุณแก้ข้อมูล และมีคนเข้าร่วมแล้ว ข้อมูลที่แก้จึงยังไม่ถูกบันทึก</Note>}
               {saved === "1" && <Note good>บันทึกแล้ว</Note>}
@@ -61,6 +64,7 @@ export default async function ManageGroupPage({ params, searchParams }: PageProp
                   ดูหน้าก๊วน
                 </Link>
                 <CopyLink groupId={id} />
+                {canHide && <HideGroup groupId={id} managedFor={managedFor} hidden={hidden} setHidden={setGroupHiddenAction} />}
                 <CancelGroup groupId={id} managedFor={managedFor} possible={canCancel(group)} cancel={cancelGroupAction} />
               </div>
             </section>

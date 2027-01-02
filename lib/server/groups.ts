@@ -156,3 +156,12 @@ export async function cancelGroup(memberId: string, groupId: string): Promise<"c
   if (error) throw new Error(error.message);
   return data;
 }
+
+/** Hides a group from everyone outside it, or shows it again. Only for an Admin: ask `mayHide` first. Twice is fine. */
+export async function setGroupHidden(adminId: string, groupId: string, hidden: boolean): Promise<"done" | "locked"> {
+  const { data, error } = await adminClient()
+    .rpc("set_group_hidden", { p_user: adminId, p_group: groupId, p_hidden: hidden })
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  if (error) throw new Error(error.message);
+  return data;
+}

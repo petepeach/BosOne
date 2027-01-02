@@ -16,6 +16,7 @@ So far it has:
 - changing a group at `/groups/<id>/edit`, also its periods, and cancelling it from its manage page before the first period starts
 - joining and leaving a group, for each period on its own
 - Admin sees the people and the contact of every group, and manages it like its organizer
+- Admin hides a group, such as one with a bad name, and shows it again. Only people in the group and Admin still see it
 - the shared base: menu, loading and error states, and the "page not found" page
 
 ## Run it
@@ -186,7 +187,7 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `lib/join-rules.ts` what a person can do with the periods of a group, and the words for it. The database function `join_group` decides who gets the last place. Anything that changes the people, places or times of a group must lock its row in `groups` first, like `join_group` does
 - `lib/manage-rules.ts` what the organizer can do with the people of a group, and the words for it. Ask `mayManage` before any change. People who were taken out are in the table `group_removed`, not in `group_people`
 - `lib/edit-rules.ts` what the organizer can still change of a group, and the words for it. The database functions `edit_group` and `cancel_group` decide. A period that others joined is never deleted: it gets `cancelled_at`, so they can see what happened. `edited_at` is when the group last changed, and a form that saw an older one is refused
-- `lib/server/group-views.ts` reads groups for a page. `accessTo` is the one place that decides who sees a group, its names and its contact, and who may change it. The database checks a change again: every function that changes a group takes the person who asks and starts with `lock_managed_group`, which locks the group and refuses everyone but the organizer and Admin. Never call the functions without that person: they check nothing, and are only there for the website from before this change
+- `lib/server/group-views.ts` reads groups for a page. `accessTo` is the one place that decides who sees a group, its names and its contact, and who may change it. The database checks a change again: every function that changes a group takes the person who asks and starts with `lock_managed_group`, which locks the group and refuses everyone but the organizer and Admin. Functions without that person cannot be called by the server. A hidden group does not exist for anyone outside it: `accessTo` leaves it out of every page, and `join_group` refuses them
 - `lib/outside-login.ts` and `lib/server/outside.ts` log in with LINE, Google and Facebook. `scripts/pretend-login.mjs` plays them on your computer
 - `lib/server/reset.ts` the links for a new password. It answers the same for every email address
 - `lib/server/` code that uses the secret key: accounts, login, groups, links and emails

@@ -11,12 +11,13 @@ const TIMEOUT_MS = 8000;
 const NOBODY = "00000000-0000-0000-0000-000000000000";
 
 // `mine` holds the places of the person who asks, and `removed` those they were taken out of. Nobody else's. Names and the contact are not in here.
-const COLUMNS = `id, name, organizerId:organizer_id, date:play_date, skill:skill_level, fee, editedAt:edited_at, cancelledAt:cancelled_at,
+const COLUMNS = `id, name, organizerId:organizer_id, date:play_date, skill:skill_level, fee, editedAt:edited_at, cancelledAt:cancelled_at, hidden:is_hidden,
   court:courts!inner(id, name, district, address, hidden:is_hidden),
   periods:group_periods(id, starts, ends, courts, capacity, cancelledAt:cancelled_at, people:group_people(count), mine:group_people(id),
     removed:group_removed(blocks))`;
 
-type Row = Omit<GroupView, "time" | "periods" | "court"> & {
+type Row = Omit<GroupView, "time" | "periods" | "court" | "hidden"> & {
+  hidden: boolean;
   organizerId: string;
   editedAt: string | null;
   cancelledAt: string | null;
@@ -31,11 +32,11 @@ type Row = Omit<GroupView, "time" | "periods" | "court"> & {
 export type Viewer = Pick<Member, "id" | "is_admin"> | null;
 
 /**
- * Who may see what of a group. The list, the home page and the details all ask here, so a new rule
- * (such as a hidden group) has one place. The database checks again who changes a group, in `lock_managed_group`.
+ * Who may see what of a group. The list, the home page and the details all ask here, so a new rule has one place.
+ * The database checks again who changes a group, in `lock_managed_group`, and who joins a hidden one, in `join_group`.
  */
 export function accessTo(
-  group: Pick<Row, "organizerId"> & { periods: Pick<Row["periods"][number], "mine" | "removed" | "cancelledAt">[] }, viewer: Viewer,
+  group: Pick<Row, "organizerId" | "hidden"> & { periods: Pick<Row["periods"][number], "mine" | "removed" | "cancelledAt">[] }, viewer: Viewer,
 ) {
   const organizer = viewer !== null && group.organizerId === viewer.id;
   const admin = viewer?.is_admin === true;
@@ -43,12 +44,14 @@ export function accessTo(
   const blocked = group.periods.some(({ removed }) => removed.some((r) => r.blocks));
   const inGroup = organizer || group.periods.some(({ mine, cancelledAt }) => mine.length > 0 && !(cancelledAt && blocked));
   return {
-    /** That the group exists, with its times and numbers */
-    group: true,
+    /** That the group exists, with its times and numbers. When it is hidden, only for people in it and Admin. */
+    group: !group.hidden || inGroup || admin,
     /** Names, who the organizer is, and the contact */
     people: inGroup || admin,
     /** The organizer's page, and every change there */
     manage: organizer || admin,
+    /** Hiding the group and showing it again, and reading that it is hidden */
+    hide: admin,
   };
 }
 
@@ -62,10 +65,12 @@ const select = (viewerId: string | null, signal: AbortSignal, more = "") =>
     .retry(false) // the person has a button to try again
     .abortSignal(signal);
 
-/** Only what everyone may know. It leaves out the organizer, so nothing about a person can slip into a page. */
-function toView({ id, name, date, skill, fee, court, periods, cancelledAt }: Row, now: Date): GroupView {
+/** Only what everyone may know, and for Admin that it is hidden. It leaves out the organizer, so nothing about a person can slip into a page. */
+function toView(row: Row, viewer: Viewer, now: Date): GroupView {
+  const { id, name, date, skill, fee, court, periods, cancelledAt } = row;
   return {
     id, name, date, skill, fee,
+    ...(row.hidden && accessTo(row, viewer).hide && { hidden: true }),
     court: { id: court.id, name: court.name, district: court.district },
     ...viewPeriods(
       date, periods.map((p) => ({ ...p, people: p.people[0]?.count ?? 0, cancelled: Boolean(p.cancelledAt) })), now, Boolean(cancelledAt),
@@ -92,7 +97,7 @@ async function readAll(viewer: Viewer, ask: (signal: AbortSignal) => ReturnType<
 /** Groups with a period that has not started, for this person. Soonest first. */
 export async function getUpcomingGroups(viewer: Viewer, now = new Date()): Promise<GroupView[]> {
   const rows = await readAll(viewer, (signal) => select(viewer?.id ?? null, signal).gte("play_date", thaiToday(now)).is("cancelled_at", null));
-  return upcoming(rows.map((row) => toView(row, now)));
+  return upcoming(rows.map((row) => toView(row, viewer, now)));
 }
 
 const mineOf = (row: Row) => row.periods.filter((p) => p.mine.length).map((p) => p.id);
@@ -110,7 +115,7 @@ export async function getMyGroups(member: NonNullable<Viewer>, now = new Date())
   const list = (organizer: boolean) =>
     rows
       .filter((row) => (row.organizerId === memberId) === organizer) // an Admin manages every group, but organizes only their own
-      .map((row) => ({ group: toView(row, now), mine: mineOf(row), removed: removedOf(row) }));
+      .map((row) => ({ group: toView(row, member, now), mine: mineOf(row), removed: removedOf(row) }));
   return { joined: list(false), organized: list(true) };
 }
 
@@ -120,6 +125,8 @@ export type GroupDetails = {
   /** Hidden after the group was made, so its own page does not open */
   courtHidden: boolean;
   canManage: boolean;
+  /** May hide the group and show it again */
+  canHide: boolean;
   /** The name of the organizer, when the viewer manages this group as Admin and not as its organizer. Else null. */
   managedFor: string | null;
   /** When the group or its periods last changed, or null. Send it back with an edit, exactly as it is. */
@@ -150,10 +157,11 @@ export async function getGroupDetails(id: string, viewer: Viewer, now = new Date
   const inside = access.people ? await readInside(row, viewerId, access.manage) : null;
   const organizer = inside?.people.flat().find((person) => person.organizer); // in every period
   return {
-    group: toView(row, now),
+    group: toView(row, viewer, now),
     address: row.court.address,
     courtHidden: row.court.hidden,
     canManage: access.manage,
+    canHide: access.hide,
     managedFor: access.manage && row.organizerId !== viewerId ? (organizer?.name ?? "") : null,
     editedAt: row.editedAt,
     mine: mineOf(row),
@@ -162,15 +170,22 @@ export async function getGroupDetails(id: string, viewer: Viewer, now = new Date
   };
 }
 
-/** Whether this member may change a group and the people in it. Ask it before every change. */
-export async function mayManage(groupId: string, member: NonNullable<Viewer>): Promise<boolean> {
+/** What this member may do with a group now, or null when there is no such group. */
+async function accessNow(groupId: string, member: NonNullable<Viewer>) {
   const { data: row, error } = await select(member.id, AbortSignal.timeout(TIMEOUT_MS))
     .eq("id", groupId)
     .maybeSingle()
     .overrideTypes<Row, { merge: false }>();
   if (error) throw new Error(`Reading a group failed: ${error.message}`);
-  return row !== null && accessTo(row, member).manage;
+  return row && accessTo(row, member);
 }
+
+/** Whether this member may change a group and the people in it. Ask it before every change. */
+export const mayManage = async (groupId: string, member: NonNullable<Viewer>) => (await accessNow(groupId, member))?.manage === true;
+/** Whether this member may hide a group and show it again. */
+export const mayHide = async (groupId: string, member: NonNullable<Viewer>) => (await accessNow(groupId, member))?.hide === true;
+/** Whether the page of this group opens for this member. */
+export const maySee = async (groupId: string, member: NonNullable<Viewer>) => (await accessNow(groupId, member))?.group === true;
 
 /** Names and the contact. Call it only after `accessTo` said yes. Members' ids stay on the server. */
 async function readInside(row: Row, viewerId: string | null, manages: boolean): Promise<GroupDetails["inside"]> {
