@@ -1,0 +1,9 @@
+.admin-changes p { margin: 0; color: var(--soft); }
+.admin-changes p + p { margin-top: 12px; }
+.admin-changes ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.admin-changes li { padding: 12px 0; overflow-wrap: anywhere; }
+.admin-changes li + li { border-top: 1px solid #d7e2ee; }
+.admin-changes :is(li b, li span) { display: block; }
+.admin-changes b { font-weight: 600; }
+.admin-changes span { color: var(--soft); }
+.admin-changes .note { margin-top: 12px; }
