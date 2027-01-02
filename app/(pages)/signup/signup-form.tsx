@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { signUp } from "@/app/account-actions";
-import { Note } from "@/components/account-page";
+import { FailedNote } from "@/components/failed-note";
 import { Field } from "@/components/field";
 import { SubmitButton } from "@/components/submit-button";
 import { useAccountForm } from "@/components/use-account-form";
@@ -32,7 +32,7 @@ export function SignupForm({ next }: { next?: string }) {
   return (
     <form ref={form} method="post" onSubmit={onSubmit} onInput={save} noValidate>
       {next && <input type="hidden" name="next" value={next} />}
-      {result.message && <Note>{result.message}</Note>}
+      {result.message && <FailedNote>{result.message}</FailedNote>}
       <Field name="username" label="Username" hint={USERNAME_RULE} error={errors.username} autoComplete="username" />
       <Field
         name="displayName"

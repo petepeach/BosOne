@@ -7,7 +7,8 @@ import { CourtList } from "@/components/admin/court-list";
 import { getAllCourts, getCourtToEdit } from "@/lib/server/admin-courts";
 import { requireMember } from "@/lib/server/member";
 
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
   useRouter: () => ({ push: vi.fn() }),
   notFound: () => { throw new Error("not found"); },
 }));

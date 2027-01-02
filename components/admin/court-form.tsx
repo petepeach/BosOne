@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import type { CourtResult } from "@/app/admin-court-actions";
-import { Note } from "@/components/account-page";
+import { FailedNote } from "@/components/failed-note";
 import { Field, SelectField } from "@/components/field";
 import { SubmitButton } from "@/components/submit-button";
 import { useAccountForm } from "@/components/use-account-form";
@@ -74,7 +74,7 @@ export function CourtForm({ id, court, owner, today, save }: Props) {
             error={errors?.position}
           />
         </section>
-        {result.message && <Note>{result.message}</Note>}
+        {result.message && <FailedNote>{result.message}</FailedNote>}
         <div className="court-form-buttons">
           <SubmitButton busy="กำลังบันทึก" pending={pending}>
             บันทึก
