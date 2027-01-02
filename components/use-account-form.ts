@@ -3,11 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import type { FormResult } from "@/app/account-actions";
+import { useKeepOnReload, whyFailed } from "@/components/failed-note";
 import { keepForm, restoreForm, type Kept } from "@/lib/kept-form";
 
 /**
  * Sends a form once at a time, keeps what was typed, and moves to the first wrong field.
- * With `kept`, what was typed also survives logging in again: the action answers `{ next: loginPath(...), keep: true }`.
+ * With `kept`, what was typed also survives logging in again, when the action answers `{ next: loginPath(...), keep: true }`,
+ * and loading the page again after an update of the site. Show `result.message` with `FailedNote`.
  */
 export function useAccountForm<Field extends string>(
   action: (form: FormData) => Promise<FormResult<Field>>,
@@ -21,8 +23,9 @@ export function useAccountForm<Field extends string>(
   const { name: keptName, owner: keptOwner } = kept ?? {};
 
   useEffect(() => {
-    if (keptName && keptOwner) restoreForm({ name: keptName, owner: keptOwner }, form.current!);
+    if (keptName) restoreForm({ name: keptName, owner: keptOwner }, form.current!);
   }, [keptName, keptOwner]);
+  useKeepOnReload(result.message, (use) => kept && form.current && keepForm(kept, form.current, use));
 
   useEffect(() => {
     const wrong = result.errors && form.current?.querySelector<HTMLInputElement>("[aria-invalid]");
@@ -48,8 +51,8 @@ export function useAccountForm<Field extends string>(
       let next: FormResult<Field>;
       try {
         next = await action(data);
-      } catch {
-        next = { message: failed };
+      } catch (error) {
+        next = { message: whyFailed(error, failed) };
       }
       if (next.keep && kept) keepForm(kept, sent);
       startTransition(() => {

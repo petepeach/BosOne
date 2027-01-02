@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { signedUpBefore } from "@/lib/messages";
 import { checkSignup, maskEmail } from "@/lib/signup-rules";
 import { alreadyMail, confirmMail } from "@/lib/server/mail";
 
@@ -64,6 +65,7 @@ it("hides most of the email address", () => {
 
 it("emails name the account, so a stranger's sign up is easy to spot", () => {
   expect(confirmMail("mind_01", "x").lines.join()).toContain('"mind_01"');
+  expect(confirmMail("mind_01", "x", true).lines.join()).toContain(signedUpBefore("mind_01"));
   expect(alreadyMail("mind_01", "x").lines.join()).toContain('"mind_01"');
   expect(alreadyMail(null, "x").lines.join()).not.toContain("null");
 });

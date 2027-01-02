@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { saveFirstName } from "@/app/account-actions";
-import { Note } from "@/components/account-page";
+import { FailedNote } from "@/components/failed-note";
 import { Field } from "@/components/field";
 import { SubmitButton } from "@/components/submit-button";
 import { useAccountForm } from "@/components/use-account-form";
@@ -17,7 +17,7 @@ export function FirstNameForm({ name, owner, next }: { name: string; owner: stri
   return (
     <form ref={form} method="post" onSubmit={onSubmit} noValidate>
       {next && <input type="hidden" name="next" value={next} />}
-      {result.message && <Note>{result.message}</Note>}
+      {result.message && <FailedNote>{result.message}</FailedNote>}
       <Field
         name="displayName"
         label="ชื่อที่แสดง"

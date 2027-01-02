@@ -123,6 +123,14 @@ On your computer: `docker exec -it supabase_db_bosone psql -U postgres`. Use `fa
 - A server action calls `getMember()` itself, because login can end while a page is open. It answers `{ next: loginPath("/its-address"), keep: true }` to guests.
 - A form gives `useAccountForm` a name and the id of the member as the third argument, so that what was typed is back after login, for that member only. `app/(pages)/demo-form` shows all three. It keeps simple text fields and lists, never passwords.
 
+## Calling a server action
+
+A page can stay open while the site is updated. Its server actions are then unknown to the server, and the person must load the page again. So everything that calls a server action uses `components/failed-note.tsx`:
+
+- `whyFailed(error, "...")` in the `catch` gives the message, and `<FailedNote>` shows it, with a button to load the page again when that helps. `useAccountForm` does the first part itself. Never send again by itself: that could save things twice.
+- What was typed must still be there afterwards. `useAccountForm` does this when it gets a name as its third argument, on pages for guests without the id of a member. Other screens call `useKeepOnReload`. Never keep a password.
+- Add the form or button to `e2e/site-updated.spec.ts`. The Admin pages are in `e2e/admin.spec.ts`.
+
 ## Settings
 
 `npm run db:env` writes all of these for your computer. A hosted site needs its own.

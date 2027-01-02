@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { logIn } from "@/app/account-actions";
-import { Note } from "@/components/account-page";
+import { FailedNote } from "@/components/failed-note";
 import { Field } from "@/components/field";
 import { SubmitButton } from "@/components/submit-button";
 import { useAccountForm } from "@/components/use-account-form";
@@ -19,7 +19,7 @@ async function logInAndTidy(form: FormData) {
 
 /** `message`: the page opened with a message above the form, which moves the button down. */
 export function LoginForm({ next, message }: { next?: string; message?: boolean }) {
-  const { form, result, pending, onSubmit } = useAccountForm(logInAndTidy, "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง");
+  const { form, result, pending, onSubmit } = useAccountForm(logInAndTidy, "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง", { name: "login" });
   const errors = result.errors ?? {};
 
   // On a phone the button can then start under the menu at the bottom. `scroll-padding` in globals.css keeps the menu
@@ -32,7 +32,7 @@ export function LoginForm({ next, message }: { next?: string; message?: boolean 
   return (
     <form ref={form} method="post" onSubmit={onSubmit} noValidate>
       {next && <input type="hidden" name="next" value={next} />}
-      {result.message && <Note>{result.message}</Note>}
+      {result.message && <FailedNote>{result.message}</FailedNote>}
       <Field name="username" label="Username" error={errors.username} autoComplete="username" />
       <Field
         name="password"

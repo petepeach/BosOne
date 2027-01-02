@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { resend } from "@/app/account-actions";
-import { Note } from "@/components/account-page";
+import { FailedNote, whyFailed } from "@/components/failed-note";
 import { withNext } from "@/lib/return-to";
 
 /**
@@ -15,7 +15,7 @@ export function ResendButton({ timer, next }: { timer: { seconds: number }; next
   const [until, setUntil] = useState<number | null>(null);
   const [left, setLeft] = useState(timer.seconds);
   const [lastTimer, setLastTimer] = useState(timer);
-  const [failed, setFailed] = useState(false);
+  const [message, setMessage] = useState<string>();
   const [pending, startTransition] = useTransition();
   if (timer !== lastTimer) {
     setLastTimer(timer);
@@ -41,18 +41,18 @@ export function ResendButton({ timer, next }: { timer: { seconds: number }; next
       try {
         const known = await resend(next);
         startTransition(() => {
-          setFailed(false);
+          setMessage(undefined);
           if (known) router.refresh();
           else router.push(withNext("/login", next));
         });
-      } catch {
-        startTransition(() => setFailed(true));
+      } catch (error) {
+        startTransition(() => setMessage(whyFailed(error, "ส่งอีเมลไม่สำเร็จ ลองอีกครั้ง")));
       }
     });
   };
   return (
     <>
-      {failed && <Note>ส่งอีเมลไม่สำเร็จ ลองอีกครั้ง</Note>}
+      {message && <FailedNote>{message}</FailedNote>}
       <button type="button" className="button" aria-disabled={pending} onClick={send}>
         {pending ? "กำลังส่ง" : "ส่งอีเมลอีกครั้ง"}
       </button>

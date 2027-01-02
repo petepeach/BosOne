@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  BROKEN, accounts, db, field, fill, heading, invalid, letMinutePass, links, logIn, mails, member, otherBrowser, person, signUp, submit,
+  BROKEN, accounts, db, field, fill, heading, invalid, letMinutePass, links, logIn, mails, member, otherBrowser, person, resetLinks, signUp, submit,
 } from "./people";
 
 test("sign up, confirm the email, and go to login", async ({ page }) => {
@@ -134,6 +134,76 @@ test("an email that already has an account looks normal, and its owner is told",
   await logIn(other, again.username, again.password);
   await expect(other.getByText("username หรือรหัสผ่านไม่ถูกต้อง ลองอีกครั้ง")).toBeVisible();
   await other.context().close();
+});
+
+test("signing up again before confirming: the email and the page name the username that works", async ({ page, browser }) => {
+  const first = person();
+  await signUp(page, first);
+  const firstPage = await page.locator("main").innerText();
+  await letMinutePass(first.email);
+  const second = { ...person(), email: first.email, password: "second-password" };
+  const again = await otherBrowser(browser);
+  await signUp(again, second);
+
+  // The page before the email shows nothing of this, only to the owner of the mailbox it is told.
+  const seconds = /\d+ วินาที/g;
+  expect((await again.locator("main").innerText()).replace(seconds, "")).toBe(firstPage.replace(seconds, ""));
+  const told = `อีเมลนี้เคยสมัครไว้แล้วด้วย username "${first.username}" ให้ใช้ username และรหัสผ่านเดิม`;
+  const [newest, oldest] = await mails(first.email);
+  expect(newest.Text).toContain(told);
+  expect(newest.Text).toContain('ยืนยันอีเมลก่อน แล้วกด "ลืมรหัสผ่าน"');
+  expect(newest.Text).not.toContain(second.username);
+  expect(oldest.Text).not.toContain("เคยสมัครไว้แล้ว");
+
+  // Asking for the email once more from the second sign up says the same.
+  await letMinutePass(first.email);
+  await again.reload();
+  await again.getByRole("button", { name: "ส่งอีเมลอีกครั้ง" }).click();
+  await expect(again.getByText(/ส่งอีเมลอีกครั้งได้ใน/)).toBeVisible();
+  expect((await mails(first.email))[0].Text).toContain(told);
+
+  await again.goto((await links(first.email))[0]);
+  await expect(heading(again, "ยืนยันอีเมลแล้ว")).toBeVisible();
+  await expect(again.getByText(`บัญชีของคุณใช้ username "${first.username}" เข้าสู่ระบบด้วยรหัสผ่านที่ตั้งไว้ตอนสมัครชื่อนี้`)).toBeVisible();
+
+  // Without the old password: a new one can be asked for at once, and then the username works.
+  await again.getByRole("link", { name: "ลืมรหัสผ่าน" }).click();
+  await expect(heading(again, "ลืมรหัสผ่าน")).toBeVisible();
+  await field(again, "อีเมล").fill(first.email);
+  await again.getByRole("button", { name: "ส่งลิงก์" }).click();
+  await expect.poll(async () => (await resetLinks(first.email)).length).toBe(1);
+  await again.goto((await resetLinks(first.email))[0]);
+  await field(again, "รหัสผ่านใหม่").fill("third-password");
+  await again.getByRole("button", { name: "บันทึกรหัสผ่านใหม่" }).click();
+  await expect(heading(again, "เข้าสู่ระบบ")).toBeVisible();
+  await logIn(again, first.username, "third-password");
+  await expect(again).toHaveURL("/");
+
+  // A used link names nobody.
+  await page.goto((await links(first.email))[0]);
+  await expect(heading(page, "ลิงก์นี้ใช้ไม่ได้แล้ว")).toBeVisible();
+  await expect(page.getByText(first.username)).toHaveCount(0);
+  await again.context().close();
+});
+
+test("the answer takes as long for an email with an account as for a new one", async ({ page }) => {
+  const known = await member();
+  const waiting = person();
+  await signUp(page, waiting);
+  const times: number[] = [];
+  for (const email of [person().email, known.email, waiting.email]) {
+    await letMinutePass(email);
+    await page.goto("/signup");
+    await fill(page, { ...person(), email });
+    const answer = page.waitForResponse((response) => response.request().method() === "POST");
+    const from = Date.now();
+    await submit(page);
+    await answer;
+    times.push(Date.now() - from);
+    await expect(heading(page, "ไปกดลิงก์ในอีเมล")).toBeVisible();
+  }
+  // Without the fixed wait the answer for an email with an account is far quicker than this.
+  for (const time of times) expect(time).toBeGreaterThanOrEqual(1000);
 });
 
 test("the email can be sent again after 60 seconds, not before", async ({ page }) => {

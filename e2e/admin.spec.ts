@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatThaiDate, thaiToday } from "../lib/thai-date";
 import { controls, isComputer, menu, pageWidth, tooSmall } from "./helpers";
+import { loadAgain, update } from "./old-page";
 import { db, field, heading, invalid, logIn, member } from "./people";
 
 const NO_ACCESS = "คุณไม่มีสิทธิ์เปิดหน้านี้";
@@ -418,4 +419,29 @@ test("everything works with a keyboard alone", async ({ page }) => {
   expect(await controls(page).count()).toBeGreaterThan(isComputer(page) ? 8 : 7);
   await field(page, "ชื่อสนาม").press("Enter");
   await invalid(page, "เขต", "เลือกเขต");
+});
+
+test("after an update of the site: the court form and the list say to load the page again, and keep what was typed", async ({ page }) => {
+  await open(page, "/admin/courts/new");
+  await fillNeeded(page);
+  await field(page, "เบอร์โทร").fill("02-000-0000");
+  const saving = await update(page);
+  await button(page, "บันทึก").click();
+  await loadAgain(page, saving);
+  await expect(field(page, "ชื่อสนาม")).toHaveValue(name);
+  await expect(field(page, "เขต")).toHaveValue("พระนคร");
+  await expect(field(page, "เบอร์โทร")).toHaveValue("02-000-0000");
+  await expect(field(page, "วัน")).toHaveValue(String(Number(thaiToday().slice(8))));
+  expect(await find(name)).toEqual([]);
+  await button(page, "บันทึก").click();
+  await expect(page).toHaveURL(/\/admin\/courts$/);
+  expect(await find(name)).toHaveLength(1);
+
+  await field(page, "ค้นหาชื่อสนาม").fill(name);
+  const hiding = await update(page);
+  await button(page, `ซ่อน ${name}`).click();
+  await question(page).getByRole("button", { name: "ซ่อนสนาม" }).click();
+  await loadAgain(page, hiding);
+  await expect(field(page, "ค้นหาชื่อสนาม")).toHaveValue(name);
+  await expect(row(page, name)).toContainText("แสดงอยู่");
 });
