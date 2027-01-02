@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { JoinResult } from "@/app/group-actions";
-import { Note } from "@/components/account-page";
+import { FailedNote, whyFailed } from "@/components/failed-note";
 import { useReady } from "@/components/use-ready";
 import { HIDDEN, HIDE_FAILED, hideQuestion, SHOW_FAILED, SHOWN_NOW, WHO_SEES } from "@/lib/hide-rules";
 import { AskButton } from "./ask-button";
@@ -56,8 +56,8 @@ export function HiddenBox({ groupId, hidden, setHidden }: { groupId: string; hid
       let result: JoinResult;
       try {
         result = await setHidden(groupId, false);
-      } catch {
-        result = { message: SHOW_FAILED };
+      } catch (error) {
+        result = { message: whyFailed(error, SHOW_FAILED) };
       }
       startTransition(() => {
         setMessage(result.message);
@@ -78,7 +78,7 @@ export function HiddenBox({ groupId, hidden, setHidden }: { groupId: string; hid
               {pending ? "กำลังบันทึก" : "แสดงอีกครั้ง"}
             </button>
           )}
-          {message && <Note>{message}</Note>}
+          {message && <FailedNote>{message}</FailedNote>}
         </section>
       )}
       <div role="status">{shown && !hidden && <p className="short-message">{SHOWN_NOW}</p>}</div>

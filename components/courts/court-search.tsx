@@ -10,6 +10,7 @@ import { isDistrict } from "@/lib/districts";
 import { nearest, noticeFor, STRAIGHT_LINE } from "@/lib/near";
 import { CourtCard } from "./court-card";
 import { DistrictPicker } from "./district-picker";
+import { MapCredit } from "./map-credit";
 
 function onBackOrForward(changed: () => void) {
   window.addEventListener("popstate", changed);
@@ -94,6 +95,7 @@ export function CourtSearch({ courts }: { courts: Court[] }) {
               ))}
             </ul>
             <p className="picture-note">ภาพวาดประกอบ ไม่ใช่ภาพสนามจริง</p>
+            <MapCredit />
           </>
         )}
         {shown.length === 0 && courts.length > 0 && (

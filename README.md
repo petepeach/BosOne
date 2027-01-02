@@ -123,6 +123,14 @@ On your computer: `docker exec -it supabase_db_bosone psql -U postgres`. Use `fa
 - A server action calls `getMember()` itself, because login can end while a page is open. It answers `{ next: loginPath("/its-address"), keep: true }` to guests.
 - A form gives `useAccountForm` a name and the id of the member as the third argument, so that what was typed is back after login, for that member only. `app/(pages)/demo-form` shows all three. It keeps simple text fields and lists, never passwords.
 
+## Calling a server action
+
+A page can stay open while the site is updated. Its server actions are then unknown to the server, and the person must load the page again. So everything that calls a server action uses `components/failed-note.tsx`:
+
+- `whyFailed(error, "...")` in the `catch` gives the message, and `<FailedNote>` shows it, with a button to load the page again when that helps. `useAccountForm` does the first part itself. Never send again by itself: that could save things twice.
+- What was typed must still be there afterwards. `useAccountForm` does this when it gets a name as its third argument, on pages for guests without the id of a member. Other screens call `useKeepOnReload`. Never keep a password.
+- Add the form or button to `e2e/site-updated.spec.ts`. The Admin pages are in `e2e/admin.spec.ts`.
+
 ## Settings
 
 `npm run db:env` writes all of these for your computer. A hosted site needs its own.
@@ -175,7 +183,8 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `components/home/scene.ts` the drawing at the top of the home page
 - `components/site-shell.tsx` the menu around every page
 - `components/use-early-press.ts` for a button that must also work when it is pressed before the page is ready
-- `app/(pages)/courts/[id]/` the page of one court. The map opens in a window when `GOOGLE_MAPS_EMBED_KEY` is set
+- `app/(pages)/courts/[id]/` the page of one court. The map opens in a window when `GOOGLE_MAPS_EMBED_KEY` is set. Without a position the button is off
+- `components/courts/map-credit.tsx` names the open map data that the positions come from. Keep it while that data is used
 - `lib/menu.ts` the menu buttons. Set `ready: true` when a page is finished to show its button
 - `lib/thai-date.ts` dates with the Buddhist year and Thai time. Use it for every date and time
 - `signup`, `verify`, `login`, `forgot`, `account` and `privacy` in `app/(pages)/` the account pages, and `app/account-actions.ts` what their forms call
@@ -185,6 +194,7 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `lib/delete-account.ts` what a person reads before they delete their account
 - `lib/court-form.ts` the rules for what Admin types about a court, and the one form in which phone numbers and opening hours are kept. The database checks them again
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
+- `lib/court-price.ts` the two forms of a price: one price, or a price for each time. Older text in another form still shows
 - `lib/opening-hours.ts` reads from its text when a court opens and closes. The group form and the server both use it
 - `lib/group-rules.ts` the rules for a group and its periods. The database checks them again
 - `lib/group-view.ts` what a page shows of a group: places left, and whether a period is open, full, started, past or cancelled

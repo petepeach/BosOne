@@ -83,6 +83,7 @@
   display: flex; gap: 12px; align-items: flex-start; padding: 13px 16px; font-weight: 500;
   background: #f5e4b3; border: 1px solid var(--line); border-radius: 14px;
 }
+.note .button, .auth-box form .note .button { display: flex; margin-top: 10px; background: #fff; }
 .note.good { background: #cfe8df; }
 .note .icon, .field .error .icon { margin-top: 2px; }
 .mailbox {

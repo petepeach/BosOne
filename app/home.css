@@ -181,7 +181,6 @@
 }
 .panel-info h3 { font-size: 20px; font-weight: 600; line-height: 1.28; }
 .panel-info p + p { display: flex; flex-wrap: wrap; gap: 0 18px; font-variant-numeric: tabular-nums; }
-
 .panel-info .button { min-height: 48px; margin-top: 10px; border-color: var(--line); }
 
 /* Parts that appear when they come into view */

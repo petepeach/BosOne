@@ -1,0 +1,4 @@
+.price-times { width: max-content; max-width: 100%; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.price-times li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; }
+.price-times span, .price-times b { white-space: nowrap; }
+.price-times b { font-weight: 600; }

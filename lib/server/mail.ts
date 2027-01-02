@@ -1,4 +1,5 @@
 import { createTransport } from "nodemailer";
+import { signedUpBefore } from "@/lib/messages";
 import { setting } from "./supabase";
 
 const escape = (text: string) =>
@@ -6,10 +7,11 @@ const escape = (text: string) =>
 
 type Mail = { subject: string; lines: string[]; button: string; href: string };
 
-export const confirmMail = (username: string, href: string): Mail => ({
+/** `again`: for a sign up with an email that already waits for this. The first username and password stay. */
+export const confirmMail = (username: string, href: string, again = false): Mail => ({
   subject: "ยืนยันอีเมลของคุณกับ BOS",
   lines: [
-    `มีการสมัคร BOS ด้วย username "${username}" และอีเมลนี้`,
+    again ? signedUpBefore(username) : `มีการสมัคร BOS ด้วย username "${username}" และอีเมลนี้`,
     "ถ้าเป็นคุณ กดปุ่มด้านล่างเพื่อยืนยันอีเมล ลิงก์ใช้ได้ 24 ชั่วโมง",
     "ถ้าไม่ใช่คุณ ไม่ต้องกดลิงก์นี้",
   ],

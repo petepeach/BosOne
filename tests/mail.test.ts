@@ -27,6 +27,7 @@ afterEach(() => {
 
 it.each([
   ["confirm the email", confirmMail("mind", LINK)],
+  ["confirm the email, signed up again", confirmMail("mind", LINK, true)],
   ["already has an account", alreadyMail("mind", LINK)],
   ["new password", resetMail("mind", LINK)],
 ])("Resend gets the email over https, not over SMTP: %s", async (_, mail) => {
