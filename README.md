@@ -164,7 +164,8 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 
 ## Where things are
 
-- `app/` the home page, plus `error.tsx` and `not-found.tsx`, which every page uses
+- `app/` has `error.tsx` and `not-found.tsx`, which every page uses
+- `app/(home)/` the home page and its menu on top, which says "log in" to guests
 - `app/(pages)/` every page with the side or bottom menu. They share `loading.tsx`. The folder name is not part of the address
 - `supabase/migrations/` the database tables and who may use them, and `supabase/tests/` their tests. Add a new file for each change
 - `supabase/seed.sql` made-up courts
@@ -173,6 +174,7 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `wrangler.jsonc`, `open-next.config.ts`, `public/_headers` and `scripts/cloudflare-no-env.mjs` are only for Cloudflare
 - `components/home/scene.ts` the drawing at the top of the home page
 - `components/site-shell.tsx` the menu around every page
+- `components/use-early-press.ts` for a button that must also work when it is pressed before the page is ready
 - `app/(pages)/courts/[id]/` the page of one court. The map opens in a window when `GOOGLE_MAPS_EMBED_KEY` is set
 - `lib/menu.ts` the menu buttons. Set `ready: true` when a page is finished to show its button
 - `lib/thai-date.ts` dates with the Buddhist year and Thai time. Use it for every date and time
