@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import type { FormResult } from "@/app/account-actions";
 import { ADMIN_COURTS, readCourtId } from "@/lib/admin-courts";
 import { checkCourt, type CourtField } from "@/lib/court-form";
+import { parsePriceInput } from "@/lib/court-price";
 import { loginPath } from "@/lib/return-to";
-import { saveCourt, setCourtHidden } from "@/lib/server/admin-courts";
+import { getCourtToEdit, saveCourt, setCourtHidden } from "@/lib/server/admin-courts";
 import { getMember } from "@/lib/server/member";
 import { thaiToday } from "@/lib/thai-date";
 
@@ -27,13 +28,17 @@ export async function saveCourtAction(form: FormData): Promise<CourtResult> {
     if (!member.is_admin) return { next: ADMIN_COURTS };
     if (text("id") && !id) return { message: SAVE_FAILED };
 
+    const price = parsePriceInput(text("price"));
+    // Read here, not sent by the form, so only a price that is really there can stay in an old form.
+    const oldPrice = price.kind === "old" && id ? ((await getCourtToEdit(id))?.price ?? null) : null;
     const { values, errors } = checkCourt(
       {
         name: text("name"), district: text("district"), address: text("address"), phone: text("phone"),
-        openingHours: text("openingHours"), price: text("price"), position: text("position"),
+        openingHours: text("openingHours"), price, position: text("position"),
         checkedOn: { day: text("day"), month: text("month"), year: text("year") },
       },
       thaiToday(),
+      oldPrice,
     );
     if (Object.keys(errors).length) return { errors };
 

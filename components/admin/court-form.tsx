@@ -12,6 +12,7 @@ import type { CourtValues } from "@/lib/court-form";
 import { DISTRICTS } from "@/lib/districts";
 import { AskDialog } from "./ask-dialog";
 import { DateField } from "./date-field";
+import { PriceFields, usePrice } from "./price-fields";
 
 type Props = {
   /** Left out when adding a court */
@@ -28,6 +29,7 @@ export function CourtForm({ id, court, owner, today, save }: Props) {
   const { form, result, pending, onSubmit } = useAccountForm(save, "บันทึกไม่สำเร็จ ลองอีกครั้ง", {
     name: `court-${id ?? "new"}`, owner,
   });
+  const price = usePrice(form, court?.price ?? null);
   const sameNameOk = useRef<HTMLInputElement>(null);
   const [answered, setAnswered] = useState<unknown>();
   const { errors } = result;
@@ -67,7 +69,7 @@ export function CourtForm({ id, court, owner, today, save }: Props) {
             name="openingHours" label="เวลาเปิด" placeholder="เช่น 09:00–23:00"
             defaultValue={court?.openingHours ?? ""} error={errors?.openingHours}
           />
-          <Field name="price" label="ราคา (บาทต่อชั่วโมง)" defaultValue={court?.price ?? ""} error={errors?.price} />
+          <PriceFields {...price} old={court?.price ?? null} errors={errors} />
           <Field
             name="position" label="พิกัด" hint='ถ้าเว้นไว้ สนามนี้จะไม่ขึ้นใน "ใกล้ฉัน"'
             defaultValue={court && court.latitude !== null ? `${court.latitude}, ${court.longitude}` : ""}

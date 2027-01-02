@@ -106,7 +106,7 @@ test("AC-CS-012-1 and 5: a court with only the needed fields is added, shown to 
   await button(page, "บันทึก").click();
   await expect(page).toHaveURL("/admin/courts");
   expect(await find(name)).toMatchObject([{
-    phone: "02-000-0009", opening_hours: "จ.-ศ. 10:00–23:00, ส.-อา. 09:00–24:00", price: "180-220", latitude: 13.73, longitude: 100.63,
+    phone: "02-000-0009", opening_hours: "จ.-ศ. 10:00–23:00, ส.-อา. 09:00–24:00", price: "180–220", latitude: 13.73, longitude: 100.63,
   }]);
 
   // Opening it again shows what was kept, also through the menu and Back. Saving it unchanged is fine.
@@ -122,7 +122,7 @@ test("AC-CS-012-1 and 5: a court with only the needed fields is added, shown to 
   await card.getByRole("link").click();
   await expect(heading(page, name)).toBeVisible();
   await expect(page.locator("dl")).toContainText("จ.-ศ. 10:00–23:00, ส.-อา. 09:00–24:00 น.");
-  await expect(page.locator("dl")).toContainText("180-220 บาทต่อชั่วโมง");
+  await expect(page.locator("dl")).toContainText("180–220 บาทต่อชั่วโมง");
   await expect(link(page, "โทร")).toHaveAttribute("href", "tel:020000009");
 });
 
@@ -153,6 +153,100 @@ test("AC-CS-012-2 and 3: wrong fields are named, nothing is saved and nothing ty
   await expect(field(page, "เขต")).toHaveValue("พระนคร");
   await expect(field(page, "เวลาเปิด")).toHaveValue("เปิดทุกวัน");
   expect(await find(name)).toEqual([]);
+});
+
+const slot = (page: Page, number: number) => page.getByRole("group", { name: `ช่วงที่ ${number}`, exact: true });
+const inSlot = (page: Page, number: number, label: string) => slot(page, number).getByLabel(label, { exact: true });
+const PRICE = "ราคา (บาทต่อชั่วโมง)";
+
+test("AC-CS-012-10: a price for each time is filled in, checked, shown to everyone and changed", async ({ page }) => {
+  await open(page, "/admin/courts/new");
+  await fillNeeded(page);
+  await field(page, "แบบราคา").selectOption("หลายราคาตามช่วงเวลา");
+  await button(page, "บันทึก").click();
+  await expect(inSlot(page, 1, PRICE)).toHaveAccessibleDescription("ใส่ราคา");
+  await expect(inSlot(page, 2, "เวลา")).toHaveAccessibleDescription("เลือกเวลา");
+  await expect(inSlot(page, 1, PRICE)).toBeFocused();
+
+  await inSlot(page, 1, PRICE).fill("180");
+  await inSlot(page, 1, "เวลา").selectOption("17:00");
+  await inSlot(page, 2, PRICE).fill("200-220");
+  await inSlot(page, 2, "ช่วงเวลา").selectOption("หลังเวลา");
+  await inSlot(page, 2, "เวลา").selectOption("16:30");
+  await button(page, "บันทึก").click();
+  await expect(inSlot(page, 2, "เวลา")).toHaveAccessibleDescription("เวลานี้ทับกับช่วงที่ 1");
+  expect(await find(name)).toEqual([]);
+
+  await inSlot(page, 2, "เวลา").selectOption("17:00");
+  await button(page, "เพิ่มช่วงเวลา").click();
+  await expect(inSlot(page, 3, PRICE)).toBeFocused();
+  await button(page, "ลบช่วงนี้ ช่วงที่ 3").click();
+  await expect(slot(page, 3)).toHaveCount(0);
+  await button(page, "บันทึก").click();
+  await expect(page).toHaveURL("/admin/courts");
+  expect(await find(name)).toMatchObject([{ price: "180 (ก่อน 17:00), 200–220 (หลัง 17:00)" }]);
+  await page.goto("/courts?district=พระนคร");
+  await expect(page.locator(".court").filter({ hasText: name }).locator(".court-price li")).toHaveText(["ก่อน 17:00 180", "หลัง 17:00 200–220"]);
+
+  await page.goto("/admin/courts");
+  await link(page, `แก้ไข ${name}`).click();
+  await expect(inSlot(page, 2, PRICE)).toHaveValue("200–220");
+  await inSlot(page, 2, "ราคานี้ใช้วัน").selectOption("เสาร์");
+  await inSlot(page, 2, "ถึงวัน").selectOption("อาทิตย์");
+  await inSlot(page, 2, "ช่วงเวลา").selectOption("ตั้งแต่เวลาเริ่มถึงเวลาจบ");
+  await inSlot(page, 2, "เวลาจบ").selectOption("24:00");
+  await button(page, "บันทึก").click();
+  await expect(page).toHaveURL("/admin/courts");
+  expect(await find(name)).toMatchObject([{ price: "180 (ก่อน 17:00), 200–220 (ส.-อา. 17:00–24:00)" }]);
+});
+
+test("AC-CS-012-11: a price in an old form still shows, and is not lost when the court is changed", async ({ page }) => {
+  const old = "เริ่มต้น 180 บาท โทรถามช่วงเย็น";
+  const id = await addCourt({ p_price: old });
+  await open(page, `/admin/courts/${id}`);
+  await expect(field(page, "แบบราคา")).toHaveAccessibleDescription(new RegExp(old));
+  await field(page, "ที่อยู่").fill("2 ถ.ทดสอบ");
+  await button(page, "บันทึก").click();
+  await expect(page).toHaveURL("/admin/courts");
+  expect(await find(name)).toMatchObject([{ address: "2 ถ.ทดสอบ", price: old }]);
+  await page.goto(`/courts/${id}`);
+  await expect(page.locator("dl")).toContainText(old);
+  await page.goto(`/admin/courts/${id}`);
+  await field(page, "แบบราคา").selectOption("ราคาเดียว");
+  await field(page, PRICE).fill("ฟรี");
+  await button(page, "บันทึก").click();
+  await invalid(page, PRICE, "ใส่ตัวเลข เช่น 190");
+  await field(page, PRICE).fill("190");
+  await button(page, "บันทึก").click();
+  await expect(page).toHaveURL("/admin/courts");
+  expect(await find(name)).toMatchObject([{ price: "190" }]);
+});
+
+test("a price for each time comes back after login ended, and fits every size", async ({ page, context }) => {
+  await open(page, "/admin/courts/new");
+  await fillNeeded(page);
+  await field(page, "แบบราคา").selectOption("หลายราคาตามช่วงเวลา");
+  for (let more = 0; more < 4; more++) await button(page, "เพิ่มช่วงเวลา").click();
+  await expect(button(page, "เพิ่มช่วงเวลา")).toHaveCount(0); // six at most
+  await inSlot(page, 6, PRICE).fill("150–180");
+  await inSlot(page, 6, "ราคานี้ใช้วัน").selectOption("ศุกร์");
+  await inSlot(page, 6, "ช่วงเวลา").selectOption("ตั้งแต่เวลาเริ่มถึงเวลาจบ");
+  await inSlot(page, 6, "เวลาเริ่ม").selectOption("09:00");
+  for (const width of [360, 820, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 740 });
+    expect(await pageWidth(page), `${width}`).toBeLessThanOrEqual(width);
+    expect(await tooSmall(page), `${width}`).toEqual([]);
+  }
+  await context.clearCookies();
+  await button(page, "บันทึก").click();
+  await expect(heading(page, "เข้าสู่ระบบ")).toBeVisible();
+  await field(page, "Username").fill(admin.username);
+  await field(page, "รหัสผ่าน").fill(admin.password);
+  await button(page, "เข้าสู่ระบบ").click();
+  await expect(heading(page, "เพิ่มสนาม")).toBeVisible();
+  await expect(inSlot(page, 6, PRICE)).toHaveValue("150–180");
+  await expect(inSlot(page, 6, "ราคานี้ใช้วัน")).toHaveValue("4");
+  await expect(inSlot(page, 6, "เวลาเริ่ม")).toHaveValue("09:00");
 });
 
 test("AC-CS-012-4: the same name in the same district is asked about first", async ({ page }) => {

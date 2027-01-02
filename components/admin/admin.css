@@ -45,6 +45,16 @@
 .date-parts .select { min-width: 0; }
 .date-parts select { padding-right: 30px; }
 .date-parts .icon { right: 8px; width: 18px; top: 17px; }
+/* The price: one, or one for each time */
+.court-form .prices { min-width: 0; margin: 0; padding: 0; border: 0; }
+.price-slots { display: grid; gap: 14px; margin: 14px 0; }
+.price-slot { min-width: 0; padding: 12px 14px 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
+.price-slot-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; }
+.price-slot-head h3 { font-size: 19px; font-weight: 600; }
+.price-slot-head .button { min-height: 44px; padding: 4px 18px; font-size: 16px; border-color: var(--line); }
+.price-slot-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+.price-slot-fields .wide { grid-column: 1 / -1; }
+.prices > .button { border-color: var(--line); }
 
 /* A question: from below on a phone, in the middle on a computer */
 .ask {

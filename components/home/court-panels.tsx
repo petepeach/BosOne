@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useState } from "react";
 import { hoursText } from "@/components/courts/court-card";
 import { CourtLink } from "@/components/courts/court-link";
+import { PriceTimes } from "@/components/courts/price-times";
+import { priceTimes } from "@/lib/court-price";
 import { pictureOf, type Court } from "@/lib/courts";
 import { distanceText } from "@/lib/near";
 import { NO_DATA } from "@/lib/thai-date";
@@ -34,10 +36,7 @@ export function CourtPanels({ courts }: { courts: (Court & { km?: number })[] })
               เขต{court.district}
               {court.km !== undefined && <span className="km keep">{distanceText(court.km)}</span>}
             </p>
-            <p>
-              <span>{hoursText(court)}</span>{" "}
-              <span>{court.price ? `${court.price} บาทต่อชั่วโมง` : `ราคา: ${NO_DATA}`}</span>
-            </p>
+            <PanelDetails court={court} />
             <CourtLink id={court.id} className="button">
               ดูสนาม<span className="sr-only"> {court.name}</span>
             </CourtLink>
@@ -45,5 +44,22 @@ export function CourtPanels({ courts }: { courts: (Court & { km?: number })[] })
         </article>
       ))}
     </div>
+  );
+}
+
+function PanelDetails({ court }: { court: Court }) {
+  const times = priceTimes(court.price);
+  return (
+    <>
+      <p>
+        <span>{hoursText(court)}</span>{" "}
+        {!times && <span>{court.price ? `${court.price} บาทต่อชั่วโมง` : `ราคา: ${NO_DATA}`}</span>}
+      </p>
+      {times && (
+        <div>
+          <PriceTimes times={times} /> <span>บาทต่อชั่วโมง</span>
+        </div>
+      )}
+    </>
   );
 }

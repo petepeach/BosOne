@@ -1,10 +1,13 @@
 // The rules for what Admin types about a court. The database checks the phone, hours and date again.
+import { checkPrice, type PriceErrorField, type PriceInput } from "./court-price";
+import { DAYS, plain, readDays, readTimes } from "./court-text";
 import { isDistrict } from "./districts";
 
 export type CourtField =
-  | "name" | "district" | "address" | "checkedOn" | "phone" | "openingHours" | "price" | "position";
+  | "name" | "district" | "address" | "checkedOn" | "phone" | "openingHours" | "position" | PriceErrorField;
 /** What was typed. checkedOn has the parts of the date, all empty when nothing was chosen. */
-export type CourtInput = Record<Exclude<CourtField, "checkedOn">, string> & {
+export type CourtInput = Record<Exclude<CourtField, "checkedOn" | PriceErrorField>, string> & {
+  price: PriceInput;
   checkedOn: { day: string; month: string; year: string };
 };
 export type CourtValues = {
@@ -21,43 +24,13 @@ export type CourtValues = {
 };
 export type CourtErrors = Partial<Record<CourtField, string>>;
 
-const MAX = { name: 200, address: 500, price: 200 };
-
-/** One kind of digits, spaces and dashes, whatever keyboard or web page the text came from. */
-const plain = (text: string) =>
-  text.normalize("NFKC")
-    .replace(/[๐-๙]/g, (digit) => String(digit.charCodeAt(0) - 0x0e50))
-    .replace(/[\u200b-\u200d\u2060\ufeff]/g, "")
-    .replace(/[‐‑‒–—―−]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim();
+const MAX = { name: 200, address: 500 };
 
 /** 02-xxx-xxxx for Bangkok, 0xx-xxx-xxxx for a mobile phone, or null when it is not one such number. */
 export function readPhone(text: string) {
   const digits = plain(text).replace(/[\s().-]/g, "").replace(/^(\+|00)?660?(?=[1-9])/, "0");
   const parts = /^(02)(\d{3})(\d{4})$/.exec(digits) ?? /^(0[689]\d)(\d{3})(\d{4})$/.exec(digits);
   return parts && parts.slice(1).join("-");
-}
-
-const DAYS = ["จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา."];
-const DAY_NAMES = ["จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์", "อาทิตย์"];
-const dayNumber = (text: string) => {
-  const name = text.replace(/^วัน/, "");
-  const number = DAY_NAMES.indexOf(name === "พฤหัส" ? "พฤหัสบดี" : name);
-  return number >= 0 ? number : DAYS.indexOf(name.endsWith(".") ? name : `${name}.`);
-};
-
-/** 09:00–23:00, or null. It must close later on the same day, at 24:00 at the latest. */
-function readTimes(text: string) {
-  const found = /^(\d{1,2})[:.](\d{2})(?: ?น\.?)? ?(?:-|ถึง) ?(\d{1,2})[:.](\d{2})(?: ?น\.?)?$/.exec(text);
-  if (!found) return null;
-  const [openHour, openMinute, closeHour, closeMinute] = found.slice(1).map(Number);
-  const open = openHour * 60 + openMinute;
-  const close = closeHour * 60 + closeMinute || 24 * 60; // closing at 00:00 is midnight
-  if (openMinute > 59 || closeMinute > 59 || open >= close || close > 24 * 60) return null;
-  const clock = (time: number) =>
-    `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`;
-  return `${clock(open)}–${clock(close)}`;
 }
 
 /**
@@ -72,9 +45,9 @@ export function readHours(text: string) {
     if (!hours) return null;
     let [first, last] = [0, 6];
     if (days && !/^(ทุกวัน|เปิดทุกวัน)$/.test(days)) {
-      const ends = days.split(/ ?(?:-|ถึง) ?/).map(dayNumber);
-      if (ends.length > 2 || ends.includes(-1)) return null;
-      [first, last] = [ends[0], ends.at(-1)!];
+      const ends = readDays(days);
+      if (!ends) return null;
+      [first, last] = ends;
     }
     for (let day = first; ; day = (day + 1) % 7) {
       if (week[day]) return null; // two answers for one day
@@ -108,8 +81,11 @@ function readDate({ day, month, year }: CourtInput["checkedOn"]) {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text) ? text : null;
 }
 
-/** Checks everything at once. `today` is the day it is now in Thailand. Use the values only when there are no errors. */
-export function checkCourt(input: CourtInput, today: string): { values: CourtValues; errors: CourtErrors } {
+/**
+ * Checks everything at once. `today` is the day it is now in Thailand, `oldPrice` the price that is in the database.
+ * Use the values only when there are no errors.
+ */
+export function checkCourt(input: CourtInput, today: string, oldPrice: string | null = null): { values: CourtValues; errors: CourtErrors } {
   const errors: CourtErrors = {};
   const text = (field: keyof typeof MAX, missing?: string) => {
     const value = input[field].replace(/\s+/g, " ").trim();
@@ -135,6 +111,8 @@ export function checkCourt(input: CourtInput, today: string): { values: CourtVal
   else if (!checkedOn) errors.checkedOn = "ไม่มีวันที่นี้ เลือกใหม่";
   else if (checkedOn > today) errors.checkedOn = "ใส่วันนี้หรือวันก่อนหน้า";
 
+  const { price, errors: priceErrors } = checkPrice(input.price, oldPrice);
+  Object.assign(errors, priceErrors);
   const position = optional("position", readPosition, "ใส่ 2 ตัวเลขจากแผนที่ เช่น 13.7300, 100.6300");
   return {
     errors,
@@ -148,7 +126,7 @@ export function checkCourt(input: CourtInput, today: string): { values: CourtVal
         "openingHours", readHours,
         "ใส่เวลาเช่น 09:00–23:00 หรือ จ.-ศ. 10:00–23:00, ส.-อา. 09:00–22:00 ถ้าปิดเที่ยงคืนใส่ 24:00",
       ),
-      price: text("price") || null,
+      price,
       latitude: position?.latitude ?? null,
       longitude: position?.longitude ?? null,
     },
