@@ -1,5 +1,6 @@
 import { Note } from "@/components/account-page";
-import { CHANGES_FAILED, CHANGES_TITLE, changesIntro, changeText, DELETED_ADMIN, NO_CHANGES, type AdminChange } from "@/lib/admin-changes";
+import { CHANGES_FAILED, CHANGES_TITLE, changesIntro, changeText, NO_CHANGES, type AdminChange } from "@/lib/admin-changes";
+import { DELETED_PERSON } from "@/lib/delete-account";
 import { formatThaiDate, formatThaiTime } from "@/lib/thai-date";
 import "./admin-changes.css";
 
@@ -19,7 +20,7 @@ export function AdminChanges({ changes, managedFor }: { changes: AdminChange[] |
             <li key={i}>
               <b>{changeText(change)}</b>
               <span>
-                {change.admin ?? DELETED_ADMIN} · <time dateTime={change.at} className="keep">{formatThaiDate(change.at)} {formatThaiTime(change.at)} น.</time>
+                {change.admin ?? DELETED_PERSON} · <time dateTime={change.at} className="keep">{formatThaiDate(change.at)} {formatThaiTime(change.at)} น.</time>
               </span>
             </li>
           ))}

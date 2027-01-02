@@ -72,7 +72,7 @@ it("AC-GS-031-8: says that the account is gone, and when there is nothing yet", 
 });
 
 it("AC-GS-031-5: has words for everything the database keeps", async () => {
-  const sql = (await import("node:fs")).readFileSync("supabase/migrations/20270101104000_admin_changes.sql", "utf8");
+  const sql = (await import("node:fs")).readFileSync("supabase/migrations/20270101130000_admin_changes.sql", "utf8");
   const kinds = [...sql.match(/what <@ array\[([^\]]+)\]/)![1].matchAll(/'(\w+)'/g)].map(([, kind]) => kind) as AdminChange["what"];
   expect(kinds).toHaveLength(10);
   for (const kind of kinds) expect(changeText({ what: [kind] })).toMatch(/^[ก-๙]/);

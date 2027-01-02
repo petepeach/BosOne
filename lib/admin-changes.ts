@@ -25,7 +25,6 @@ export type AdminChange = {
 export const CHANGES_TITLE = "ประวัติการแก้ของผู้ดูแลระบบ";
 export const NO_CHANGES = "ยังไม่มีการแก้";
 export const CHANGES_FAILED = "โหลดประวัติไม่สำเร็จ ลองเปิดหน้านี้อีกครั้ง";
-export const DELETED_ADMIN = "ผู้ใช้ที่ลบบัญชี";
 
 /** Whose group it is. `managedFor` is the name of the organizer, or null when that is the Admin who reads it. */
 export const changesIntro = (managedFor: string | null) =>

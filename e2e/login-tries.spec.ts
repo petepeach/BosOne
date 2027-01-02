@@ -54,8 +54,9 @@ test("AC-LG-004-8: a new password does not end the wait, and works after it", as
   await expect(note(page).filter({ hasText: WAIT })).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
 
-  // As if the 15 minutes are over. The clock itself is tested in supabase/tests/login_tries.sql.
-  await db.rpc("take_login_try", { p_username: who.username, p_tries: 10, p_minutes: 0 }).throwOnError();
+  // As if the 15 minutes are over, for this username only: other tests count at the same moment. The clock itself is
+  // tested in supabase/tests/login_tries.sql.
+  await db.rpc("forget_login_tries", { p_username: who.username }).throwOnError();
   await press(page, "a-new-password");
   await expect(page).toHaveURL("/");
 });

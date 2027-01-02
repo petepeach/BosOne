@@ -132,8 +132,8 @@ describe("who sees what", () => {
   });
   it("AC-LG-014-8: a group whose organizer deleted their account is managed by nobody but Admin", () => {
     const gone = { ...of([0, 1]), organizerId: null };
-    expect(accessTo({ ...of([0, 0]), organizerId: null }, null)).toEqual({ group: true, people: false, manage: false, hide: false });
-    expect(accessTo(gone, { id: "player", is_admin: false })).toEqual({ group: true, people: true, manage: false, hide: false });
+    expect(accessTo({ ...of([0, 0]), organizerId: null }, null)).toEqual({ group: true, people: false, manage: false, hide: false, history: false });
+    expect(accessTo(gone, { id: "player", is_admin: false })).toEqual({ group: true, people: true, manage: false, hide: false, history: false });
     expect(accessTo(gone, { id: "admin", is_admin: true }).manage).toBe(true);
   });
 });

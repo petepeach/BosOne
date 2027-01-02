@@ -139,5 +139,10 @@ select is(public.delete_account(pg_temp.who(3)), 'deleted', 'AC-GS-031-8: and ca
 select results_eq('select what, admin_name from public.admin_changes_of(pg_temp.who(4), pg_temp.g(''new''))',
   $$values ('{details}'::text[], null::text)$$, 'AC-GS-031-8: the change stays, without the name');
 select is((select admin_id from public.admin_changes), null, 'AC-GS-031-8: and nothing says who it was');
+
+-- Deleting the account of the organizer
+select is(public.delete_account(pg_temp.who(0)), 'deleted', 'AC-GS-031-8: the organizer can delete their account');
+select results_eq('select g.organizer_id, c.what from public.groups g join public.admin_changes c on c.group_id = g.id',
+  $$values (null::uuid, '{details}'::text[])$$, 'AC-GS-031-8: the change stays, nothing says whose group it was, and deleting is not a change by an Admin');
 select * from finish();
 rollback;
