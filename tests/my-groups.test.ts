@@ -52,7 +52,7 @@ describe("my groups", () => {
 });
 
 describe("taken out by the organizer", () => {
-  const text = (e: MyGroup) => joinedLines(e).map((l) => [l.text, Boolean(l.removed)]);
+  const text = (e: MyGroup) => joinedLines(e).map((l) => [l.text, Boolean(l.off)]);
   it("AC-GS-012-2: says so, also when the group is over", () => {
     expect(text(entry("a", "2027-01-10", [19], [], [0]))).toEqual([["ถูกนำออก", true]]);
     expect(text(entry("a", "2027-01-08", [19], [], [0]))).toEqual([["ถูกนำออก", true]]);

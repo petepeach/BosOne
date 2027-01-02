@@ -12,10 +12,12 @@ export type RemovedPerson = { id: string; name: string; guest: boolean; /** Cann
 export type GuestErrors = { name?: string; periods?: string };
 /** `refused`: periods that had no room or had started, so nobody was added. `reason`: why nothing changed. */
 export type ManageResult = { errors?: GuestErrors; refused?: Refused[]; reason?: Reason; next?: string };
-export type Reason = "full" | "started" | "gone" | "failed";
+export type Reason = "full" | "started" | "cancelled" | "gone" | "failed";
 
 export const GROUP_LOCKED = "ก๊วนนี้เริ่มแล้ว แก้ไขไม่ได้";
 export const PERIOD_LOCKED = "ช่วงนี้เริ่มแล้ว แก้ไขไม่ได้";
+export const GROUP_CANCELLED = "ก๊วนนี้ถูกยกเลิกแล้ว เปิดกลับไม่ได้";
+export const PERIOD_CANCELLED = "ช่วงนี้ถูกยกเลิกแล้ว แก้ไขไม่ได้";
 export const GROUP_FULL = "ก๊วนเต็มแล้ว นำคนออกหรือเพิ่มจำนวนสูงสุดก่อน";
 export const PERIOD_FULL = "ช่วงนี้เต็มแล้ว นำคนออกหรือเพิ่มจำนวนสูงสุดก่อน";
 export const SAVE_FAILED = "บันทึกไม่สำเร็จ ลองอีกครั้ง";
@@ -36,14 +38,16 @@ export const sameName = (a: string, b: string) => plain(a) === plain(b);
 
 /** Why a name was added to no period. */
 export function notAddedText(refused: Refused[], several: boolean) {
+  if (!several && refused[0].reason === "cancelled") return GROUP_CANCELLED;
   if (!several) return refused[0].reason === "started" ? GROUP_LOCKED : "มีคนเข้าร่วมก่อนพอดี ก๊วนเต็มแล้ว";
-  const [started, full] = [periodNames(refused, "started"), periodNames(refused, "full")];
-  return [started && `ช่วง ${started} เริ่มแล้ว`, full && `ช่วง ${full} เต็มก่อนพอดี`, "ยังไม่ได้เพิ่มช่วงไหน"].filter(Boolean).join(" ");
+  const [cancelled, started, full] = [periodNames(refused, "cancelled"), periodNames(refused, "started"), periodNames(refused, "full")];
+  return [cancelled && `ช่วง ${cancelled} ถูกยกเลิกแล้ว`, started && `ช่วง ${started} เริ่มแล้ว`, full && `ช่วง ${full} เต็มก่อนพอดี`, "ยังไม่ได้เพิ่มช่วงไหน"].filter(Boolean).join(" ");
 }
 
 export function reasonWhy(reason: Reason, several: boolean) {
   if (reason === "full") return several ? PERIOD_FULL : GROUP_FULL;
   if (reason === "started") return several ? PERIOD_LOCKED : GROUP_LOCKED;
+  if (reason === "cancelled") return several ? PERIOD_CANCELLED : GROUP_CANCELLED;
   return reason === "gone" ? "รายชื่อเปลี่ยนไปแล้ว ดูรายชื่อล่าสุดก่อน" : SAVE_FAILED;
 }
 

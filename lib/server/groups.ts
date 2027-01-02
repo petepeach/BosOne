@@ -1,4 +1,6 @@
-import { checkGroup, COURT_GONE, type Group, type GroupErrors, type GroupInput } from "@/lib/group-rules";
+import { JUST_STARTED, STALE, tooFew, type EditResult } from "@/lib/edit-rules";
+import { checkGroup, COURT_GONE, type Group, type GroupErrors, type GroupInput, type SavedGroup } from "@/lib/group-rules";
+import { clock } from "@/lib/group-view";
 import type { Refused } from "@/lib/join-rules";
 import { adminClient } from "./supabase";
 
@@ -66,7 +68,7 @@ export async function joinGroup(memberId: string, groupId: string, periodIds: st
 }
 
 /** Takes a member out of one period, or out of all that have not started. */
-export async function leaveGroup(memberId: string, groupId: string, periodId: string | null): Promise<"left" | "started" | "organizer"> {
+export async function leaveGroup(memberId: string, groupId: string, periodId: string | null): Promise<"left" | "started" | "cancelled" | "organizer"> {
   const { data, error } = await adminClient()
     .rpc("leave_group", { p_user: memberId, p_group: groupId, p_period: periodId })
     .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
@@ -74,7 +76,7 @@ export async function leaveGroup(memberId: string, groupId: string, periodId: st
   return data;
 }
 
-// The three below change the people in a group. Ask `mayManage` first: the database does not know who sends them.
+// Everything below changes a group or its people. Ask `mayManage` first: the database does not know who sends them.
 
 /** Puts a typed name in all of these periods or in none, and gives the ones that refused. The same `guestId` twice adds one person. */
 export async function addGuest(groupId: string, guestId: string, name: string, periodIds: string[]): Promise<Refused[]> {
@@ -86,7 +88,7 @@ export async function addGuest(groupId: string, guestId: string, name: string, p
 }
 
 /** Takes the person with this place out of its period, or out of every period that has not started. */
-export async function removePerson(groupId: string, placeId: string, every: boolean): Promise<"removed" | "started" | "organizer" | "gone"> {
+export async function removePerson(groupId: string, placeId: string, every: boolean): Promise<"removed" | "started" | "cancelled" | "organizer" | "gone"> {
   const { data, error } = await adminClient()
     .rpc("remove_person", { p_group: groupId, p_place: placeId, p_all: every })
     .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
@@ -95,10 +97,61 @@ export async function removePerson(groupId: string, placeId: string, every: bool
 }
 
 /** Puts someone who was taken out in this period. */
-export async function addBack(groupId: string, removedId: string, periodId: string): Promise<"added" | "full" | "started" | "gone"> {
+export async function addBack(groupId: string, removedId: string, periodId: string): Promise<"added" | "full" | "started" | "cancelled" | "gone"> {
   const { data, error } = await adminClient()
     .rpc("add_back", { p_group: groupId, p_removed: removedId, p_period: periodId })
     .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+type EditAnswer = {
+  answer: "saved" | "locked" | "stale" | "started" | "start_passed" | "court_unavailable" | "too_few" | "confirm";
+  periods?: { id: string; people: number; starts: string; ends: string }[];
+};
+
+/**
+ * Checks and saves an edit. `saved` is the group as it is now, read from the database, and `seen` is its `editedAt` from
+ * when the form was opened. `confirmed` are the periods that may be cancelled with others in them.
+ * Gives "locked" when nothing can change any more, and nothing at all when it is saved.
+ */
+export async function editGroup(
+  groupId: string, saved: SavedGroup, seen: string | null, input: GroupInput, confirmed: string[],
+): Promise<"locked" | Pick<EditResult, "errors" | "message" | "reload" | "ask">> {
+  const openingHours = await hoursOf(input);
+  const check = () => checkGroup(input, { openingHours, saved, now: new Date() });
+  const { group, errors } = check();
+  if (!group) return { errors };
+  const { data, error } = await adminClient()
+    .rpc("edit_group", {
+      p_group: groupId, p_seen: seen, p_name: group.name, p_court: group.courtId, p_date: group.date,
+      p_skill: group.skill, p_fee: group.fee, p_contact: group.contact, p_periods: group.periods, p_confirmed: confirmed,
+    })
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  if (error) throw new Error(error.message);
+  const { answer, periods = [] } = data as EditAnswer;
+  switch (answer) {
+    case "saved": return {};
+    case "locked": return "locked";
+    case "stale": return { message: STALE, reload: true };
+    case "started": return { message: JUST_STARTED, reload: true };
+    case "start_passed": {
+      const passed = check().errors;
+      if (Object.keys(passed).length) return { errors: passed };
+      throw new Error(answer);
+    }
+    case "court_unavailable": return { errors: { courtId: COURT_GONE } };
+    case "too_few": {
+      const people = new Map(periods.map((p) => [p.id, p.people]));
+      return { errors: { periods: input.periods.map(({ id }) => (people.has(id!) ? { capacity: tooFew(people.get(id!)!) } : {})) } };
+    }
+    case "confirm": return { ask: periods.map((p) => ({ id: p.id, time: `${clock(p.starts)}–${clock(p.ends)}`, people: p.people })) };
+  }
+}
+
+/** Cancels a whole group, for good. Twice is fine. */
+export async function cancelGroup(groupId: string): Promise<"cancelled" | "started"> {
+  const { data, error } = await adminClient().rpc("cancel_group", { p_group: groupId }).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
   if (error) throw new Error(error.message);
   return data;
 }

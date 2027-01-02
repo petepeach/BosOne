@@ -12,6 +12,7 @@ import { feeText } from "@/lib/group-view";
 import { chosenFrom } from "@/lib/join-rules";
 import { getGroupDetails } from "@/lib/server/group-views";
 import { getMember } from "@/lib/server/member";
+import { formatThaiDate, formatThaiTime } from "@/lib/thai-date";
 
 export const metadata: Metadata = {
   title: "รายละเอียดก๊วน",
@@ -25,7 +26,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   const details = await getGroupDetails(id, member?.id ?? null);
   if (!details) notFound();
 
-  const { group, inside, mine, removedFrom, canManage } = details;
+  const { group, inside, mine, removedFrom, canManage, editedAt } = details;
   const court = (
     <CourtLink id={group.court.id} className="text-link">
       {group.court.name}
@@ -99,6 +100,14 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
                 <div>
                   <dt>ค่าใช้จ่าย</dt>
                   <dd>{feeText(group.fee)}</dd>
+                </div>
+              )}
+              {editedAt && (
+                <div>
+                  <dt>แก้ข้อมูลล่าสุด</dt>
+                  <dd>
+                    {formatThaiDate(editedAt)} <span className="keep">{formatThaiTime(editedAt)} น.</span>
+                  </dd>
                 </div>
               )}
             </dl>

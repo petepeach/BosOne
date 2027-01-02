@@ -13,6 +13,7 @@ So far it has:
 - creating a group session with one or more time periods, at `/groups/new`
 - the list of open groups at `/groups`, the page of one group, and the nearest groups on the home page
 - "my groups" at `/my-groups`: what you joined and what you organize, and for the organizer the people in each period at `/groups/<id>/manage`, where they add people by name, take them out and add them back
+- changing a group at `/groups/<id>/edit`, also its periods, and cancelling it from its manage page before the first period starts
 - joining and leaving a group, for each period on its own
 - the shared base: menu, loading and error states, and the "page not found" page
 
@@ -180,9 +181,10 @@ In the Facebook app, add the callback URL that Supabase shows as a valid OAuth r
 - `lib/return-to.ts` the page to open after login, and the sentence that says why login is needed
 - `lib/opening-hours.ts` reads from its text when a court opens and closes. The group form and the server both use it
 - `lib/group-rules.ts` the rules for a group and its periods. The database checks them again
-- `lib/group-view.ts` what a page shows of a group: places left, and whether a period is open, full, started or past
+- `lib/group-view.ts` what a page shows of a group: places left, and whether a period is open, full, started, past or cancelled
 - `lib/join-rules.ts` what a person can do with the periods of a group, and the words for it. The database function `join_group` decides who gets the last place. Anything that changes the people, places or times of a group must lock its row in `groups` first, like `join_group` does
 - `lib/manage-rules.ts` what the organizer can do with the people of a group, and the words for it. Ask `mayManage` before any change. People who were taken out are in the table `group_removed`, not in `group_people`
+- `lib/edit-rules.ts` what the organizer can still change of a group, and the words for it. The database functions `edit_group` and `cancel_group` decide. A period that others joined is never deleted: it gets `cancelled_at`, so they can see what happened. `edited_at` is when the group last changed, and a form that saw an older one is refused
 - `lib/server/group-views.ts` reads groups for a page. `accessTo` is the one place that decides who sees a group, its names and its contact
 - `lib/outside-login.ts` and `lib/server/outside.ts` log in with LINE, Google and Facebook. `scripts/pretend-login.mjs` plays them on your computer
 - `lib/server/reset.ts` the links for a new password. It answers the same for every email address
