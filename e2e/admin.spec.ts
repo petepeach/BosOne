@@ -29,7 +29,7 @@ test.afterEach(async () => {
 /** Adds a court without the screen. */
 const addCourt = async (extra: object = {}): Promise<number> =>
   (await db.rpc("save_court", {
-    p_admin: admin.id, p_id: null, p_name: name, p_district: "พระนคร", p_address: "1 ถ.ทดสอบ", p_checked_on: "2026-12-03",
+    p_admin: admin.id, p_id: null, p_name: name, p_district: "พระนคร", p_address: "1 ถ.ทดสอบ", p_checked_on: thaiToday(),
     p_phone: null, p_opening_hours: null, p_price: null, p_latitude: null, p_longitude: null, p_same_name_ok: false, ...extra,
   }).throwOnError()).data;
 async function open(page: Page, path = "/admin/courts") {
